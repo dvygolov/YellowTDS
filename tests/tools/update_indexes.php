@@ -32,11 +32,6 @@ $statements = [
     "CREATE INDEX IF NOT EXISTS idx_bisp ON blocked (isp)",
     "CREATE INDEX IF NOT EXISTS idx_breason ON blocked (reason)",
 
-    // Add filter indexes on trafficback
-    "CREATE INDEX IF NOT EXISTS idx_tbcountry ON trafficback (country)",
-    "CREATE INDEX IF NOT EXISTS idx_tbos ON trafficback (os)",
-    "CREATE INDEX IF NOT EXISTS idx_tbdevice ON trafficback (device)",
-    "CREATE INDEX IF NOT EXISTS idx_tbisp ON trafficback (isp)",
 ];
 
 echo "Updating indexes on: $dbPath\n\n";

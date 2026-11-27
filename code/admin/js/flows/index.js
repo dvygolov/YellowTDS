@@ -63,7 +63,8 @@ document.addEventListener('change', function (e) {
 
 // ── Delegated input listener (for redirect URL slug updates) ──
 document.addEventListener('input', function (e) {
-    if (e.target.classList.contains('flow-step-redirect')) {
+    if (e.target.classList.contains('flow-step-redirect')
+        || e.target.classList.contains('flow-step-error-code')) {
         handleRedirectUrlChange(e);
     }
 });

@@ -71,10 +71,6 @@ $dataset = $db->get_campaigns(
                         class="bi bi-funnel"></i> Reset Filters</button>
                 <button id="columnsSelect" title="Select and order columns" class="btn btn-info"><i
                         class="bi bi-layout-three-columns"></i></button>
-                <button id="trafficBack" title="Trafficback url" class="btn btn-info"><i
-                        class="bi bi-exclude"></i></button>
-                <button id="trafficBackStats" title="Show trafficback statistics" class="btn btn-info"><i
-                        class="bi bi-graph-up"></i></button>
                 <button id="downloadCsv" title="Download table as XLSX" class="btn btn-success"><i
                         class="bi bi-download"></i></button>
             </div>
@@ -347,27 +343,6 @@ $dataset = $db->get_campaigns(
                 let campName = prompt("Enter new campaign name:");
                 if (campName)
                     await campEditor('add', null, campName);
-            };
-
-            document.getElementById("trafficBack").onclick = async () => {
-                let tbUrl = prompt("Enter trafficback url:", "<?= $gs['trafficBackUrl'] ?>");
-                if (tbUrl === null) return;
-                let res = await fetch("commonseditor.php?action=trafficback", {
-                    method: "POST",
-                    body: tbUrl,
-                });
-                let js = await res.json();
-                if (!js.error) {
-                    alert('TrafficBack url saved!');
-                    window.location.reload();
-                }
-                else
-                    alert('Error saving trafficback url: ' + js.result);
-            };
-
-            document.getElementById("trafficBackStats").onclick = () => {
-                let startDateEndDateParams = getStartDateEndDateParams();
-                window.location.href = `clicks.php?view=trafficback${startDateEndDateParams}`;
             };
 
             document.getElementById("downloadCsv").onclick = () => {

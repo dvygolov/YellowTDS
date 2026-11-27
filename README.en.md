@@ -24,7 +24,7 @@ The system receives incoming traffic and decides what should be returned for eac
 
 - the white branch for blocked or filtered traffic
 - the black branch for allowed traffic
-- trafficback when no campaign matches
+- the mandatory Default flow of the **Traffic Back** system campaign when no campaign or flow matches
 
 Key capabilities:
 

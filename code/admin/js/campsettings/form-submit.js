@@ -126,7 +126,9 @@ document.getElementById("campsettings")?.addEventListener("submit", async (e) =>
         window.normalizeTransactionIdParametersInput();
     }
 
-    let rules = $('#filtersbuilder').queryBuilder('getRules');
+    let rules = document.getElementById('filtersbuilder')
+        ? $('#filtersbuilder').queryBuilder('getRules')
+        : {};
     let flowsJson = window.collectFlowsData ? window.collectFlowsData() : '[]';
     let whiteData = window.collectWhiteData ? window.collectWhiteData() : { folders: [], loadmode: {} };
     let domainsData = window.collectDomainsData ? window.collectDomainsData() : [];

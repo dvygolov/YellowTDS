@@ -7,7 +7,7 @@
 1. Запрос приходит в `index.php`.
 2. Проект определяет кампанию по домену.
 3. `core.php` собирает параметры клика и проверяет фильтры.
-4. `tds.php` выбирает Safe Page, offer funnel или trafficback.
+4. `tds.php` выбирает Safe Page, offer funnel или обязательный Default flow системной кампании **Traffic Back**.
 5. Выбранный action выполняется через `main.php`, `actions.php`, `htmlprocessing.php` и связанные части.
 
 ## Ветка Safe Page
@@ -44,9 +44,8 @@ Black-ветка используется для разрешённого тра
 
 Во время обработки система пишет:
 
-- clicks
+- clicks, включая клики Traffic Back с `click_type=black`
 - blocked clicks
-- trafficback clicks
 - statuses and payouts
 - custom events
 

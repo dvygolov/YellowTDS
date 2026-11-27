@@ -19,7 +19,6 @@
         alert: document.getElementById('databaseAlert'),
         rows: document.getElementById('campaignDatabaseRows'),
         selectAll: document.getElementById('selectAllCampaigns'),
-        trafficback: null,
         cleanup: document.getElementById('cleanupDatabase'),
         compact: document.getElementById('compactDatabase'),
         progress: document.getElementById('maintenanceProgress'),
@@ -124,7 +123,7 @@
         elements.compact.disabled = hasRunningJob() || state.running;
     }
 
-    function renderRows(campaigns, trafficback) {
+    function renderRows(campaigns) {
         elements.rows.replaceChildren();
         if (!campaigns.length) {
             const row = document.createElement('tr');
@@ -168,51 +167,11 @@
             row.append(checkCell, nameCell, clicksCell, blockedCell, rangeCell, totalCell, datesCell);
             elements.rows.append(row);
         });
-
-        const trafficbackRow = document.createElement('tr');
-        trafficbackRow.className = 'trafficback-table-row';
-        const trafficbackCheckCell = document.createElement('td');
-        trafficbackCheckCell.className = 'database-check';
-        const trafficbackCheckbox = document.createElement('input');
-        trafficbackCheckbox.type = 'checkbox';
-        trafficbackCheckbox.id = 'selectTrafficback';
-        trafficbackCheckbox.className = 'database-record-select database-trafficback-select';
-        trafficbackCheckbox.disabled = Number(trafficback.recordsRange) < 1;
-        trafficbackCheckbox.setAttribute('aria-label', 'Select Trafficback');
-        trafficbackCheckbox.addEventListener('change', syncSelectionControls);
-        trafficbackCheckCell.append(trafficbackCheckbox);
-        elements.trafficback = trafficbackCheckbox;
-
-        const trafficbackNameCell = document.createElement('td');
-        trafficbackNameCell.className = 'database-campaign-name';
-        trafficbackNameCell.append(document.createTextNode('Trafficback'));
-        const badge = document.createElement('span');
-        badge.className = 'database-global-badge';
-        badge.textContent = 'GLOBAL';
-        trafficbackNameCell.append(badge);
-
-        const clicksCell = document.createElement('td');
-        clicksCell.className = 'database-muted';
-        clicksCell.textContent = '—';
-        const blockedCell = document.createElement('td');
-        blockedCell.className = 'database-muted';
-        blockedCell.textContent = '—';
-        const rangeCell = document.createElement('td');
-        rangeCell.textContent = formatNumber(trafficback.recordsRange);
-        const totalCell = document.createElement('td');
-        totalCell.textContent = formatNumber(trafficback.recordsTotal);
-        const datesCell = document.createElement('td');
-        datesCell.className = 'database-muted';
-        datesCell.textContent = formatStoredDates(trafficback.oldest, trafficback.newest);
-
-        trafficbackRow.append(trafficbackCheckCell, trafficbackNameCell, clicksCell, blockedCell, rangeCell, totalCell, datesCell);
-        elements.rows.append(trafficbackRow);
     }
 
     function renderSummary(summary) {
         state.summary = summary;
-        const trafficback = summary.trafficback || {};
-        renderRows(summary.campaigns || [], trafficback);
+        renderRows(summary.campaigns || []);
         elements.selectAll.checked = false;
         elements.selectAll.indeterminate = false;
         syncSelectionControls();
@@ -332,18 +291,13 @@
         headline.textContent = `${formatNumber(preview.counts.total)} primary records will be deleted`;
         const details = document.createElement('div');
         details.className = 'database-muted';
-        details.textContent = `${formatNumber(preview.counts.clicks)} clicks · ${formatNumber(preview.counts.blocked)} blocked · ${formatNumber(preview.counts.trafficback)} trafficback`;
+        details.textContent = `${formatNumber(preview.counts.clicks)} clicks · ${formatNumber(preview.counts.blocked)} blocked`;
         const list = document.createElement('ul');
         preview.campaigns.forEach((campaign) => {
             const item = document.createElement('li');
             item.textContent = campaign.name;
             list.append(item);
         });
-        if (preview.includeTrafficback) {
-            const item = document.createElement('li');
-            item.textContent = 'Global Trafficback statistics';
-            list.append(item);
-        }
         elements.previewSummary.append(headline, details, list);
 
         const recent = Number(preview.recent?.total || 0);
@@ -372,17 +326,15 @@
     async function previewCleanup() {
         hideAlert();
         const campaignIds = selectedCampaignIds();
-        const includeTrafficback = elements.trafficback.checked && !elements.trafficback.disabled;
         elements.cleanup.disabled = true;
         try {
             const data = await request('preview', {
                 campaignIds,
-                includeTrafficback,
                 startdate: config.startdate,
                 enddate: config.enddate,
             });
             state.previewToken = data.previewToken;
-            state.previewSelection = { campaignIds, includeTrafficback };
+            state.previewSelection = { campaignIds };
             renderPreview(data.preview);
         } catch (error) {
             showAlert(`Unable to preview cleanup: ${error.message}`, true);

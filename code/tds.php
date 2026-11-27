@@ -14,7 +14,7 @@ class Tds
         global $db;
         $dbCamp = $db->get_campaign_by_domain();
         if ($dbCamp === false) {
-            $action = traficback(FiltrationCore::get_click_params());
+            $action = self::trafficback(new FiltrationCore());
         } else {
             $c = new Campaign($dbCamp['id'], $dbCamp['settings']);
             $clkr = new FiltrationCore();
@@ -29,7 +29,7 @@ class Tds
                 } else {
                     $flowAction = self::get_flow_action($c, $clkr);
                     if ($flowAction === null) {
-                        $action = traficback($clkr->click_params);
+                        $action = self::trafficback($clkr);
                     } else {
                         $action = $flowAction;
                     }
@@ -44,7 +44,7 @@ class Tds
         global $db;
         $dbCamp = $db->get_campaign_by_domain();
         if ($dbCamp === false) {
-            $action = traficback(FiltrationCore::get_click_params($prefill));
+            $action = self::trafficbackJs(new FiltrationCore($prefill));
         } else {
             $c = new Campaign($dbCamp['id'], $dbCamp['settings']);
             $clkr = new FiltrationCore($prefill);
@@ -60,7 +60,7 @@ class Tds
                 } else {
                     $flowAction = self::get_flow_action($c, $clkr);
                     if ($flowAction === null) {
-                        $action = traficback($clkr->click_params);
+                        $action = self::trafficbackJs($clkr);
                     } else {
                         $action = $flowAction;
                         if ($action->action !== 'error') {
@@ -81,13 +81,8 @@ class Tds
     {
         global $db;
         $dbCamp = $db->get_campaign_by_domain();
-        if ($dbCamp === false) { //campaign already deleted or domain changed? lol
-            if (DebugMethods::on()) {
-                $action = new JsAction("traficback", "js", "console.log('Debug: No campaign found for this domain!');");
-            } else {
-                $action = new JsAction("traficback", "error", "");
-            }
-            return $action;
+        if ($dbCamp === false) {
+            return self::trafficbackJs(new FiltrationCore());
         }
 
         //This means that the user didn't pass JS checks
@@ -126,8 +121,7 @@ class Tds
             $clkr = new FiltrationCore();
             $flowAction = self::get_flow_action($c, $clkr);
             if ($flowAction === null) {
-                $action = traficback($clkr->click_params);
-                $action = JsAction::FromTdsAction($action);
+                $action = self::trafficbackJs($clkr);
             } else {
                 $action = $flowAction;
                 $action = JsAction::FromTdsAction($action);
@@ -149,7 +143,7 @@ class Tds
         global $db;
         $dbCamp = $db->get_campaign_by_apikey($apikey);
         if (empty($dbCamp)) {
-            $action = traficback(FiltrationCore::get_click_params($prefill));
+            $action = self::trafficback(new FiltrationCore($prefill));
         } else {
             $c = new Campaign($dbCamp['id'], $dbCamp['settings']);
             $clkr = new FiltrationCore($prefill);
@@ -164,7 +158,7 @@ class Tds
                 } else {
                     $flowAction = self::get_flow_action($c, $clkr);
                     if ($flowAction === null) {
-                        $action = traficback($clkr->click_params);
+                        $action = self::trafficback($clkr);
                     } else {
                         $action = $flowAction;
                     }
@@ -172,6 +166,44 @@ class Tds
             }
         }
         return PhpAction::FromTdsAction($action);
+    }
+
+    private static function trafficBackCampaign(): Campaign
+    {
+        global $db;
+        return new Campaign(
+            Db::TRAFFIC_BACK_CAMPAIGN_ID,
+            $db->get_campaign_settings(Db::TRAFFIC_BACK_CAMPAIGN_ID)
+        );
+    }
+
+    private static function trafficbackAction(Campaign $campaign, FiltrationCore $clkr): TdsAction
+    {
+        $action = self::get_flow_action($campaign, $clkr);
+        if ($action !== null) {
+            return $action;
+        }
+
+        $defaultFlowIndex = count($campaign->black->flows) - 1;
+        return black($campaign, $defaultFlowIndex, $clkr->click_params);
+    }
+
+    private static function trafficback(FiltrationCore $clkr): TdsAction
+    {
+        return self::trafficbackAction(self::trafficBackCampaign(), $clkr);
+    }
+
+    private static function trafficbackJs(FiltrationCore $clkr): JsAction
+    {
+        $campaign = self::trafficBackCampaign();
+        $action = self::trafficbackAction($campaign, $clkr);
+        $jsAction = JsAction::FromTdsAction($action);
+        if ($action->action === 'html') {
+            $jsAction->action = $campaign->black->jsconnectAction === 'iframe'
+                ? 'html_iframe'
+                : 'html_content';
+        }
+        return $jsAction;
     }
 
     private static function get_flow_action(Campaign $campaign, FiltrationCore $clkr): ?TdsAction

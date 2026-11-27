@@ -77,7 +77,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     campMenuDropdown.addEventListener('click', async function(e) {
         const menuItem = e.target.closest('.camp-menu-item');
-        if (!menuItem || !_campMenuId) return;
+        if (!menuItem || _campMenuId === null || _campMenuId === undefined) return;
         e.preventDefault();
         e.stopPropagation();
         const campaignId = _campMenuId;
@@ -131,7 +131,7 @@ function campNameCellClick(e, cell) {
     const target = e.target;
     const row = cell.getRow();
     const campaignId = row.getData().id;
-    if (!campaignId) return;
+    if (campaignId === null || campaignId === undefined) return;
 
     const menuBtn = target.closest('.camp-menu-btn');
     if (menuBtn) {
@@ -142,6 +142,7 @@ function campNameCellClick(e, cell) {
         if (!wasOpen) {
             _campMenuId = campaignId;
             _campMenuName = row.getData().name;
+            campMenuDropdown.querySelector('.btn-delete').style.display = Number(campaignId) === 0 ? 'none' : '';
             const btnRect = menuBtn.getBoundingClientRect();
             campMenuDropdown.classList.add('show');
             const menuH = campMenuDropdown.offsetHeight;

@@ -212,16 +212,18 @@ export function updateLastStepToggle(fi) {
         sec.querySelectorAll('.flow-step-action').forEach(function (radio) {
             radio.disabled = !isLast;
         });
-        // If not last and currently set to redirect, force back to folder
+        // If not last and currently terminal, force back to folder.
         if (!isLast) {
             var checkedRadio = sec.querySelector('.flow-step-action:checked');
-            if (checkedRadio && checkedRadio.value === 'redirect') {
+            if (checkedRadio && checkedRadio.value !== 'folder') {
                 var folderRadio = sec.querySelector('.flow-step-action[value="folder"]');
                 if (folderRadio) folderRadio.checked = true;
                 var folders = sec.querySelector('.flow-step-folders');
                 var redirects = sec.querySelector('.flow-step-redirects');
+                var error = sec.querySelector('.flow-step-error');
                 if (folders) folders.style.display = 'block';
                 if (redirects) redirects.style.display = 'none';
+                if (error) error.style.display = 'none';
             }
         }
         // Show/hide hint
@@ -232,7 +234,7 @@ export function updateLastStepToggle(fi) {
                 var p = document.createElement('p');
                 p.className = 'step-action-hint';
                 p.style.cssText = 'font-size:12px;margin-top:6px;';
-                p.textContent = 'Only the last step can use redirects.';
+                p.textContent = 'Only the last step can use a redirect or HTTP response.';
                 actionGroup.appendChild(p);
             }
         } else {
@@ -252,7 +254,10 @@ export function updateStepListInfo(fi, si) {
     var checkedRadio = stepSec.querySelector('.flow-step-action:checked');
     var action = checkedRadio ? checkedRadio.value : 'folder';
 
-    if (action === 'redirect') {
+    if (action === 'error') {
+        var errorInput = stepSec.querySelector('.flow-step-error-code');
+        infoEl.textContent = 'HTTP ' + (errorInput ? errorInput.value : '200');
+    } else if (action === 'redirect') {
         var hosts = [];
         stepSec.querySelectorAll('.flow-step-redirect').forEach(function (inp) {
             var url = inp.value.trim();
@@ -281,16 +286,16 @@ export function updateAllStepListInfo(fi) {
 // ── Update step controls: disable Add Step if any step is redirect, lock redirect in last position ──
 export function updateStepControls(fi) {
     var sections = document.querySelectorAll('.step-section[data-flow-index="' + fi + '"]');
-    var hasRedirect = false;
+    var hasTerminalStep = false;
     sections.forEach(function (sec) {
         var checked = sec.querySelector('.flow-step-action:checked');
-        if (checked && checked.value === 'redirect') hasRedirect = true;
+        if (checked && checked.value !== 'folder') hasTerminalStep = true;
     });
 
     // Disable/enable Add Step button
     var addBtn = document.querySelector('.flow-add-step[data-fi="' + fi + '"]');
     if (addBtn) {
-        if (hasRedirect) {
+        if (hasTerminalStep) {
             addBtn.classList.add('disabled');
             addBtn.setAttribute('aria-disabled', 'true');
             addBtn.style.pointerEvents = 'none';
@@ -303,22 +308,22 @@ export function updateStepControls(fi) {
         }
     }
 
-    // A redirect is terminal and must stay last, so its drag handle is disabled.
+    // A redirect or HTTP response is terminal and must stay last.
     var listContainer = document.getElementById('steps-list-' + fi);
     if (!listContainer) return;
     listContainer.querySelectorAll('.step-list-row').forEach(function (row) {
         var si = row.dataset.stepIndex;
         var stepSec = document.getElementById('sec-step-' + fi + '-' + si);
-        var isRedirect = false;
+        var isTerminal = false;
         if (stepSec) {
             var checked = stepSec.querySelector('.flow-step-action:checked');
-            isRedirect = checked && checked.value === 'redirect';
+            isTerminal = checked && checked.value !== 'folder';
         }
         var handle = row.querySelector('.step-drag-handle');
         if (handle) {
-            handle.classList.toggle('is-disabled', isRedirect);
-            handle.title = isRedirect ? 'Redirect must remain the last step' : 'Drag to reorder';
-            if (isRedirect) {
+            handle.classList.toggle('is-disabled', isTerminal);
+            handle.title = isTerminal ? 'Terminal action must remain the last step' : 'Drag to reorder';
+            if (isTerminal) {
                 handle.setAttribute('aria-disabled', 'true');
             } else {
                 handle.removeAttribute('aria-disabled');

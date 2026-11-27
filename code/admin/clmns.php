@@ -69,22 +69,6 @@ class AvailableColumns
         "name",
         "phone"
     ];
-    static $trafficbackColumns = [
-        "ip",
-        "country",
-        "lang",
-        "os",
-        "osver",
-        "device",
-        "brand",
-        "model",
-        "isp",
-        "client",
-        "clientver",
-        "ua",
-        "params"
-    ];
-
     static $groupbyColumns = [
         "date",
         "country",

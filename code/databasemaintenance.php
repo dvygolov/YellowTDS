@@ -127,25 +127,10 @@ final class DatabaseMaintenance
                 ];
             }
 
-            $trafficback = $this->querySingleRow(
-                $db,
-                'SELECT COUNT(*) AS records_total,
-                    SUM(CASE WHEN time BETWEEN :start AND :end THEN 1 ELSE 0 END) AS records_range,
-                    MIN(time) AS oldest, MAX(time) AS newest
-                 FROM trafficback',
-                [':start' => [$start, SQLITE3_INTEGER], ':end' => [$end, SQLITE3_INTEGER]],
-            );
-
             return [
                 'database' => $this->databaseMetrics($db),
                 'campaigns' => $campaigns,
-                'trafficback' => [
-                    'recordsTotal' => (int)($trafficback['records_total'] ?? 0),
-                    'recordsRange' => (int)($trafficback['records_range'] ?? 0),
-                    'oldest' => isset($trafficback['oldest']) ? (int)$trafficback['oldest'] : null,
-                    'newest' => isset($trafficback['newest']) ? (int)$trafficback['newest'] : null,
-                ],
-                'recent' => $this->recentActivity($db, [], true, true),
+                'recent' => $this->recentActivity($db, [], true),
                 'activeJob' => null,
             ];
         } finally {
@@ -157,23 +142,22 @@ final class DatabaseMaintenance
      * @param array<int, int|string> $campaignIds
      * @return array<string, mixed>
      */
-    public function preview(array $campaignIds, bool $includeTrafficback, int $start, int $end): array
+    public function preview(array $campaignIds, int $start, int $end): array
     {
         $this->assertTimestampRange($start, $end);
         $ids = $this->normalizeCampaignIds($campaignIds);
-        if ($ids === [] && !$includeTrafficback) {
-            throw new InvalidArgumentException('Select at least one campaign or Trafficback');
+        if ($ids === []) {
+            throw new InvalidArgumentException('Select at least one campaign');
         }
 
         $db = $this->openDatabase(true);
         try {
             $campaigns = $this->campaignNames($db, $ids);
-            $bounds = $this->selectionBounds($db, $ids, $includeTrafficback);
-            $counts = $this->selectionCounts($db, $ids, $includeTrafficback, $start, $end, $bounds);
-            $recent = $this->recentActivity($db, $ids, $includeTrafficback);
+            $bounds = $this->selectionBounds($db, $ids);
+            $counts = $this->selectionCounts($db, $ids, $start, $end, $bounds);
+            $recent = $this->recentActivity($db, $ids);
             return [
                 'campaigns' => $campaigns,
-                'includeTrafficback' => $includeTrafficback,
                 'start' => $start,
                 'end' => $end,
                 'counts' => $counts,
@@ -191,25 +175,24 @@ final class DatabaseMaintenance
      */
     public function startCleanup(
         array $campaignIds,
-        bool $includeTrafficback,
         int $start,
         int $end,
         string $owner,
     ): array {
-        return $this->withMaintenanceLock(function () use ($campaignIds, $includeTrafficback, $start, $end, $owner): array {
+        return $this->withMaintenanceLock(function () use ($campaignIds, $start, $end, $owner): array {
             $this->assertNoRunningJob();
             $this->assertTimestampRange($start, $end);
             $ids = $this->normalizeCampaignIds($campaignIds);
-            if ($ids === [] && !$includeTrafficback) {
-                throw new InvalidArgumentException('Select at least one campaign or Trafficback');
+            if ($ids === []) {
+                throw new InvalidArgumentException('Select at least one campaign');
             }
 
             $db = $this->openDatabase(true);
             try {
                 $campaigns = $this->campaignNames($db, $ids);
-                $bounds = $this->selectionBounds($db, $ids, $includeTrafficback);
-                $counts = $this->selectionCounts($db, $ids, $includeTrafficback, $start, $end, $bounds);
-                $recent = $this->recentActivity($db, $ids, $includeTrafficback);
+                $bounds = $this->selectionBounds($db, $ids);
+                $counts = $this->selectionCounts($db, $ids, $start, $end, $bounds);
+                $recent = $this->recentActivity($db, $ids);
                 $database = $this->databaseMetrics($db);
             } finally {
                 $db->close();
@@ -227,12 +210,11 @@ final class DatabaseMaintenance
                 'ownerHash' => $this->ownerHash($owner),
                 'campaignIds' => $ids,
                 'campaigns' => $campaigns,
-                'includeTrafficback' => $includeTrafficback,
                 'start' => $start,
                 'end' => $end,
                 'bounds' => $bounds,
                 'initial' => $counts,
-                'deleted' => ['clicks' => 0, 'blocked' => 0, 'trafficback' => 0, 'total' => 0],
+                'deleted' => ['clicks' => 0, 'blocked' => 0, 'total' => 0],
                 'recent' => $recent,
                 'databaseBefore' => $database,
                 'databaseAfter' => null,
@@ -245,7 +227,6 @@ final class DatabaseMaintenance
             $this->log('info', 'Database cleanup started', [
                 'jobId' => $job['id'],
                 'campaignIds' => $ids,
-                'includeTrafficback' => $includeTrafficback,
                 'start' => $start,
                 'end' => $end,
                 'records' => $counts,
@@ -308,16 +289,14 @@ final class DatabaseMaintenance
                         $deletedRows = $this->deleteCampaignBatch($db, 'blocked', $job);
                         $deletedStage = 'blocked';
                         if ($deletedRows === 0) {
-                            $job['stage'] = !empty($job['includeTrafficback']) ? 'trafficback' : 'complete';
-                            continue;
-                        }
-                    } elseif ($stage === 'trafficback') {
-                        $deletedRows = $this->deleteTrafficbackBatch($db, $job);
-                        $deletedStage = 'trafficback';
-                        if ($deletedRows === 0) {
                             $job['stage'] = 'complete';
                             continue;
                         }
+                    } elseif ($stage === 'trafficback') {
+                        // A pre-migration job may resume here after its rows moved to campaign 0.
+                        // Finish it without accessing the removed legacy table or deleting them twice.
+                        $job['stage'] = 'complete';
+                        continue;
                     } else {
                         $job['status'] = 'ready_to_compact';
                         $job['stage'] = 'compact';
@@ -393,7 +372,7 @@ final class DatabaseMaintenance
             $db = $this->openDatabase(true);
             try {
                 $database = $this->databaseMetrics($db);
-                $recent = $this->recentActivity($db, [], true, true);
+                $recent = $this->recentActivity($db, [], true);
             } finally {
                 $db->close();
             }
@@ -406,11 +385,10 @@ final class DatabaseMaintenance
                 'ownerHash' => $this->ownerHash($owner),
                 'campaignIds' => [],
                 'campaigns' => [],
-                'includeTrafficback' => false,
                 'start' => null,
                 'end' => null,
-                'initial' => ['clicks' => 0, 'blocked' => 0, 'trafficback' => 0, 'total' => 0],
-                'deleted' => ['clicks' => 0, 'blocked' => 0, 'trafficback' => 0, 'total' => 0],
+                'initial' => ['clicks' => 0, 'blocked' => 0, 'total' => 0],
+                'deleted' => ['clicks' => 0, 'blocked' => 0, 'total' => 0],
                 'recent' => $recent,
                 'databaseBefore' => $database,
                 'databaseAfter' => null,
@@ -591,9 +569,9 @@ final class DatabaseMaintenance
 
     /**
      * @param array<int, int> $ids
-     * @return array{clicks: int, blocked: int, trafficback: int}
+     * @return array{clicks: int, blocked: int}
      */
-    private function selectionBounds(SQLite3 $db, array $ids, bool $includeTrafficback): array
+    private function selectionBounds(SQLite3 $db, array $ids): array
     {
         $clicks = 0;
         $blocked = 0;
@@ -606,19 +584,17 @@ final class DatabaseMaintenance
         return [
             'clicks' => $clicks,
             'blocked' => $blocked,
-            'trafficback' => $includeTrafficback ? (int)$db->querySingle('SELECT COALESCE(MAX(id), 0) FROM trafficback') : 0,
         ];
     }
 
     /**
      * @param array<int, int> $ids
-     * @param array{clicks: int, blocked: int, trafficback: int} $bounds
-     * @return array{clicks: int, blocked: int, trafficback: int, total: int}
+     * @param array{clicks: int, blocked: int} $bounds
+     * @return array{clicks: int, blocked: int, total: int}
      */
     private function selectionCounts(
         SQLite3 $db,
         array $ids,
-        bool $includeTrafficback,
         int $start,
         int $end,
         array $bounds,
@@ -644,31 +620,18 @@ final class DatabaseMaintenance
                 $blockedParams,
             );
         }
-        $trafficback = 0;
-        if ($includeTrafficback) {
-            $trafficback = (int)$this->querySingleValue(
-                $db,
-                'SELECT COUNT(*) FROM trafficback WHERE time BETWEEN :start AND :end AND id <= :max_id',
-                [
-                    ':start' => [$start, SQLITE3_INTEGER],
-                    ':end' => [$end, SQLITE3_INTEGER],
-                    ':max_id' => [$bounds['trafficback'], SQLITE3_INTEGER],
-                ],
-            );
-        }
         return [
             'clicks' => $clicks,
             'blocked' => $blocked,
-            'trafficback' => $trafficback,
-            'total' => $clicks + $blocked + $trafficback,
+            'total' => $clicks + $blocked,
         ];
     }
 
     /**
      * @param array<int, int> $ids
-     * @return array{clicks: int, trafficback: int, total: int, since: int}
+     * @return array{clicks: int, total: int, since: int}
      */
-    private function recentActivity(SQLite3 $db, array $ids, bool $includeTrafficback, bool $allCampaigns = false): array
+    private function recentActivity(SQLite3 $db, array $ids, bool $allCampaigns = false): array
     {
         $since = ($this->clock)() - self::RECENT_WINDOW_SECONDS;
         $clicks = 0;
@@ -687,14 +650,7 @@ final class DatabaseMaintenance
                 $params,
             );
         }
-        $trafficback = $includeTrafficback
-            ? (int)$this->querySingleValue(
-                $db,
-                'SELECT COUNT(*) FROM trafficback WHERE time >= :since',
-                [':since' => [$since, SQLITE3_INTEGER]],
-            )
-            : 0;
-        return ['clicks' => $clicks, 'trafficback' => $trafficback, 'total' => $clicks + $trafficback, 'since' => $since];
+        return ['clicks' => $clicks, 'total' => $clicks, 'since' => $since];
     }
 
     /** @param array<string, mixed> $job */
@@ -722,32 +678,6 @@ final class DatabaseMaintenance
         $statement = $this->prepare($db, $sql, $params);
         if ($statement->execute() === false) {
             $this->throwDatabaseError($db, 'Failed to delete ' . $table . ' batch');
-        }
-        return $db->changes();
-    }
-
-    /** @param array<string, mixed> $job */
-    private function deleteTrafficbackBatch(SQLite3 $db, array $job): int
-    {
-        if (empty($job['includeTrafficback'])) {
-            return 0;
-        }
-        $statement = $this->prepare(
-            $db,
-            'DELETE FROM trafficback WHERE id IN (
-                SELECT id FROM trafficback
-                WHERE time BETWEEN :start AND :end AND id <= :max_id
-                ORDER BY id LIMIT :limit
-             )',
-            [
-                ':start' => [(int)$job['start'], SQLITE3_INTEGER],
-                ':end' => [(int)$job['end'], SQLITE3_INTEGER],
-                ':max_id' => [(int)($job['bounds']['trafficback'] ?? 0), SQLITE3_INTEGER],
-                ':limit' => [self::BATCH_SIZE, SQLITE3_INTEGER],
-            ],
-        );
-        if ($statement->execute() === false) {
-            $this->throwDatabaseError($db, 'Failed to delete Trafficback batch');
         }
         return $db->changes();
     }
@@ -920,21 +850,6 @@ final class DatabaseMaintenance
     }
 
     /**
-     * @param array<string, array{0: mixed, 1: int}> $params
-     * @return array<string, mixed>
-     */
-    private function querySingleRow(SQLite3 $db, string $sql, array $params = []): array
-    {
-        $statement = $this->prepare($db, $sql, $params);
-        $result = $statement->execute();
-        if ($result === false) {
-            throw new RuntimeException('Failed to execute SQLite query: ' . $db->lastErrorMsg());
-        }
-        $row = $result->fetchArray(SQLITE3_ASSOC);
-        return is_array($row) ? $row : [];
-    }
-
-    /**
      * @param array<int, int> $values
      * @param array<string, array{0: mixed, 1: int}> $params
      */
@@ -954,8 +869,8 @@ final class DatabaseMaintenance
     {
         $normalized = [];
         foreach ($campaignIds as $campaignId) {
-            if (filter_var($campaignId, FILTER_VALIDATE_INT) === false || (int)$campaignId < 1) {
-                throw new InvalidArgumentException('Campaign ids must be positive integers');
+            if (filter_var($campaignId, FILTER_VALIDATE_INT) === false || (int)$campaignId < 0) {
+                throw new InvalidArgumentException('Campaign ids must be non-negative integers');
             }
             $normalized[(int)$campaignId] = true;
         }

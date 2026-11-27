@@ -254,9 +254,6 @@ function get_current_columns_for_type(string $table, ?int $campId = null): array
         case 'campaigns':
             $s = $db->get_common_settings();
             return $s['statistics']['table'];
-        case 'trafficback':
-            $s = $db->get_common_settings();
-            return $s['statistics']['trafficBack'];
         case 'allowed':
         case 'single':
             $s = $db->get_campaign_settings($campId);
@@ -293,10 +290,6 @@ function save_columns_for_type(array $columns, string $table, ?int $campId = nul
             $s = $db->get_common_settings();
             $s['statistics']['table'] = $columns;
             return $db->set_common_settings($s);
-        case 'trafficback':
-            $s = $db->get_common_settings();
-            $s['statistics']['trafficBack'] = $columns;
-            return $db->set_common_settings($s);
         case 'allowed':
         case 'single':
             $s = $db->get_campaign_settings($campId);
@@ -324,13 +317,12 @@ function save_filters_for_type(array $filters, string $table, ?int $campId = nul
         'allowed', 'single' => 'allowedFilters',
         'blocked' => 'blockedFilters',
         'leads' => 'leadsFilters',
-        'trafficback' => 'trafficBackFilters',
         'campaigns' => 'campaignsFilters',
         default => null,
     };
     if (!$filterKey) return false;
 
-    if ($table === 'trafficback' || $table === 'campaigns') {
+    if ($table === 'campaigns') {
         $s = $db->get_common_settings();
         $s['statistics'][$filterKey] = $filters;
         return $db->set_common_settings($s);

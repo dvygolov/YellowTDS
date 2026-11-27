@@ -285,7 +285,7 @@ final class RebuildEventsDemoRollbackTest extends TestCase
         $database = new SQLite3($path, SQLITE3_OPEN_READONLY);
         try {
             $settings = json_decode(
-                (string)$database->querySingle('SELECT settings FROM campaigns LIMIT 1'),
+                (string)$database->querySingle('SELECT settings FROM campaigns WHERE id <> 0 LIMIT 1'),
                 true,
                 512,
                 JSON_THROW_ON_ERROR

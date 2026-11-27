@@ -52,7 +52,7 @@ systemctl stop php8.4-fpm
 php -r '$p=$argv[1];$d=new SQLite3($p,SQLITE3_OPEN_READWRITE);$d->busyTimeout(30000);if($d->exec("PRAGMA wal_checkpoint(TRUNCATE)")===false){fwrite(STDERR,$d->lastErrorMsg());exit(1);} $d->close();' "$db"
 cp -a "$db" "$backup_dir/clicks.db"
 sha256sum "$backup_dir/clicks.db" | sed "s#$backup_dir/clicks.db#$db#" > "$backup_dir/database-sha256.txt"
-php -r '$d=new SQLite3($argv[1],SQLITE3_OPEN_READONLY);foreach(["campaigns","clicks","click_steps","conversions","blocked","trafficback"] as $t){echo $t,"=",$d->querySingle("SELECT COUNT(*) FROM ".$t),PHP_EOL;}echo "quick_check=",$d->querySingle("PRAGMA quick_check"),PHP_EOL;' "$backup_dir/clicks.db" > "$backup_dir/database-counts.txt"
+php -r '$d=new SQLite3($argv[1],SQLITE3_OPEN_READONLY);foreach(["campaigns","clicks","click_steps","conversions","blocked"] as $t){echo $t,"=",$d->querySingle("SELECT COUNT(*) FROM ".$t),PHP_EOL;}echo "traffic_back_clicks=",$d->querySingle("SELECT COUNT(*) FROM clicks WHERE campaign_id=0"),PHP_EOL;echo "quick_check=",$d->querySingle("PRAGMA quick_check"),PHP_EOL;' "$backup_dir/clicks.db" > "$backup_dir/database-counts.txt"
 systemctl start php8.4-fpm
 
 cat > /etc/nginx/conf.d/yellowtds-benchmark-log.conf <<'EOF'

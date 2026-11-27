@@ -14,7 +14,11 @@ The campaign settings page includes:
 - Integration
 - Scripts
 
-The campaign name is shown at the top of the sidebar. Use the pencil icon beside it to rename the campaign without returning to the dashboard. Compact icons beside the primary navigation items repeat the icons used in their section headings; nested flows and steps remain text-only.
+The **Traffic Back** system campaign has no **Domains**, **Safe Page**, or **Integration** sections. Its final **Default** flow is a mandatory filterless catch-all; a fresh installation configures it to return HTTP 200. See [Campaigns](campaigns.md#traffic-back-system-campaign).
+
+![Traffic Back settings with the mandatory Default flow](../assets/screenshots/traffic-back-settings.png)
+
+The campaign name is shown at the top of the sidebar. Use the pencil icon beside it to rename a regular campaign without returning to the dashboard; the Traffic Back name is fixed. Compact icons beside the primary navigation items repeat the icons used in their section headings; nested flows and steps remain text-only.
 
 Every primary section starts with a consistent icon, title, and one-line description of its scope. These introductions are navigation aids; they do not change how campaign settings are saved.
 

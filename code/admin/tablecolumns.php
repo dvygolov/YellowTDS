@@ -255,7 +255,7 @@ class Tabulator
                 const data = cell.getRow().getData();
                 const id = data.id;
                 const name = data.name;
-                if (!id) return name || '';
+                if (id === null || id === undefined) return name || '';
                 return `<div class="camp-name-cell">
                     <a href="statistics.php?campId=\${id}\${getStartDateEndDateParams()}" class="camp-name-link" title="Open statistics">\${name}</a>
                     <button class="camp-menu-btn" title="Actions"><i class="bi bi-three-dots-vertical"></i></button>

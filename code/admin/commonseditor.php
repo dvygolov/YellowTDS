@@ -10,17 +10,8 @@ if (!$passOk) {
 }
 
 $action = $_REQUEST['action'] ?? '';
-$postData = file_get_contents('php://input');
 
 switch ($action) {
-    case 'trafficback':
-        $settings = $db->get_common_settings();
-        $settings['trafficBackUrl'] = $postData;
-        $saved = $db->set_common_settings($settings);
-        if ($saved === false) {
-            return send_common_result('Error saving settings!', true);
-        }
-        return send_common_result('OK');
     case 'savetimezone':
         $timezone = trim((string)($_POST['timezone'] ?? ''));
         if ($timezone === '' || !in_array($timezone, timezone_identifiers_list(), true)) {

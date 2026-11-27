@@ -62,18 +62,18 @@ function database_maintenance_range(array $input, string $timezone): array
 }
 
 /** @param array<int, mixed> $campaignIds */
-function database_maintenance_selection_digest(array $campaignIds, bool $includeTrafficback, int $start, int $end): string
+function database_maintenance_selection_digest(array $campaignIds, int $start, int $end): string
 {
     $ids = [];
     foreach ($campaignIds as $campaignId) {
-        if (filter_var($campaignId, FILTER_VALIDATE_INT) === false || (int)$campaignId < 1) {
-            throw new InvalidArgumentException('Campaign ids must be positive integers');
+        if (filter_var($campaignId, FILTER_VALIDATE_INT) === false || (int)$campaignId < 0) {
+            throw new InvalidArgumentException('Campaign ids must be non-negative integers');
         }
         $ids[(int)$campaignId] = true;
     }
     $ids = array_keys($ids);
     sort($ids, SORT_NUMERIC);
-    return hash('sha256', json_encode([$ids, $includeTrafficback, $start, $end], JSON_UNESCAPED_SLASHES));
+    return hash('sha256', json_encode([$ids, $start, $end], JSON_UNESCAPED_SLASHES));
 }
 
 function database_maintenance_owner(): string
@@ -142,15 +142,14 @@ function database_maintenance_handle_request(): void
         $body = database_maintenance_body();
         database_maintenance_assert_csrf($body);
         $campaignIds = isset($body['campaignIds']) && is_array($body['campaignIds']) ? $body['campaignIds'] : [];
-        $includeTrafficback = ($body['includeTrafficback'] ?? false) === true;
 
         if ($action === 'preview') {
             [$start, $end] = database_maintenance_range($body, $timezone);
-            $preview = $service->preview($campaignIds, $includeTrafficback, $start, $end);
+            $preview = $service->preview($campaignIds, $start, $end);
             $previewToken = bin2hex(random_bytes(24));
             $_SESSION['database_maintenance_preview'] = [
                 'token' => $previewToken,
-                'digest' => database_maintenance_selection_digest($campaignIds, $includeTrafficback, $start, $end),
+                'digest' => database_maintenance_selection_digest($campaignIds, $start, $end),
                 'expiresAt' => time() + 600,
             ];
             session_write_close();
@@ -163,7 +162,7 @@ function database_maintenance_handle_request(): void
             database_maintenance_assert_confirmation((string)($body['confirmation'] ?? ''));
             $preview = $_SESSION['database_maintenance_preview'] ?? null;
             $providedToken = (string)($body['previewToken'] ?? '');
-            $digest = database_maintenance_selection_digest($campaignIds, $includeTrafficback, $start, $end);
+            $digest = database_maintenance_selection_digest($campaignIds, $start, $end);
             if (
                 !is_array($preview)
                 || $providedToken === ''
@@ -177,7 +176,7 @@ function database_maintenance_handle_request(): void
             session_write_close();
             database_maintenance_send([
                 'success' => true,
-                'job' => $service->startCleanup($campaignIds, $includeTrafficback, $start, $end, $owner),
+                'job' => $service->startCleanup($campaignIds, $start, $end, $owner),
             ]);
             return;
         }

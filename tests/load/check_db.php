@@ -21,5 +21,5 @@ foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
     echo "  campaign {$r['campaign_id']}: {$r['cnt']} blocked\n";
 }
 
-echo "\n=== Trafficback count ===\n";
-echo "  " . $pdo->query("SELECT COUNT(*) FROM trafficback")->fetchColumn() . " rows\n";
+echo "\n=== Traffic Back count ===\n";
+echo "  " . $pdo->query("SELECT COUNT(*) FROM clicks WHERE campaign_id = 0")->fetchColumn() . " rows\n";

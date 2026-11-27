@@ -17,10 +17,10 @@ function getStepSection(row) {
     return document.getElementById('sec-step-' + row.dataset.flowIndex + '-' + row.dataset.stepIndex);
 }
 
-function isRedirectRow(row) {
+function isTerminalRow(row) {
     var section = getStepSection(row);
     var action = section ? section.querySelector('.flow-step-action:checked') : null;
-    return !!action && action.value === 'redirect';
+    return !!action && action.value !== 'folder';
 }
 
 function getStepBoundary(flowSection, fi) {
@@ -91,8 +91,8 @@ export function syncFlowOrder() {
 }
 
 function canMoveStep(evt) {
-    if (isRedirectRow(evt.dragged)) return false;
-    if (isRedirectRow(evt.related) && evt.willInsertAfter) return false;
+    if (isTerminalRow(evt.dragged)) return false;
+    if (isTerminalRow(evt.related) && evt.willInsertAfter) return false;
     return true;
 }
 
@@ -120,12 +120,13 @@ export function initializeStepSortable(fi) {
 }
 
 function moveRowByKeyboard(handle, direction) {
+    if (handle.classList.contains('is-disabled')) return;
     var stepRow = handle.closest('.step-list-row');
     if (stepRow) {
         if (handle.classList.contains('is-disabled')) return;
         var targetStep = direction < 0 ? stepRow.previousElementSibling : stepRow.nextElementSibling;
         if (!targetStep || !targetStep.classList.contains('step-list-row')) return;
-        if (direction > 0 && isRedirectRow(targetStep)) return;
+        if (direction > 0 && isTerminalRow(targetStep)) return;
         if (direction < 0) {
             stepRow.parentNode.insertBefore(stepRow, targetStep);
         } else {
@@ -140,6 +141,7 @@ function moveRowByKeyboard(handle, direction) {
     if (!flowRow) return;
     var targetFlow = direction < 0 ? flowRow.previousElementSibling : flowRow.nextElementSibling;
     if (!targetFlow || !targetFlow.classList.contains('flow-list-row')) return;
+    if (direction > 0 && targetFlow.dataset.system) return;
     if (direction < 0) {
         flowRow.parentNode.insertBefore(flowRow, targetFlow);
     } else {
@@ -162,10 +164,13 @@ export function initializeFlowReordering() {
         flowSortable = new Sortable(list, Object.assign(getPointerOptions(), {
             animation: 160,
             draggable: '.flow-list-row',
-            handle: '.flow-drag-handle',
+            handle: '.flow-drag-handle:not(.is-disabled)',
             ghostClass: 'flow-order-ghost',
             chosenClass: 'flow-order-chosen',
             dragClass: 'flow-order-drag',
+            onMove: function (evt) {
+                return !evt.related.dataset.system || !evt.willInsertAfter;
+            },
             onStart: function (evt) {
                 evt.item.querySelector('.flow-drag-handle')?.setAttribute('aria-grabbed', 'true');
             },

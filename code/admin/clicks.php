@@ -5,32 +5,24 @@ require_once __DIR__ . '/tablecolumns.php';
 require_once __DIR__ . '/dates.php';
 
 global $db;
-if (isset($_GET['campId'])) {
-    require_once __DIR__ . '/campinit.php';
-    global $c, $campId;
-    $tz = $c->statistics->timezone;
-
-} else {
-    require_once __DIR__ .'/../db/db.php';
-    $gs = $db->get_common_settings();
-    $tz = $gs['statistics']['timezone'];
-    $campId = null;
+if (!isset($_GET['campId'])) {
+    die('Campaign Id not found in URL!');
 }
+require_once __DIR__ . '/campinit.php';
+global $c, $campId;
+$tz = $c->statistics->timezone;
 
 $timeRange = Dates::get_time_range($tz);
 $startDate = $timeRange[0];
 $endDate = $timeRange[1];
 
 $view = $_GET['view'] ?? 'allowed';
-$allowedViews = ['allowed', 'blocked', 'leads', 'trafficback'];
+$allowedViews = ['allowed', 'blocked', 'leads'];
 if (!in_array($view, $allowedViews, true)) {
     $view = 'allowed';
 }
 $defaults = json_decode(file_get_contents(__DIR__ . '/../db/default.json'), true)['statistics'] ?? [];
 switch ($view) {
-    case 'trafficback':
-        $tableColumns = $gs['statistics']['trafficBack'];
-        break;
     case 'leads':
         $tableColumns = $c->statistics->leads;
         if (empty($tableColumns)) $tableColumns = $defaults['leads'] ?? [];
@@ -49,14 +41,10 @@ $tName = empty($view) ? 'allowed' : $view;
 $tColumns = Tabulator::get_clicks_columns($campId, $tz, $tableColumns);
 
 // Load saved filters for this table type
-$filterKeyMap = ['allowed' => 'allowedFilters', 'blocked' => 'blockedFilters', 'leads' => 'leadsFilters', 'trafficback' => 'trafficBackFilters'];
+$filterKeyMap = ['allowed' => 'allowedFilters', 'blocked' => 'blockedFilters', 'leads' => 'leadsFilters'];
 $filterKey = $filterKeyMap[$view] ?? 'allowedFilters';
-if ($view === 'trafficback') {
-    $savedFilters = $gs['statistics'][$filterKey] ?? [];
-} else {
-    $s = $db->get_campaign_settings($campId);
-    $savedFilters = $s['statistics'][$filterKey] ?? [];
-}
+$s = $db->get_campaign_settings($campId);
+$savedFilters = $s['statistics'][$filterKey] ?? [];
 $hasActiveFilters = !empty($savedFilters) && !empty($savedFilters['rules']);
 $searchTerm = trim((string)($_GET['search'] ?? ''));
 $showIdSearch = in_array($view, ['allowed', 'leads'], true);
@@ -77,7 +65,6 @@ $ajaxUrl = 'clicksdata.php?' . http_build_query($ajaxParams);
     <div class="all-content-wrapper">
         <div class="buttons-block" style="display: flex; justify-content: space-between; align-items: center;">
             <div style="display:flex; align-items:flex-end; gap: 12px;">
-            <?php if ($view !== 'trafficback'):?>
                 <span style="display: inline-block;">
                     <label for="viewSelector" style="color: white; font-weight: bold;">View:</label>
                     <select id="viewSelector" class="form-select" style="width: 140px; display: inline-block; margin-left: 10px;">
@@ -86,7 +73,6 @@ $ajaxUrl = 'clicksdata.php?' . http_build_query($ajaxParams);
                         <option value="leads"<?= $view == 'leads' ? ' selected' : '' ?>>Leads</option>
                     </select>
                 </span>
-            <?php endif; ?>
             <?php if ($showIdSearch): ?>
                 <form id="idSearchForm" method="get" action="clicks.php" style="display:inline-flex; align-items:flex-end; gap:8px; margin-left: 8px;">
                     <?php if ($campId !== null): ?>

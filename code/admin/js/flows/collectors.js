@@ -9,6 +9,7 @@ function collectStepData(stepSec) {
     var folders = [];
     var redirectUrls = [];
     var redirectType = 302;
+    var errorCode = 200;
 
     if (action === 'folder') {
         stepSec.querySelectorAll('.flow-step-folder').forEach(function (inp) {
@@ -25,7 +26,7 @@ function collectStepData(stepSec) {
                 });
             }
         });
-    } else {
+    } else if (action === 'redirect') {
         stepSec.querySelectorAll('.flow-step-redirect').forEach(function (inp) {
             if (inp.value.trim()) {
                 var url = inp.value.trim();
@@ -41,12 +42,16 @@ function collectStepData(stepSec) {
         });
         var rtSel = stepSec.querySelector('select.flow-step-redirect-type');
         if (rtSel) redirectType = parseInt(rtSel.value);
+    } else {
+        var errorInput = stepSec.querySelector('.flow-step-error-code');
+        if (errorInput) errorCode = parseInt(errorInput.value, 10) || 200;
     }
 
     return {
         action: action,
         folders: folders,
-        redirect: { urls: redirectUrls, type: redirectType }
+        redirect: { urls: redirectUrls, type: redirectType },
+        errorcode: errorCode
     };
 }
 
@@ -95,14 +100,16 @@ export function collectFlowsData() {
             steps.push(collectStepData(stepSec));
         });
 
-        flows.push({
+        var flowData = {
             name: name,
             filters: filters,
             distribution: dist.distribution,
             optimize_for: dist.optimize_for,
             optimize_mode: dist.optimize_mode,
             steps: steps
-        });
+        };
+        if (row.dataset.system) flowData.system = row.dataset.system;
+        flows.push(flowData);
     });
     return JSON.stringify(flows);
 }

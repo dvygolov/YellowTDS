@@ -207,6 +207,7 @@ class FlowSettings implements JsonSerializable
     public string $distribution;
     public string $optimize_for;
     public string $optimize_mode;
+    public bool $isTrafficBackDefault;
 
     public static function fromArray($arr): FlowSettings
     {
@@ -220,12 +221,13 @@ class FlowSettings implements JsonSerializable
         $fs->distribution = $arr['distribution'] ?? 'equal';
         $fs->optimize_for = $arr['optimize_for'] ?? 'Lead';
         $fs->optimize_mode = $arr['optimize_mode'] ?? 'funnels';
+        $fs->isTrafficBackDefault = ($arr['system'] ?? null) === Db::TRAFFIC_BACK_DEFAULT_FLOW;
         return $fs;
     }
 
     public function jsonSerialize(): array
     {
-        return [
+        $settings = [
             "name" => $this->name,
             "filters" => $this->filters,
             "steps" => $this->steps,
@@ -233,6 +235,10 @@ class FlowSettings implements JsonSerializable
             "optimize_for" => $this->optimize_for,
             "optimize_mode" => $this->optimize_mode
         ];
+        if ($this->isTrafficBackDefault) {
+            $settings['system'] = Db::TRAFFIC_BACK_DEFAULT_FLOW;
+        }
+        return $settings;
     }
 
     public function hasMultipleSteps(): bool
@@ -386,11 +392,13 @@ class StepSettings implements JsonSerializable
     /** @var array<array{url: string, label: string, weight: int}> */
     public array $redirectUrls;
     public int $redirectType;
+    public int $errorCode;
 
     public static function fromArray($arr): StepSettings
     {
         $ss = new StepSettings();
         $ss->action = $arr['action'] ?? 'folder';
+        $ss->errorCode = (int)($arr['errorcode'] ?? 200);
         $ss->folders = [];
         foreach (($arr['folders'] ?? []) as $folder) {
             if (!is_array($folder)) {
@@ -447,6 +455,9 @@ class StepSettings implements JsonSerializable
 
     public function getWeights(): array
     {
+        if ($this->isError()) {
+            return [100];
+        }
         if ($this->isRedirect()) {
             return array_map(
                 static fn(array $redirect): int => (int)($redirect['weight'] ?? 0),
@@ -464,6 +475,11 @@ class StepSettings implements JsonSerializable
         return $this->action === 'redirect';
     }
 
+    public function isError(): bool
+    {
+        return $this->action === 'error';
+    }
+
     public function isFolder(): bool
     {
         return $this->action === 'folder';
@@ -471,6 +487,9 @@ class StepSettings implements JsonSerializable
 
     public function getItems(): array
     {
+        if ($this->isError()) {
+            return [(string)$this->errorCode];
+        }
         if ($this->isRedirect()) {
             return array_map(fn($r) => $r['label'] ?? $r['url'] ?? '', $this->redirectUrls);
         }
@@ -498,7 +517,8 @@ class StepSettings implements JsonSerializable
             "redirect" => [
                 "urls" => $this->redirectUrls,
                 "type" => $this->redirectType
-            ]
+            ],
+            "errorcode" => $this->errorCode
         ];
     }
 }

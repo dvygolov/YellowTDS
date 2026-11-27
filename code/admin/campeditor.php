@@ -71,6 +71,25 @@ switch ($action) {
         if ($flowError !== null) {
             return send_camp_result($flowError, true);
         }
+        if ((int)$campId === Db::TRAFFIC_BACK_CAMPAIGN_ID && isset($input['black']['flows'])) {
+            foreach ($input['black']['flows'] as $flowIndex => $flow) {
+                if (($flow['system'] ?? null) === Db::TRAFFIC_BACK_DEFAULT_FLOW) {
+                    continue;
+                }
+                $flowName = (string)($flow['name'] ?? 'Flow #' . ($flowIndex + 1));
+                if (!is_array($flow['steps'] ?? null) || $flow['steps'] === []) {
+                    return send_camp_result("Flow '{$flowName}' must contain at least one step.", true);
+                }
+                foreach ($flow['steps'] as $stepIndex => $step) {
+                    if (StepSettings::fromArray($step)->getItems() === []) {
+                        return send_camp_result(
+                            "Flow '{$flowName}', Step #" . ($stepIndex + 1) . ' must contain an executable variant.',
+                            true
+                        );
+                    }
+                }
+            }
+        }
         $s = mergeSettingsRecursive($s, $input);
         if (empty($s['uniqueness']['enabled'])) {
             $affectedFlows = find_uniqueness_rule_flows($s['black']['flows'] ?? []);
@@ -186,7 +205,7 @@ function normalize_flow_input(array &$input, array $current): ?string
                 return 'Step #' . ($stepIndex + 1) . ' must be an object.';
             }
             $action = (string)($step['action'] ?? 'folder');
-            if (!in_array($action, ['folder', 'redirect'], true)) {
+            if (!in_array($action, ['folder', 'redirect', 'error'], true)) {
                 return 'Invalid action in Step #' . ($stepIndex + 1) . '.';
             }
             $step['action'] = $action;
@@ -244,7 +263,8 @@ function normalize_flow_input(array &$input, array $current): ?string
                     'urls' => [],
                     'type' => (int)($step['redirect']['type'] ?? 302),
                 ];
-            } else {
+                $step['errorcode'] = 200;
+            } elseif ($action === 'redirect') {
                 $redirect = &$step['redirect'];
                 if (!is_array($redirect)) {
                     return 'Redirect settings must be an object.';
@@ -276,6 +296,19 @@ function normalize_flow_input(array &$input, array $current): ?string
                     true
                 ) ? (int)$redirect['type'] : 302;
                 $step['folders'] = [];
+                $step['errorcode'] = 200;
+            } else {
+                $errorCode = filter_var(
+                    $step['errorcode'] ?? 200,
+                    FILTER_VALIDATE_INT,
+                    ['options' => ['min_range' => 100, 'max_range' => 599]]
+                );
+                if ($errorCode === false) {
+                    return 'HTTP code in Step #' . ($stepIndex + 1) . ' must be between 100 and 599.';
+                }
+                $step['errorcode'] = $errorCode;
+                $step['folders'] = [];
+                $step['redirect'] = ['urls' => [], 'type' => 302];
             }
         }
         unset($step);

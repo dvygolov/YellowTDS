@@ -27,6 +27,8 @@ The JSON body must include `action`:
 - `tokens.values` — `{campaign_id, field, from, to}` → distinct token values (for PixelLink broadcasting)
 - `stats.get` — `{campaign_id, from, to, columns?, groupby?, filters?}`. Read-only campaign statistics.
 
+The **Traffic Back** system campaign appears in `campaigns.list` with `id=0`; its statistics are available through `stats.get` with `campaign_id=0`, just like a regular campaign.
+
 This is not campaign CRUD and does not replace postbacks.
 
 `api/updateparams.php` remains a public landing-page GET pixel: it updates tokens by `clickid` and never writes cost. Outside Debug mode, failures are masked as `404 Not Found`.

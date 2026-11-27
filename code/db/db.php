@@ -8,6 +8,9 @@ require_once __DIR__ . "/../runtimeconfig.php";
 
 class Db
 {
+    public const TRAFFIC_BACK_CAMPAIGN_ID = 0;
+    public const TRAFFIC_BACK_CAMPAIGN_NAME = 'Traffic Back';
+    public const TRAFFIC_BACK_DEFAULT_FLOW = 'trafficback_default';
     public const STEP_EVENT_CREATED = 'created';
     public const STEP_EVENT_SAVED = 'saved';
     public const STEP_EVENT_NOT_FOUND = 'not_found';
@@ -47,6 +50,9 @@ class Db
             $created = $this->create_new_db();
             if (!$created)
                 die("Couldn't create the SQLite database! Read logs for additional info.");
+        }
+        if (!empty($cloSettings['dbConnection']) && is_file($this->dbPath)) {
+            $this->ensure_traffic_back_campaign();
         }
     }
 
@@ -594,6 +600,244 @@ class Db
         }
     }
 
+    private static function default_traffic_back_step(string $redirectUrl = ''): array
+    {
+        if (trim($redirectUrl) !== '') {
+            $host = (string)(parse_url($redirectUrl, PHP_URL_HOST) ?: 'trafficback');
+            return [
+                'action' => 'redirect',
+                'folders' => [],
+                'redirect' => [
+                    'urls' => [[
+                        'url' => $redirectUrl,
+                        'label' => preg_replace('/^www\./', '', $host),
+                        'weight' => 100,
+                    ]],
+                    'type' => 302,
+                ],
+                'errorcode' => 200,
+            ];
+        }
+
+        return [
+            'action' => 'error',
+            'folders' => [],
+            'redirect' => ['urls' => [], 'type' => 302],
+            'errorcode' => 200,
+        ];
+    }
+
+    private static function default_traffic_back_flow(string $redirectUrl = ''): array
+    {
+        return [
+            'name' => 'Default',
+            'filters' => [],
+            'distribution' => 'equal',
+            'optimize_for' => 'Lead',
+            'optimize_mode' => 'funnels',
+            'steps' => [self::default_traffic_back_step($redirectUrl)],
+            'system' => self::TRAFFIC_BACK_DEFAULT_FLOW,
+        ];
+    }
+
+    public static function normalize_traffic_back_settings(array $settings): array
+    {
+        $defaults = json_decode((string)file_get_contents(__DIR__ . '/default.json'), true);
+        $settings['domains'] = [];
+        $settings['white'] = $defaults['white'];
+        $settings['black']['jsbotdetection']['enabled'] = false;
+
+        $flows = [];
+        $defaultFlow = null;
+        foreach ((array)($settings['black']['flows'] ?? []) as $flow) {
+            if (!is_array($flow)) {
+                continue;
+            }
+            if (($flow['system'] ?? null) === self::TRAFFIC_BACK_DEFAULT_FLOW && $defaultFlow === null) {
+                $defaultFlow = $flow;
+                continue;
+            }
+            unset($flow['system']);
+            $flows[] = $flow;
+        }
+
+        $defaultFlow ??= self::default_traffic_back_flow();
+        $defaultFlow['filters'] = [];
+        $defaultFlow['system'] = self::TRAFFIC_BACK_DEFAULT_FLOW;
+        if (!is_array($defaultFlow['steps'] ?? null) || $defaultFlow['steps'] === []) {
+            $defaultFlow['steps'] = [self::default_traffic_back_step()];
+        }
+        $flows[] = $defaultFlow;
+        $settings['black']['flows'] = $flows;
+
+        return $settings;
+    }
+
+    private function ensure_traffic_back_campaign(): void
+    {
+        $campaign = $this->exec_read_query(
+            'SELECT name, settings FROM campaigns WHERE id = :id',
+            [[self::TRAFFIC_BACK_CAMPAIGN_ID, SQLITE3_INTEGER]],
+            true
+        );
+        $common = $this->get_common_settings();
+        $legacyTable = $this->exec_read_query(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'trafficback'",
+            [],
+            true
+        );
+        $hasLegacyKeys = array_key_exists('trafficBackUrl', $common)
+            || array_key_exists('trafficBack', $common['statistics'] ?? [])
+            || array_key_exists('trafficBackFilters', $common['statistics'] ?? []);
+
+        $settings = null;
+        if ($campaign !== []) {
+            $decoded = json_decode((string)($campaign['settings'] ?? ''), true);
+            if (is_array($decoded)) {
+                $settings = $decoded;
+            }
+        }
+        $normalizedSettings = $settings === null
+            ? null
+            : self::normalize_traffic_back_settings($settings);
+        $needsEnsure = $campaign === []
+            || ($campaign['name'] ?? '') !== self::TRAFFIC_BACK_CAMPAIGN_NAME
+            || $normalizedSettings !== $settings
+            || $legacyTable !== []
+            || $hasLegacyKeys;
+        if (!$needsEnsure) {
+            return;
+        }
+
+        $changed = $this->immediate_transaction(function (SQLite3 $db): bool {
+            $campaignId = self::TRAFFIC_BACK_CAMPAIGN_ID;
+            $stmt = $db->prepare('SELECT name, settings FROM campaigns WHERE id = :id');
+            $stmt->bindValue(':id', $campaignId, SQLITE3_INTEGER);
+            $row = $stmt->execute()->fetchArray(SQLITE3_ASSOC) ?: [];
+
+            $commonRow = $db->querySingle('SELECT settings FROM common');
+            $common = json_decode((string)$commonRow, true);
+            if (!is_array($common)) {
+                throw new RuntimeException('Cannot migrate Traffic Back: invalid common settings.');
+            }
+            $legacyUrl = trim((string)($common['trafficBackUrl'] ?? ''));
+
+            $changed = false;
+            if ($row === []) {
+                $defaults = json_decode((string)file_get_contents(__DIR__ . '/default.json'), true);
+                if (!is_array($defaults)) {
+                    throw new RuntimeException('Cannot create Traffic Back: invalid default campaign settings.');
+                }
+                $settings = $defaults;
+                $settings['apikey'] = $this->generate_api_key();
+                $settings['black']['flows'] = [self::default_traffic_back_flow($legacyUrl)];
+                if (isset($common['statistics']['trafficBack'])) {
+                    $settings['statistics']['allowed'] = $common['statistics']['trafficBack'];
+                }
+                if (isset($common['statistics']['trafficBackFilters'])) {
+                    $settings['statistics']['allowedFilters'] = $common['statistics']['trafficBackFilters'];
+                }
+                if (!empty($common['statistics']['timezone'])) {
+                    $settings['statistics']['timezone'] = $common['statistics']['timezone'];
+                }
+                $settings = self::normalize_traffic_back_settings($settings);
+
+                $conflictName = self::TRAFFIC_BACK_CAMPAIGN_NAME . ' (campaign ';
+                $db->exec(
+                    "UPDATE campaigns
+                     SET name = '" . $conflictName . "' || id || ')'
+                     WHERE id <> " . $campaignId . " AND name = '" . self::TRAFFIC_BACK_CAMPAIGN_NAME . "' COLLATE NOCASE"
+                );
+
+                $insert = $db->prepare('INSERT INTO campaigns (id, name, settings) VALUES (:id, :name, :settings)');
+                $insert->bindValue(':id', $campaignId, SQLITE3_INTEGER);
+                $insert->bindValue(':name', self::TRAFFIC_BACK_CAMPAIGN_NAME, SQLITE3_TEXT);
+                $insert->bindValue(':settings', json_encode($settings, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), SQLITE3_TEXT);
+                if ($insert->execute() === false) {
+                    throw new RuntimeException('Cannot create Traffic Back campaign: ' . $db->lastErrorMsg());
+                }
+                $changed = true;
+            } else {
+                $settings = json_decode((string)($row['settings'] ?? ''), true);
+                if (!is_array($settings)) {
+                    throw new RuntimeException('Cannot migrate Traffic Back: invalid campaign settings.');
+                }
+                $normalized = self::normalize_traffic_back_settings($settings);
+                if ($normalized !== $settings || ($row['name'] ?? '') !== self::TRAFFIC_BACK_CAMPAIGN_NAME) {
+                    $update = $db->prepare('UPDATE campaigns SET name = :name, settings = :settings WHERE id = :id');
+                    $update->bindValue(':id', $campaignId, SQLITE3_INTEGER);
+                    $update->bindValue(':name', self::TRAFFIC_BACK_CAMPAIGN_NAME, SQLITE3_TEXT);
+                    $update->bindValue(':settings', json_encode($normalized, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), SQLITE3_TEXT);
+                    if ($update->execute() === false) {
+                        throw new RuntimeException('Cannot normalize Traffic Back campaign: ' . $db->lastErrorMsg());
+                    }
+                    $changed = true;
+                }
+            }
+
+            $legacyTable = $db->querySingle("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'trafficback'");
+            if ((int)$legacyTable > 0) {
+                $collision = $db->querySingle(
+                    "SELECT COUNT(*) FROM clicks
+                     WHERE clickid IN (SELECT 'legacy-trafficback-' || id FROM trafficback)"
+                );
+                if ((int)$collision > 0) {
+                    throw new RuntimeException('Cannot migrate Traffic Back: deterministic legacy clickid collision.');
+                }
+
+                $legacyCount = (int)$db->querySingle('SELECT COUNT(*) FROM trafficback');
+                $insertClicks = $db->exec(
+                    "INSERT INTO clicks (
+                        campaign_id, time, ip, country, lang, os, osver, device, brand, model,
+                        isp, client, clientver, ua, userid, clickid, flow, path, step, params,
+                        cost, payout, status
+                     )
+                     SELECT " . $campaignId . ", time, ip, country, lang, os, osver, device, brand, model,
+                            isp, client, clientver, ua, '', 'legacy-trafficback-' || id,
+                            'Legacy', '[\"Legacy\"]', 0, params, 0, 0, NULL
+                     FROM trafficback"
+                );
+                if (!$insertClicks || $db->changes() !== $legacyCount) {
+                    throw new RuntimeException('Cannot migrate Traffic Back clicks: ' . $db->lastErrorMsg());
+                }
+
+                $insertSteps = $db->exec(
+                    "INSERT INTO click_steps (clickid, step, variant, time)
+                     SELECT 'legacy-trafficback-' || id, 0, 'Legacy', time
+                     FROM trafficback"
+                );
+                if (!$insertSteps || $db->changes() !== $legacyCount) {
+                    throw new RuntimeException('Cannot migrate Traffic Back click steps: ' . $db->lastErrorMsg());
+                }
+                if (!$db->exec('DROP TABLE trafficback')) {
+                    throw new RuntimeException('Cannot remove legacy Traffic Back table: ' . $db->lastErrorMsg());
+                }
+                $changed = true;
+            }
+
+            unset($common['trafficBackUrl']);
+            unset($common['statistics']['trafficBack'], $common['statistics']['trafficBackFilters']);
+            $commonJson = json_encode($common, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            if ($commonJson === false) {
+                throw new RuntimeException('Cannot encode migrated common settings.');
+            }
+            if ($commonJson !== json_encode(json_decode((string)$commonRow, true), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)) {
+                $updateCommon = $db->prepare('UPDATE common SET settings = :settings');
+                $updateCommon->bindValue(':settings', $commonJson, SQLITE3_TEXT);
+                if ($updateCommon->execute() === false) {
+                    throw new RuntimeException('Cannot remove legacy Traffic Back settings: ' . $db->lastErrorMsg());
+                }
+                $changed = true;
+            }
+
+            return $changed;
+        });
+
+        if ($changed) {
+            $this->rebuild_runtime_cache();
+        }
+    }
+
     private function open_db(bool $readOnly = false): SQLite3
     {
         if ($readOnly && $this->readDb !== null) {
@@ -707,11 +951,6 @@ class Db
                 $where = "time BETWEEN ? AND ? AND campaign_id = ? AND status IS NOT NULL";
                 $bindParams = [$startdate => SQLITE3_INTEGER, $enddate => SQLITE3_INTEGER, $campId => SQLITE3_INTEGER];
                 break;
-            case 'trafficback':
-                $table = 'trafficback';
-                $where = "time BETWEEN ? AND ?";
-                $bindParams = [$startdate => SQLITE3_INTEGER, $enddate => SQLITE3_INTEGER];
-                break;
             default: // allowed
                 $table = 'clicks';
                 $where = "time BETWEEN ? AND ? AND campaign_id = ?";
@@ -720,7 +959,6 @@ class Db
         }
         $tableFilterFields = match ($table) {
             'blocked' => ['country', 'lang', 'os', 'osver', 'brand', 'model', 'device', 'isp', 'client', 'clientver', 'reason'],
-            'trafficback' => ['country', 'lang', 'os', 'osver', 'brand', 'model', 'device', 'isp', 'client', 'clientver'],
             default => ['country', 'lang', 'os', 'osver', 'brand', 'model', 'device', 'isp', 'client', 'clientver', 'flow', 'step', 'path', 'status'],
         };
 
@@ -1859,13 +2097,6 @@ class Db
         }
     }
 
-    public function add_trafficback_click($data): bool
-    {
-        $click = $this->prepare_click_data($data);
-        $query = "INSERT INTO trafficback (time, ip, country, lang, os, osver, brand, model, isp, client, clientver, ua, params) VALUES (:time, :ip, :country, :lang, :os, :osver, :brand, :model, :isp, :client, :clientver, :ua, :params)";
-        return $this->add_click($query, $click);
-    }
-
     public function add_white_click($data, $reason, $campId): bool
     {
         $click = $this->prepare_click_data($data, $campId);
@@ -2778,6 +3009,9 @@ class Db
 
     public function add_campaign($name, bool $refreshRuntime = true): bool|int
     {
+        if (strcasecmp(trim((string)$name), self::TRAFFIC_BACK_CAMPAIGN_NAME) === 0) {
+            return false;
+        }
         global $cloSettings;
         $query = "INSERT INTO campaigns (name, settings) VALUES (:name, :settings)";
 
@@ -2810,7 +3044,7 @@ class Db
 
     public function get_campaign_by_apikey(string $apikey): array
     {
-        $query = "SELECT * FROM campaigns WHERE settings->>'apikey' = :apikey";
+        $query = "SELECT * FROM campaigns WHERE id <> " . self::TRAFFIC_BACK_CAMPAIGN_ID . " AND settings->>'apikey' = :apikey";
         $camp = $this->exec_read_query($query, [[$apikey, SQLITE3_TEXT]], true);
         if (isset($camp['settings'])) {
             $camp['settings'] = json_decode($camp['settings'], true);
@@ -2941,6 +3175,10 @@ class Db
 
     public function rename_campaign(int $id, string $name, bool $refreshRuntime = true): bool
     {
+        if ($id === self::TRAFFIC_BACK_CAMPAIGN_ID
+            || strcasecmp(trim($name), self::TRAFFIC_BACK_CAMPAIGN_NAME) === 0) {
+            return false;
+        }
         $query = "UPDATE campaigns SET name = :name WHERE id = :id";
         $saved = $this->exec_write_query($query, [$name => SQLITE3_TEXT, $id => SQLITE3_INTEGER]);
         if ($saved && $refreshRuntime) {
@@ -2956,6 +3194,9 @@ class Db
         bool $validateDomains = true
     ): bool
     {
+        if ($id === self::TRAFFIC_BACK_CAMPAIGN_ID) {
+            $settings = self::normalize_traffic_back_settings($settings);
+        }
         $settings = RuntimeCampaignCache::normalizeSettingsDomains($settings);
         if ($validateDomains) {
             RuntimeCampaignCache::validateCandidate($this, $id, $settings);
@@ -2975,6 +3216,9 @@ class Db
 
     public function delete_campaign(int $id, bool $refreshRuntime = true): bool
     {
+        if ($id === self::TRAFFIC_BACK_CAMPAIGN_ID) {
+            return false;
+        }
         $query = "DELETE FROM campaigns WHERE id = :id";
         $deleted = $this->exec_write_query($query, [$id => SQLITE3_INTEGER]);
         if ($deleted && $refreshRuntime) {

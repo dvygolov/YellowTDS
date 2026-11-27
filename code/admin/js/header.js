@@ -105,7 +105,7 @@ async function saveTimezoneSetting(timezone, config, select) {
 
     try {
         let response;
-        if (config.scope === 'campaign' && config.campId) {
+        if (config.scope === 'campaign' && config.campId !== null && config.campId !== undefined) {
             response = await fetch(`campeditor.php?action=save&campId=${config.campId}`, {
                 method: 'POST',
                 headers: {

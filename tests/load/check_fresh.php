@@ -25,8 +25,8 @@ if (empty($rows)) {
     }
 }
 
-echo "\n=== Last 5 trafficback ===\n";
-$stmt = $pdo->query("SELECT * FROM trafficback ORDER BY rowid DESC LIMIT 5");
+echo "\n=== Last 5 Traffic Back clicks ===\n";
+$stmt = $pdo->query("SELECT * FROM clicks WHERE campaign_id = 0 ORDER BY id DESC LIMIT 5");
 foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
     echo "  " . json_encode($r) . "\n";
 }

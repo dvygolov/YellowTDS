@@ -21,8 +21,10 @@ export function handleStepActionChange(e) {
     if (!sec) return;
     var folders = sec.querySelector('.flow-step-folders');
     var redirects = sec.querySelector('.flow-step-redirects');
+    var error = sec.querySelector('.flow-step-error');
     if (folders) folders.style.display = e.target.value === 'folder' ? 'block' : 'none';
     if (redirects) redirects.style.display = e.target.value === 'redirect' ? 'block' : 'none';
+    if (error) error.style.display = e.target.value === 'error' ? 'block' : 'none';
     updateStepListInfo(sec.dataset.flowIndex, sec.dataset.stepIndex);
     updateStepControls(sec.dataset.flowIndex);
 }
@@ -121,7 +123,8 @@ export function handleStepAddRedirect(e) {
 
 // ── Update slug when redirect URL changes ──
 export function handleRedirectUrlChange(e) {
-    if (!e.target.classList.contains('flow-step-redirect')) return;
+    if (!e.target.classList.contains('flow-step-redirect')
+        && !e.target.classList.contains('flow-step-error-code')) return;
     var stepSec = e.target.closest('.step-section');
     if (stepSec) updateStepListInfo(stepSec.dataset.flowIndex, stepSec.dataset.stepIndex);
 }
@@ -292,7 +295,9 @@ export function handleAddFlow() {
         '<a href="javascript:void(0)" class="btn btn-danger campaign-icon-btn flow-delete" title="Delete"><i class="bi bi-trash"></i></a>';
     row.querySelector('.flow-name-label').value = flowName;
     row.querySelector('.flow-drag-handle').setAttribute('aria-label', 'Reorder ' + flowName + '. Drag or use the arrow keys.');
-    document.getElementById('flows-list').appendChild(row);
+    var flowsList = document.getElementById('flows-list');
+    var defaultFlowRow = flowsList.querySelector('.flow-list-row[data-system]');
+    flowsList.insertBefore(row, defaultFlowRow);
 
     // 2. Add sidebar nav item (after last step-nav-item or flow-nav-item, or after sec-flows)
     var flowNavItem = document.createElement('li');
@@ -314,7 +319,12 @@ export function handleAddFlow() {
     flowNavItem.appendChild(flowNavLink);
     var allStepNavs = document.querySelectorAll('.step-nav-item');
     var allFlowNavs = document.querySelectorAll('.flow-nav-item');
-    if (allStepNavs.length > 0) {
+    var defaultFlowNav = defaultFlowRow
+        ? document.querySelector('.flow-nav-item[data-flow-index="' + defaultFlowRow.dataset.flowIndex + '"]')
+        : null;
+    if (defaultFlowNav) {
+        defaultFlowNav.insertAdjacentElement('beforebegin', flowNavItem);
+    } else if (allStepNavs.length > 0) {
         allStepNavs[allStepNavs.length - 1].insertAdjacentElement('afterend', flowNavItem);
     } else if (allFlowNavs.length > 0) {
         allFlowNavs[allFlowNavs.length - 1].insertAdjacentElement('afterend', flowNavItem);
@@ -327,8 +337,13 @@ export function handleAddFlow() {
     var sectionFrag = buildFlowSection(fi, flowName);
 
     // Insert section before sec-scripts (or at end of camp-content)
+    var defaultFlowSection = defaultFlowRow
+        ? document.getElementById('sec-flow-' + defaultFlowRow.dataset.flowIndex)
+        : null;
     var scriptsSection = document.getElementById('sec-scripts');
-    if (scriptsSection) {
+    if (defaultFlowSection) {
+        defaultFlowSection.parentNode.insertBefore(sectionFrag, defaultFlowSection);
+    } else if (scriptsSection) {
         scriptsSection.parentNode.insertBefore(sectionFrag, scriptsSection);
     } else {
         document.querySelector('.camp-content').appendChild(sectionFrag);

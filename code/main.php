@@ -12,19 +12,6 @@ require_once __DIR__ . '/actions.php';
 require_once __DIR__ . '/conversion.php';
 require_once __DIR__ . '/experiments.php';
 
-function traficback(array $clickParams): TdsAction
-{
-    global $db;
-    $db->add_trafficback_click($clickParams);
-    $cs = $db->get_common_settings();
-    $mp = new MacrosProcessor(null, $clickParams);
-    $tbUrl = $mp->replace_url_macros($cs['trafficBackUrl']);
-
-    return empty($tbUrl) ?
-        new TdsAction('traficback', 'die', 'NO CAMPAIGN FOR THIS DOMAIN AND TRAFFICBACK NOT SET!') :
-        new TdsAction('traficback', 'redirect', $tbUrl);
-}
-
 function jscheck(Campaign $c): TdsAction
 {
     $page = load_content_with_include('js/jscheck.html');
@@ -490,6 +477,10 @@ function render_black_action(
         $mp = new MacrosProcessor($c, $clickparams, $clickid, $userid);
         $url = $mp->replace_url_macros($url);
         return new TdsAction('black', 'redirect', $url, $step0->redirectType);
+    }
+
+    if ($step0->isError()) {
+        return new TdsAction('black', 'error', $chosenVariant);
     }
 
     if ($step0->isDirectLoad($chosenVariant)) {

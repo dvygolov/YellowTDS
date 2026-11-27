@@ -7,7 +7,8 @@
 - Allowed
 - Blocked
 - Leads
-- Trafficback
+
+Клики системной кампании **Traffic Back** отображаются в **Allowed** с `click_type=black`, как клики обычной кампании. Отдельного представления Trafficback нет.
 
 ## Что можно делать
 

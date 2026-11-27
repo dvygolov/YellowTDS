@@ -98,9 +98,9 @@ code/
 │
 ├── db/                    — База данных
 │   ├── db.php             — Класс Db (SQLite3): CRUD кампаний, кликов, статистики, постбэков
-│   ├── db.sql             — SQL-схема (таблицы: campaigns, clicks, click_steps, blocked, trafficback, common)
+│   ├── db.sql             — SQL-схема (таблицы: campaigns, clicks, click_steps, blocked, common)
 │   ├── default.json       — Дефолтные настройки новой кампании
-│   ├── common.json        — Общие настройки (trafficback, statistics columns)
+│   ├── common.json        — Общие настройки (statistics columns)
 │   └── clicks.db          — SQLite база данных (runtime)
 │
 ├── caching/               — Кэш и страницы с фиксированными системными подпапками
@@ -129,6 +129,8 @@ code/
 - **ScriptsSettings** — backfix, replacePrelanding, replaceLanding, imagesLazyLoad
 - **PostbackSettings** — s2s postbacks[], event name mapping (lead/purchase/reject/trash)
 - **StatisticsSettings** — timezone, allowed/leads/blocked column sets, custom tables[]
+
+Системная кампания **Traffic Back** (`id=0`) всегда существует, имеет неизменное имя и не может быть удалена. У неё нет Domains, Safe Page и Integration; обязательный последний flow **Default** имеет `system=trafficback_default` и на fresh install возвращает HTTP 200. Fallback-клики хранятся как обычные записи кампании 0 с `click_type=black`. Миграция переносит legacy URL, клики, настройки колонок и timezone; отдельная таблица `trafficback` после миграции удаляется.
 
 ## База данных (SQLite)
 

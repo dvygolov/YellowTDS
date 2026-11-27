@@ -27,6 +27,8 @@
 - `tokens.values` — `{campaign_id, field, from, to}` → уникальные значения метки (для PixelLink broadcasting)
 - `stats.get` — `{campaign_id, from, to, columns?, groupby?, filters?}`. Обёртка над статистикой кампании.
 
+Системная кампания **Traffic Back** присутствует в `campaigns.list` с `id=0`; её статистика доступна через `stats.get` с `campaign_id=0`, как у обычной кампании.
+
 Это не CRUD кампаний и не замена postback.
 
 `api/updateparams.php` остаётся публичным GET-пикселем с лендинга: обновляет только метки по `clickid`, расход не принимает. Ошибки вне Debug mode маскируются как `404 Not Found`.

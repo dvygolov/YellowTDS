@@ -264,7 +264,7 @@ RewriteRule ^ /index.php [L,QSA]
 
 The free OLS edition does not activate the commercial full-Apache-directives module, and its configuration check may print `License validation failed - module features disabled`. Do not rely on `Options`, `Deny`, or `<FilesMatch>` here. Built-in `mod_rewrite` rules, including `[F,L]`, work without a license and passed the HTTP test.
 
-In the test, `/` and a missing route returned the normal `302` trafficback, the admin login returned `200`, and private files returned `403`. PHP 8.3.32 loaded every required extension and wrote to all runtime directories.
+In the test, `/` and a missing route returned the `302` configured in the Traffic Back system campaign's Default flow, the admin login returned `200`, and private files returned `403`. PHP 8.3.32 loaded every required extension and wrote to all runtime directories.
 
 Switching the website from PHP 8.3 to 8.2 and back with `cyberpanel changePHP` preserved the `.htaccess` SHA and `autoLoadHtaccess 1`; every check still passed after restart. In CyberPanel 2.4.8, `cyberpanel version` may fail with `JSONDecodeError` because its `version.txt` contains two lines; this is a separate panel bug and does not affect the website.
 

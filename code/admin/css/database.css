@@ -197,27 +197,6 @@
     text-align: center !important;
 }
 
-.database-table .trafficback-table-row {
-    background: #182843;
-}
-
-.database-table .trafficback-table-row td {
-    border-top: 2px solid #35517e;
-}
-
-.database-global-badge {
-    display: inline-block;
-    margin-left: 8px;
-    padding: 2px 7px;
-    color: #bcd4f5;
-    background: #29466f;
-    border-radius: 4px;
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: .04em;
-    vertical-align: 1px;
-}
-
 .database-confirm-modal {
     max-width: 650px;
     color: #dce3ed;

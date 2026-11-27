@@ -91,7 +91,7 @@ Every flow also has two separate daily conversion rules:
 - **Conversion cap (campaign)** counts all accepted history rows for the selected statuses across the campaign.
 - **Conversion cap (flow)** counts only rows attributed to the current flow.
 
-Choose one of `<`, `<=`, `=`, `!=`, `>=`, or `>`, one or more campaign statuses, and a numeric value. Counts include accepted paid-repeat or upsell rows. A day is bounded by the campaign timezone and always uses conversion-row time, independent of the statistics attribution setting. When a flow no longer matches its cap rule, YellowTDS evaluates the next flow and then TrafficBack.
+Choose one of `<`, `<=`, `=`, `!=`, `>=`, or `>`, one or more campaign statuses, and a numeric value. Counts include accepted paid-repeat or upsell rows. A day is bounded by the campaign timezone and always uses conversion-row time, independent of the statistics attribution setting. When a flow no longer matches its cap rule, YellowTDS evaluates the next flow and then the mandatory Default flow of the **Traffic Back** system campaign.
 
 ![Conversion cap filter](../assets/screenshots/conversion-cap-filter.png)
 

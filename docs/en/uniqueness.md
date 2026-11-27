@@ -17,7 +17,7 @@ Every successfully recorded flow click receives both results:
 - **Campaign unique** — no matching click exists in the campaign within the TTL;
 - **Flow unique** — no matching click exists in the selected flow within the TTL.
 
-Both values are calculated even when no flow uses a uniqueness filter. Safe Page, the JS check before flow entry, trafficback, requests without a selected flow, and rolled-back clicks do not participate.
+Both values are calculated even when no flow uses a uniqueness filter. Safe Page, the JS check before flow entry, and rolled-back clicks do not participate. Clicks in the Traffic Back system campaign's Default flow follow the same rules as regular flow clicks.
 
 ## Methods
 

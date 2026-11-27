@@ -5,6 +5,7 @@ require_once __DIR__ . '/timezones.php';
 require_once __DIR__ . '/../paths.php';
 require_once __DIR__ . '/../abtest.php';
 global $c, $db, $campId;
+$isTrafficBack = (int)$campId === Db::TRAFFIC_BACK_CAMPAIGN_ID;
 ?>
 <!doctype html>
 <html lang="en">
@@ -19,6 +20,7 @@ global $c, $db, $campId;
             <nav class="camp-sidebar" data-campaign-id="<?= (int)$campId ?>">
                 <div class="camp-name">
                     <span class="camp-name-text"><?= htmlspecialchars($campName) ?></span>
+                    <?php if (!$isTrafficBack) { ?>
                     <button
                         type="button"
                         class="camp-rename-btn"
@@ -28,8 +30,12 @@ global $c, $db, $campId;
                         title="Rename campaign"
                         aria-label="Rename campaign <?= htmlspecialchars($campName, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"
                     ><i class="bi bi-pencil-fill" aria-hidden="true"></i></button>
+                    <?php } else { ?>
+                    <i class="bi bi-lock-fill" title="System campaign: name and deletion are locked" aria-label="System campaign"></i>
+                    <?php } ?>
                 </div>
                 <ul>
+                    <?php if (!$isTrafficBack) { ?>
                     <li><a href="#sec-domains" class="active"><i class="bi bi-globe2 campaign-nav-icon" aria-hidden="true"></i>Domains</a></li>
                     <li class="safepage-nav-root nav-tree-parent">
                         <button type="button" class="campaign-nav-toggle" data-tree-toggle="safe-pages" aria-expanded="true" aria-label="Collapse domain-specific safe pages" title="Collapse domain-specific safe pages"><i class="bi bi-dash-square" aria-hidden="true"></i></button>
@@ -38,9 +44,10 @@ global $c, $db, $campId;
                     <?php if ($c->white->domainFilterEnabled) foreach ($c->domains as $di => $domainName) { ?>
                     <li class="dws-nav-item" data-domain="<?= htmlspecialchars($domainName) ?>"><a href="#sec-dws-<?= $di ?>"><?= htmlspecialchars($domainName) ?></a></li>
                     <?php } ?>
+                    <?php } ?>
                     <li class="flows-nav-root nav-tree-parent">
                         <button type="button" class="campaign-nav-toggle" data-tree-toggle="flows" aria-expanded="true" aria-label="Collapse flows" title="Collapse flows"><i class="bi bi-dash-square" aria-hidden="true"></i></button>
-                        <a href="#sec-flows"><i class="bi bi-diagram-3 campaign-nav-icon" aria-hidden="true"></i>Flows</a>
+                        <a href="#sec-flows"<?= $isTrafficBack ? ' class="active"' : '' ?>><i class="bi bi-diagram-3 campaign-nav-icon" aria-hidden="true"></i>Flows</a>
                     </li>
                     <?php foreach ($c->black->flows as $fi => $flow) { ?>
                     <li class="flow-nav-item nav-tree-parent" data-flow-index="<?= $fi ?>" data-flow-key="<?= htmlspecialchars($flow->name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
@@ -55,12 +62,13 @@ global $c, $db, $campId;
                     <li><a href="#sec-events"><i class="bi bi-activity campaign-nav-icon" aria-hidden="true"></i>Events</a></li>
                     <li><a href="#sec-misc"><i class="bi bi-sliders campaign-nav-icon" aria-hidden="true"></i>Misc</a></li>
                     <li><a href="#sec-postbacks"><i class="bi bi-arrow-left-right campaign-nav-icon" aria-hidden="true"></i>Postbacks</a></li>
-                    <li><a href="#sec-api"><i class="bi bi-plug campaign-nav-icon" aria-hidden="true"></i>Integration</a></li>
+                    <?php if (!$isTrafficBack) { ?><li><a href="#sec-api"><i class="bi bi-plug campaign-nav-icon" aria-hidden="true"></i>Integration</a></li><?php } ?>
                     <li><a href="#sec-scripts"><i class="bi bi-code-slash campaign-nav-icon" aria-hidden="true"></i>Scripts</a></li>
                 </ul>
             </nav>
             <div class="camp-content">
         <form id="campsettings" autocomplete="off">
+            <?php if (!$isTrafficBack) { ?>
             <section id="sec-domains" class="camp-section active">
             <div class="campaign-section-heading">
                 <h3><i class="bi bi-globe2" aria-hidden="true"></i> Domains</h3>
@@ -353,7 +361,8 @@ global $c, $db, $campId;
             </section><!-- /sec-dws -->
             <?php } ?>
 
-            <section id="sec-flows" class="camp-section">
+            <?php } ?>
+            <section id="sec-flows" class="camp-section<?= $isTrafficBack ? ' active' : '' ?>">
             <div class="campaign-section-heading">
                 <h3><i class="bi bi-diagram-3" aria-hidden="true"></i> Flows</h3>
                 <p>Create and prioritize the routes and funnel steps used by this campaign.</p>
@@ -361,11 +370,13 @@ global $c, $db, $campId;
             <div class="form-group-inner">
                 <p>Flows are processed top-to-bottom. First flow whose filters match the visitor gets the traffic. Empty filters = catch-all.</p>
                 <div id="flows-list">
-                <?php foreach ($c->black->flows as $fi => $flow) { ?>
-                    <div class="flow-list-row" data-flow-index="<?= $fi ?>">
-                        <button type="button" class="reorder-handle flow-drag-handle" title="Drag to reorder" aria-label="Reorder <?= htmlspecialchars($flow->name) ?>. Drag or use the arrow keys."><i class="bi bi-grip-vertical" aria-hidden="true"></i></button>
+                <?php foreach ($c->black->flows as $fi => $flow) { $isDefaultFlow = $isTrafficBack && $flow->isTrafficBackDefault; ?>
+                    <div class="flow-list-row" data-flow-index="<?= $fi ?>"<?= $isDefaultFlow ? ' data-system="' . Db::TRAFFIC_BACK_DEFAULT_FLOW . '"' : '' ?>>
+                        <button type="button" class="reorder-handle flow-drag-handle<?= $isDefaultFlow ? ' is-disabled' : '' ?>" title="<?= $isDefaultFlow ? 'Default flow always remains last' : 'Drag to reorder' ?>" aria-label="<?= $isDefaultFlow ? 'Default flow always remains last' : 'Reorder ' . htmlspecialchars($flow->name) . '. Drag or use the arrow keys.' ?>"<?= $isDefaultFlow ? ' aria-disabled="true"' : '' ?>><i class="bi <?= $isDefaultFlow ? 'bi-lock-fill' : 'bi-grip-vertical' ?>" aria-hidden="true"></i></button>
                         <input type="text" class="form-control flow-name-label" value="<?= htmlspecialchars($flow->name) ?>" readonly />
+                        <?php if ($isDefaultFlow) { ?><span class="flow-group-title">Catch-all</span><?php } else { ?>
                         <a href="javascript:void(0)" class="btn btn-danger campaign-icon-btn flow-delete" title="Delete"><i class="bi bi-trash"></i></a>
+                        <?php } ?>
                     </div>
                 <?php } ?>
                 </div>
@@ -395,6 +406,7 @@ global $c, $db, $campId;
                 </label>
             </div>
 
+            <?php if (!$isTrafficBack) { ?>
             <?php $jbd = $c->black->jsBotDetection; ?>
             <div class="campaign-setting-row campaign-setting-row-separated">
                 <div class="campaign-setting-label">
@@ -448,18 +460,23 @@ global $c, $db, $campId;
                     </div>
                 </div>
             </div>
+            <?php } ?>
             </section>
 
-            <?php foreach ($c->black->flows as $fi => $flow) { ?>
-            <section id="sec-flow-<?= $fi ?>" class="camp-section flow-section" data-flow-index="<?= $fi ?>">
+            <?php foreach ($c->black->flows as $fi => $flow) { $isDefaultFlow = $isTrafficBack && $flow->isTrafficBackDefault; ?>
+            <section id="sec-flow-<?= $fi ?>" class="camp-section flow-section" data-flow-index="<?= $fi ?>"<?= $isDefaultFlow ? ' data-system="' . Db::TRAFFIC_BACK_DEFAULT_FLOW . '"' : '' ?>>
             <h5 class="flow-section-title"><?= htmlspecialchars($flow->name) ?></h5>
 
             <div class="flow-group">
             <span class="flow-group-title">Flow Filters</span>
             <div class="form-group-inner">
+                <?php if ($isDefaultFlow) { ?>
+                <p><i class="bi bi-lock-fill" aria-hidden="true"></i> Default always matches traffic not claimed by the flows above and cannot be deleted or reordered.</p>
+                <?php } else { ?>
                 <div class="row">
                     <div id="flow-filters-<?= $fi ?>"></div>
                 </div>
+                <?php } ?>
             </div>
             </div>
 
@@ -556,16 +573,18 @@ global $c, $db, $campId;
             </div>
             </div>
 
-            <?php $hasRedirect = false; foreach ($flow->steps as $s) { if ($s->action === 'redirect') { $hasRedirect = true; break; } } ?>
+            <?php $hasTerminalStep = false; foreach ($flow->steps as $s) { if (in_array($s->action, ['redirect', 'error'], true)) { $hasTerminalStep = true; break; } } ?>
             <div class="flow-group">
             <span class="flow-group-title">Steps</span>
             <div id="steps-list-<?= $fi ?>" class="steps-list">
-                <?php $lastSi = count($flow->steps) - 1; foreach ($flow->steps as $si => $step) { $isStepRedirect = ($step->action === 'redirect'); ?>
+                <?php $lastSi = count($flow->steps) - 1; foreach ($flow->steps as $si => $step) { $isTerminalStep = in_array($step->action, ['redirect', 'error'], true); ?>
                 <div class="step-list-row" data-flow-index="<?= $fi ?>" data-step-index="<?= $si ?>">
-                    <button type="button" class="reorder-handle step-drag-handle<?= $isStepRedirect ? ' is-disabled' : '' ?>" title="<?= $isStepRedirect ? 'Redirect must remain the last step' : 'Drag to reorder' ?>" aria-label="Reorder Step <?= $si + 1 ?>. Drag or use the arrow keys."<?= $isStepRedirect ? ' aria-disabled="true"' : '' ?>><i class="bi bi-grip-vertical" aria-hidden="true"></i></button>
+                    <button type="button" class="reorder-handle step-drag-handle<?= $isTerminalStep ? ' is-disabled' : '' ?>" title="<?= $isTerminalStep ? 'Terminal action must remain the last step' : 'Drag to reorder' ?>" aria-label="Reorder Step <?= $si + 1 ?>. Drag or use the arrow keys."<?= $isTerminalStep ? ' aria-disabled="true"' : '' ?>><i class="bi bi-grip-vertical" aria-hidden="true"></i></button>
                     <span class="step-list-label">Step <?= $si + 1 ?></span>
                     <span class="step-list-info"><?php
-                        if ($step->action === 'redirect' && !empty($step->redirectUrls)) {
+                        if ($step->action === 'error') {
+                            echo 'HTTP ' . $step->errorCode;
+                        } elseif ($step->action === 'redirect' && !empty($step->redirectUrls)) {
                             $hosts = array_map(function($ru) {
                                 $u = is_array($ru) ? ($ru['url'] ?? '') : $ru;
                                 try { $h = parse_url($u, PHP_URL_HOST); return $h ? preg_replace('/^www\./', '', $h) : 'redirect'; } catch (\Exception $e) { return 'redirect'; }
@@ -583,7 +602,7 @@ global $c, $db, $campId;
                 <?php } ?>
             </div>
             <div style="margin-top:10px;">
-                <a href="javascript:void(0)" class="btn btn-primary campaign-action-btn flow-add-step" data-fi="<?= $fi ?>"<?= $hasRedirect ? ' style="pointer-events:none;opacity:0.5" aria-disabled="true"' : '' ?>><i class="bi bi-plus-circle"></i> Add Step</a>
+                <a href="javascript:void(0)" class="btn btn-primary campaign-action-btn flow-add-step" data-fi="<?= $fi ?>"<?= $hasTerminalStep ? ' style="pointer-events:none;opacity:0.5" aria-disabled="true"' : '' ?>><i class="bi bi-plus-circle"></i> Add Step</a>
             </div>
             </div>
             </section>
@@ -602,9 +621,12 @@ global $c, $db, $campId;
                     <label class="ywb-radio-label">
                         <input type="radio" <?= ($step->action === 'redirect' && $isLast) ? 'checked' : '' ?> value="redirect" name="flow_<?= $fi ?>_step_<?= $si ?>_action" class="flow-step-action" data-fi="<?= $fi ?>" data-si="<?= $si ?>" <?= !$isLast ? 'disabled' : '' ?> /> Redirect(s)
                     </label>
+                    <label class="ywb-radio-label">
+                        <input type="radio" <?= ($step->action === 'error' && $isLast) ? 'checked' : '' ?> value="error" name="flow_<?= $fi ?>_step_<?= $si ?>_action" class="flow-step-action" data-fi="<?= $fi ?>" data-si="<?= $si ?>" <?= !$isLast ? 'disabled' : '' ?> /> HTTP response
+                    </label>
                 </div>
                 <?php if (!$isLast) { ?>
-                <p class="step-action-hint" style="font-size:12px;margin-top:6px;">Only the last step can use redirects.</p>
+                <p class="step-action-hint" style="font-size:12px;margin-top:6px;">Only the last step can use a redirect or HTTP response.</p>
                 <?php } ?>
             </div>
             </div>
@@ -665,6 +687,16 @@ global $c, $db, $campId;
                         </div>
                     </div>
                 </div>
+            </div>
+            </div>
+
+            <div class="flow-step-error" style="display:<?= $step->action === 'error' ? 'block' : 'none' ?>">
+            <div class="flow-group">
+            <span class="flow-group-title">HTTP response</span>
+            <div class="form-group-inner"><div class="row">
+                <div class="col-lg-3"><label class="login2 pull-left pull-left-pro">HTTP code:</label></div>
+                <div class="col-lg-3"><input type="number" min="100" max="599" step="1" class="form-control flow-step-error-code" value="<?= $step->errorCode ?>" required /></div>
+            </div></div>
             </div>
             </div>
             </section>
@@ -1322,6 +1354,7 @@ global $c, $db, $campId;
             </div>
             </section>
 
+            <?php if (!$isTrafficBack) { ?>
             <section id="sec-api" class="camp-section">
             <?php
                 $tdsRoot = rtrim(get_tds_path(), '/');
@@ -1367,6 +1400,7 @@ global $c, $db, $campId;
                 </div>
             </div>
             </section>
+            <?php } ?>
 
             <div class="camp-save-bar">
                 <button class="btn btn-lg btn-primary" type="submit" id="save-settings-btn">
@@ -1419,7 +1453,6 @@ global $c, $db, $campId;
             minLimit: 0
         });
 
-        
         window.scriptRedirectFlowStepCounts = <?= json_encode($scriptFlowStepCounts) ?>;
         window.scriptRedirectMaxStepCount = <?= (int)$scriptMaxStepCount ?>;
         function getRuleTemplateHtml(kind, index) {
@@ -1617,6 +1650,7 @@ global $c, $db, $campId;
     <script>window.campaignConversionStatuses = <?= json_encode($c->conversions->statusNames(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?>;</script>
     <script src="js/filters.js?v=<?= filemtime(__DIR__ . '/js/filters.js') ?>"></script>
     <script>
+        <?php if (!$isTrafficBack) { ?>
         var rules_basic = <?=json_encode($c->white->filters)?>;
 
         $('#filtersbuilder').queryBuilder({
@@ -1628,8 +1662,9 @@ global $c, $db, $campId;
             }
             ?>
         });
+        <?php } ?>
 
-        <?php foreach ($c->black->flows as $fi => $flow) { ?>
+        <?php foreach ($c->black->flows as $fi => $flow) { if ($isTrafficBack && $flow->isTrafficBackDefault) continue; ?>
         var flow_rules_<?= $fi ?> = <?= json_encode($flow->filters) ?>;
         initFlowFilterBuilder('#flow-filters-<?= $fi ?>', flow_rules_<?= $fi ?>);
         <?php } ?>
@@ -1802,6 +1837,9 @@ global $c, $db, $campId;
                 <label class="ywb-radio-label">
                     <input type="radio" value="redirect" name="flow___FI___step___SI___action" class="flow-step-action" data-fi="__FI__" data-si="__SI__" /> Redirect(s)
                 </label>
+                <label class="ywb-radio-label">
+                    <input type="radio" value="error" name="flow___FI___step___SI___action" class="flow-step-action" data-fi="__FI__" data-si="__SI__" /> HTTP response
+                </label>
             </div>
         </div></div>
 
@@ -1821,6 +1859,14 @@ global $c, $db, $campId;
                 <div class="col-lg-3"><select class="form-select flow-step-redirect-type" data-fi="__FI__" data-si="__SI__">
                     <option value="301">301</option><option value="302" selected>302</option><option value="303">303</option><option value="307">307</option>
                 </select></div></div></div>
+        </div></div>
+
+        <div class="flow-step-error" style="display:none">
+        <div class="flow-group"><span class="flow-group-title">HTTP response</span>
+            <div class="form-group-inner"><div class="row">
+                <div class="col-lg-3"><label class="login2 pull-left pull-left-pro">HTTP code:</label></div>
+                <div class="col-lg-3"><input type="number" min="100" max="599" step="1" class="form-control flow-step-error-code" value="200" required /></div>
+            </div></div>
         </div></div>
 
         </section>

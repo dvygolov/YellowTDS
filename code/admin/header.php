@@ -42,7 +42,7 @@ if (isset($c) && isset($c->statistics) && isset($c->statistics->timezone)) {
     $headerCampId = isset($campId) ? (int)$campId : null;
 } elseif (isset($tz) && is_string($tz) && $tz !== '') {
     $headerTimezone = $tz;
-    if (isset($campId) && $campId !== null && (($view ?? '') !== 'trafficback')) {
+    if (isset($campId) && $campId !== null) {
         $headerTimezoneScope = 'campaign';
         $headerCampId = (int)$campId;
     }

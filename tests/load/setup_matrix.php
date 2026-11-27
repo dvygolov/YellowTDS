@@ -93,7 +93,10 @@ if ($databasePath === false) {
     throw new RuntimeException('Database path was not found');
 }
 $totalClicks = max($cfg['clicks'], $cfg['conversions']);
-$existingCampaigns = $db->get_campaigns_list();
+$existingCampaigns = array_values(array_filter(
+    $db->get_campaigns_list(),
+    static fn(array $campaign): bool => (int)$campaign['id'] !== Db::TRAFFIC_BACK_CAMPAIGN_ID
+));
 $historyReusable = count($existingCampaigns) === $cfg['campaigns'];
 foreach ($existingCampaigns as $index => $campaign) {
     if (($campaign['name'] ?? '') !== sprintf('LT %04d', $index)) {

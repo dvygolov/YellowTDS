@@ -149,31 +149,6 @@ CREATE INDEX IF NOT EXISTS idx_breason ON blocked (reason);
 CREATE INDEX IF NOT EXISTS idx_bip ON blocked (ip);
 CREATE INDEX IF NOT EXISTS idx_bparams ON blocked (params);
 
-CREATE TABLE IF NOT EXISTS trafficback (
-	id INTEGER PRIMARY KEY AUTOINCREMENT,
-	time INTEGER NOT NULL,
-	ip TEXT NOT NULL,
-	country TEXT,
-	lang TEXT,
-	os TEXT,
-	osver REAL,
-	device TEXT,
-	brand TEXT,
-	model TEXT,
-	isp TEXT,
-	client TEXT,
-	clientver REAL,
-	ua TEXT,
-	params TEXT
-);
-CREATE INDEX IF NOT EXISTS idx_tbtime ON trafficback (time);
-CREATE INDEX IF NOT EXISTS idx_tbcountry ON trafficback (country);
-CREATE INDEX IF NOT EXISTS idx_tbos ON trafficback (os);
-CREATE INDEX IF NOT EXISTS idx_tbdevice ON trafficback (device);
-CREATE INDEX IF NOT EXISTS idx_tbisp ON trafficback (isp);
-CREATE INDEX IF NOT EXISTS idx_tbip ON trafficback (ip);
-CREATE INDEX IF NOT EXISTS idx_tbparams ON trafficback (params);
-
 CREATE TABLE IF NOT EXISTS common (
     settings TEXT
 );
