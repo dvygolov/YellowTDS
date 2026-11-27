@@ -374,7 +374,7 @@ $isTrafficBack = (int)$campId === Db::TRAFFIC_BACK_CAMPAIGN_ID;
                     <div class="flow-list-row" data-flow-index="<?= $fi ?>"<?= $isDefaultFlow ? ' data-system="' . Db::TRAFFIC_BACK_DEFAULT_FLOW . '"' : '' ?>>
                         <button type="button" class="reorder-handle flow-drag-handle<?= $isDefaultFlow ? ' is-disabled' : '' ?>" title="<?= $isDefaultFlow ? 'Default flow always remains last' : 'Drag to reorder' ?>" aria-label="<?= $isDefaultFlow ? 'Default flow always remains last' : 'Reorder ' . htmlspecialchars($flow->name) . '. Drag or use the arrow keys.' ?>"<?= $isDefaultFlow ? ' aria-disabled="true"' : '' ?>><i class="bi <?= $isDefaultFlow ? 'bi-lock-fill' : 'bi-grip-vertical' ?>" aria-hidden="true"></i></button>
                         <input type="text" class="form-control flow-name-label" value="<?= htmlspecialchars($flow->name) ?>" readonly />
-                        <?php if ($isDefaultFlow) { ?><span class="flow-group-title">Catch-all</span><?php } else { ?>
+                        <?php if ($isDefaultFlow) { ?><span class="flow-system-badge">Catch-all</span><?php } else { ?>
                         <a href="javascript:void(0)" class="btn btn-danger campaign-icon-btn flow-delete" title="Delete"><i class="bi bi-trash"></i></a>
                         <?php } ?>
                     </div>

@@ -857,6 +857,20 @@
     cursor: default;
 }
 
+.flow-system-badge {
+    flex: 0 0 auto;
+    padding: 2px 8px;
+    border: 1px solid rgba(231, 76, 60, 0.35);
+    border-radius: 4px;
+    background: rgba(231, 76, 60, 0.12);
+    color: #e74c3c;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.4;
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+}
+
 .step-list-row {
     margin-bottom: 4px;
 }
