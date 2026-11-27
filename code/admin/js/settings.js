@@ -72,7 +72,7 @@
     function field(name) { return node(`#settingsForm [name="${name}"]`); }
 
     function fillFields(settings) {
-        ['adminPassword', 'adminDomain', 'adminIp', 'adminPath', 'apiKey', 'dbConnection', 'backupDir', 'cachingDir']
+        ['adminPassword', 'adminDomain', 'adminIp', 'adminPath', 'apiKey', 'virustotalApiKey', 'safeBrowsingApiKey', 'dbConnection', 'backupDir', 'cachingDir']
             .forEach((name) => { if (field(name)) field(name).value = settings[name] ?? ''; });
         field('adminPassword').value = '';
         field('useUTP').checked = !!settings.useUTP;
@@ -195,8 +195,8 @@
 
     function collectSettings() {
         const settings = { ...state.settings };
-        ['adminPassword', 'adminDomain', 'adminIp', 'adminPath', 'apiKey', 'dbConnection', 'backupDir', 'cachingDir']
-            .forEach((name) => { settings[name] = field(name).value.trim(); });
+        ['adminPassword', 'adminDomain', 'adminIp', 'adminPath', 'apiKey', 'virustotalApiKey', 'safeBrowsingApiKey', 'dbConnection', 'backupDir', 'cachingDir']
+            .forEach((name) => { if (field(name)) settings[name] = field(name).value.trim(); });
         settings.useUTP = field('useUTP').checked;
         settings.debug = field('debug').checked;
         settings.timezone = field('timezone').value;

@@ -85,7 +85,7 @@ $isTrafficBack = (int)$campId === Db::TRAFFIC_BACK_CAMPAIGN_ID;
                             <div class="col-lg-3"><label class="login2 pull-left pull-left-pro">Domain:</label></div>
                             <div class="col-lg-3"><input type="text" class="form-control domain-name" value="<?= htmlspecialchars($dn) ?>" placeholder="domain.com" readonly /></div>
                             <div class="col-lg-1 domain-status-col"><i class="bi bi-hourglass-split domain-status" style="color:#94a3b8" title="Checking..."></i></div>
-                            <div class="col-lg-2 domain-action-col"><a href="javascript:void(0)" class="btn btn-danger campaign-icon-btn remove-domain-item" title="Delete"><i class="bi bi-trash"></i></a></div>
+                            <div class="col-lg-2 domain-action-col"><div class="btn-group campaign-icon-group"><a href="javascript:void(0)" class="btn btn-outline-secondary campaign-icon-btn check-reputation" title="Check in VirusTotal and Google Safe Browsing" aria-label="Check domain reputation"><i class="bi bi-shield"></i></a><a href="javascript:void(0)" class="btn btn-danger campaign-icon-btn remove-domain-item" title="Delete"><i class="bi bi-trash"></i></a></div></div>
                         </div>
                     </div>
                     <?php } ?>
@@ -165,8 +165,8 @@ $isTrafficBack = (int)$campId === Db::TRAFFIC_BACK_CAMPAIGN_ID;
             <div id="b_3" style="display:<?= ($c->white->action === 'redirect' ? 'block' : 'none') ?>;">
 
                 <div id="redirect_container">
-                    <?php for ($i = 0; $i < max(1, count($c->white->redirectUrls)); $i++) {
-                            $ru = $c->white->redirectUrls[$i] ?? '';
+                    <?php for ($i = 0; $i < count($c->white->redirectUrls); $i++) {
+                            $ru = $c->white->redirectUrls[$i];
                     ?>
                     <div class="form-group-inner redirect-item">
                         <div class="row">
@@ -204,8 +204,8 @@ $isTrafficBack = (int)$campId === Db::TRAFFIC_BACK_CAMPAIGN_ID;
             </div>
             <div id="b_4" style="display:<?= $c->white->action === 'curl' ? 'block' : 'none' ?>;">
                 <div id="curl_container">
-                    <?php for ($i = 0; $i < max(1, count($c->white->curlUrls)); $i++) {
-                            $cu = $c->white->curlUrls[$i] ?? '';
+                    <?php for ($i = 0; $i < count($c->white->curlUrls); $i++) {
+                            $cu = $c->white->curlUrls[$i];
                     ?>
                     <div class="form-group-inner curl-item">
                         <div class="row">
@@ -220,8 +220,8 @@ $isTrafficBack = (int)$campId === Db::TRAFFIC_BACK_CAMPAIGN_ID;
             </div>
             <div id="b_5" style="display:<?= $c->white->action === 'error' ? 'block' : 'none' ?>;">
                 <div id="errorcodes_container">
-                    <?php for ($i = 0; $i < max(1, count($c->white->errorCodes)); $i++) {
-                            $ec = $c->white->errorCodes[$i] ?? '';
+                    <?php for ($i = 0; $i < count($c->white->errorCodes); $i++) {
+                            $ec = $c->white->errorCodes[$i];
                     ?>
                     <div class="form-group-inner errorcode-item">
                         <div class="row">
@@ -1419,14 +1419,15 @@ $isTrafficBack = (int)$campId === Db::TRAFFIC_BACK_CAMPAIGN_ID;
         </div><!-- .camp-layout -->
     </div><!-- .all-content-wrapper -->
     <!--cloneData-->
-    <script src="js/cloneData.js?v=<?= filemtime(__DIR__ . '/js/cloneData.js') ?>"></script>
+    <script src="js/cloneData.js"></script>
     <script>
         $('#add-redirect-item').cloneData({
             mainContainerId: 'redirect_container',
             cloneContainer: 'redirect-item',
             removeButtonClass: 'remove-redirect-item',
             maxLimit: 5,
-            minLimit: 1
+            minLimit: 1,
+            removeConfirm: false
         });
        
         $('#add-curl-item').cloneData({
@@ -1434,7 +1435,8 @@ $isTrafficBack = (int)$campId === Db::TRAFFIC_BACK_CAMPAIGN_ID;
             cloneContainer: 'curl-item',
             removeButtonClass: 'remove-curl-item',
             maxLimit: 5,
-            minLimit: 1
+            minLimit: 1,
+            removeConfirm: false
         });
 
         $('#add-errorcode-item').cloneData({
@@ -1442,7 +1444,8 @@ $isTrafficBack = (int)$campId === Db::TRAFFIC_BACK_CAMPAIGN_ID;
             cloneContainer: 'errorcode-item',
             removeButtonClass: 'remove-errorcode-item',
             maxLimit: 5,
-            minLimit: 1
+            minLimit: 1,
+            removeConfirm: false
         });
 
         $('#add-backfix-url-item').cloneData({
@@ -1450,7 +1453,8 @@ $isTrafficBack = (int)$campId === Db::TRAFFIC_BACK_CAMPAIGN_ID;
             cloneContainer: 'backfix-url-item',
             removeButtonClass: 'remove-backfix-url-item',
             maxLimit: 10,
-            minLimit: 0
+            minLimit: 0,
+            removeConfirm: false
         });
 
         window.scriptRedirectFlowStepCounts = <?= json_encode($scriptFlowStepCounts) ?>;

@@ -59,13 +59,11 @@ code/
 ├── logging.php            — add_log(), add_error_log()
 ├── debug.php              — DebugMethods: замер времени, debug-заголовки
 │
-├── managementapi.php      — Management API: клики, расход, список кампаний, статистика
 ├── api/                   — HTTP API
-│   ├── manage.php         — management API, POST JSON с глобальным apiKey
 │   ├── events.php         — события клиентских скриптов
 │   ├── phpconnect.php     — PHP Connect, POST JSON с api_key
 │   ├── postback.php       — входящие статусы и payout, S2S postbacks
-│   └── updateparams.php   — legacy pixel обновления params клика
+│   └── updateparams.php   — обновление cost и params клика
 │
 ├── js/                    — Клиентские JS-скрипты
 │   ├── index.php          — JS Connect точка входа
@@ -152,6 +150,12 @@ code/
 ## Кэширование
 
 Единая настраиваемая корневая папка `caching/`; системные подпапки `landings`, `whites`, `whites_curl`, `devices`, `currency`, `proxyvpn` имеют фиксированные имена и не входят в настройки. Хелпер `get_cache_path($subdirectory)` возвращает путь к разрешённой системной подпапке.
+
+## Тесты
+
+- Движковый набор (роутинг, потоки, статистика, Thompson Sampling, доступ в админку): `vendor/bin/phpunit` из корня репозитория.
+- Набор приложения (установщик, автообновление, настройки, HTTP-клиент, плагины, GeoBases): `vendor/bin/phpunit -c tests/application/phpunit.xml`.
+- Нагрузочный стенд: `tests/load/` (k6 + Caddy + php-cgi; `start-server.ps1`, `run.ps1`, `stop-server.ps1`).
 
 ## Документация и UI
 

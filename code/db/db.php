@@ -52,7 +52,22 @@ class Db
                 die("Couldn't create the SQLite database! Read logs for additional info.");
         }
         if (!empty($cloSettings['dbConnection']) && is_file($this->dbPath)) {
+            $this->ensure_schema_migrations();
             $this->ensure_traffic_back_campaign();
+        }
+    }
+
+    private function ensure_schema_migrations(): void
+    {
+        $db = $this->open_db();
+        $columns = [];
+        $result = $db->query('PRAGMA table_info(clicks)');
+        while ($row = $result->fetchArray(SQLITE3_ASSOC)) {
+            $columns[] = $row['name'];
+        }
+        if (!in_array('referer', $columns, true)) {
+            @$db->exec('ALTER TABLE clicks ADD COLUMN referer TEXT');
+            $db->exec('CREATE INDEX IF NOT EXISTS idx_referer ON clicks (referer)');
         }
     }
 
@@ -1304,6 +1319,15 @@ class Db
                 continue;
             }
 
+            if ($field === 'referer') {
+                $refererExpr = "COALESCE(NULLIF(referer, ''), 'unknown')";
+                $selectParts[] = $refererExpr . ' AS referer';
+                $groupByParts[] = $refererExpr;
+                $orderByParts[] = 'referer';
+                $normalizedFields[] = 'referer';
+                continue;
+            }
+
             if (in_array($field, [
                 'country', 'lang', 'os', 'osver', 'brand', 'model', 'device',
                 'isp', 'client', 'clientver', 'flow', 'step', 'landing', 'path',
@@ -1391,7 +1415,7 @@ class Db
 
         $baseQuery = "WITH stats_source AS (
             SELECT c.id, c.campaign_id, c.country, c.lang, c.os, c.osver, c.brand, c.model, c.device,
-                   c.isp, c.client, c.clientver, c.flow, {$clickStep} AS step, {$clickLanding} AS landing,
+                   c.isp, c.client, c.clientver, c.referer, c.flow, {$clickStep} AS step, {$clickLanding} AS landing,
                    {$clickMvt} AS mvt_data,
                    c.path, c.status, c.params, c.unique_flags, c.clickid, c.step AS attribution_step,
                    c.time AS stat_time,
@@ -1403,7 +1427,7 @@ class Db
             WHERE c.campaign_id = :sourceCampId
             UNION ALL
             SELECT c.id, c.campaign_id, c.country, c.lang, c.os, c.osver, c.brand, c.model, c.device,
-                   c.isp, c.client, c.clientver, c.flow, {$conversionStep} AS step, {$conversionLanding} AS landing,
+                   c.isp, c.client, c.clientver, c.referer, c.flow, {$conversionStep} AS step, {$conversionLanding} AS landing,
                    {$conversionMvt} AS mvt_data,
                    c.path, c.status, c.params, NULL AS unique_flags, c.clickid, cv.step AS attribution_step,
                    {$conversionStatTime} AS stat_time,
@@ -1508,7 +1532,7 @@ class Db
         }
 
         $sourceColumns = "c.campaign_id, c.country, c.lang, c.os, c.osver, c.brand, c.model, c.device,
-            c.isp, c.client, c.clientver, c.flow, cs.step, cs.variant AS landing,
+            c.isp, c.client, c.clientver, c.referer, c.flow, cs.step, cs.variant AS landing,
             c.path, c.status, c.params, c.clickid, c.time AS stat_time, cs.events,
             cs.mvt AS mvt_data";
 
@@ -2115,7 +2139,7 @@ class Db
         $click['step'] = 0;
         $click['status'] = null;
 
-        $query = "INSERT INTO clicks (campaign_id, time, ip, country, lang, os, osver, client, clientver, device, brand, model, isp, ua, userid, clickid, flow, path, step, params, cost, status) VALUES (:campaign_id, :time, :ip, :country, :lang, :os, :osver, :client, :clientver, :device, :brand, :model, :isp, :ua, :userid, :clickid, :flow, :path, :step, :params, :cpc, NULL)";
+        $query = "INSERT INTO clicks (campaign_id, time, ip, country, lang, os, osver, client, clientver, device, brand, model, isp, ua, referer, userid, clickid, flow, path, step, params, cost, status) VALUES (:campaign_id, :time, :ip, :country, :lang, :os, :osver, :client, :clientver, :device, :brand, :model, :isp, :ua, :referer, :userid, :clickid, :flow, :path, :step, :params, :cpc, NULL)";
 
         return $this->add_click($query, $click);
     }
@@ -2140,11 +2164,11 @@ class Db
 
         $query = "INSERT INTO clicks (
                     campaign_id, time, ip, country, lang, os, osver, client, clientver,
-                    device, brand, model, isp, ua, userid, unique_hash, unique_flags,
+                    device, brand, model, isp, ua, referer, userid, unique_hash, unique_flags,
                     clickid, flow, path, step, params, cost, status
                   ) VALUES (
                     :campaign_id, :time, :ip, :country, :lang, :os, :osver, :client, :clientver,
-                    :device, :brand, :model, :isp, :ua, :userid, :unique_hash, :unique_flags,
+                    :device, :brand, :model, :isp, :ua, :referer, :userid, :unique_hash, :unique_flags,
                     :clickid, :flow, :path, 0, :params, :cpc, NULL
                   )";
         $stmt = @$db->prepare($query);
@@ -2154,7 +2178,7 @@ class Db
 
         $textFields = [
             'ip', 'country', 'lang', 'os', 'osver', 'client', 'clientver', 'device',
-            'brand', 'model', 'isp', 'ua', 'params'
+            'brand', 'model', 'isp', 'ua', 'referer', 'params'
         ];
         $stmt->bindValue(':campaign_id', $campId, SQLITE3_INTEGER);
         $stmt->bindValue(':time', $time, SQLITE3_INTEGER);
@@ -2599,9 +2623,12 @@ class Db
      * @param array<string, string> $paramEquals
      * @return array{updated: int, cost_per_click: float}
      */
-    public function distribute_click_cost(int $campaignId, int $startTs, int $endTs, float $amount, array $paramEquals = []): array
+    public function distribute_click_cost(?int $campaignId, int $startTs, int $endTs, float $amount, array $paramEquals = []): array
     {
-        $where = 'campaign_id = :campaign_id AND time BETWEEN :start AND :end';
+        $where = 'time BETWEEN :start AND :end';
+        if ($campaignId !== null) {
+            $where = 'campaign_id = :campaign_id AND ' . $where;
+        }
         $paramBinds = [];
         $index = 0;
         foreach ($paramEquals as $key => $value) {
@@ -2615,7 +2642,9 @@ class Db
         }
 
         $bindCommon = static function (SQLite3Stmt $stmt) use ($campaignId, $startTs, $endTs, $paramBinds): void {
-            $stmt->bindValue(':campaign_id', $campaignId, SQLITE3_INTEGER);
+            if ($campaignId !== null) {
+                $stmt->bindValue(':campaign_id', $campaignId, SQLITE3_INTEGER);
+            }
             $stmt->bindValue(':start', $startTs, SQLITE3_INTEGER);
             $stmt->bindValue(':end', $endTs, SQLITE3_INTEGER);
             foreach ($paramBinds as $placeholder => $value) {

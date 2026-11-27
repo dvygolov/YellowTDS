@@ -26,7 +26,11 @@ All editor sections use one full-size treatment for text actions. Icon-only acti
 
 ## Domains
 
-The **Domains list** group contains every campaign domain. Each row shows its check result and keeps the delete button aligned with the domain field.
+The **Domains list** group contains every campaign domain. Each row shows its check result and keeps the reputation and delete buttons aligned with the domain field.
+
+The shield button runs a VirusTotal and Google Safe Browsing reputation check for the domain in one request. A green shield means both checks are clean (or VirusTotal has no data for the host yet), a red shield means VirusTotal detections or a Safe Browsing list match, and a gray shield means the check produced no result. Hover the icon: the tooltip shows the VirusTotal detection and engine counts, reputation and categories, together with the Safe Browsing threat types. API keys are set in **Settings → Integrations**; without a key the corresponding check is reported as not configured. The check runs only on demand, from the row button.
+
+Possible DNS check statuses: a green checkmark means the domain points to this server's IP; a `CF` badge means the domain is behind the Cloudflare proxy, which is valid; a gray question mark means the server's public IP could not be detected (local setup or a reverse proxy on the same host), so the IP match is skipped — the tooltip still shows where the domain resolves; a yellow triangle means a real problem: no DNS record found or the domain points to someone else's IP. Hover the icon for details.
 
 Domains are stored in lowercase without a scheme or path. A hostname, IP/`localhost`, and an optional port are supported. A wildcard is allowed only at the beginning: `*.example.com` matches `a.example.com` and `a.b.example.com`, but not the `example.com` apex. Overlapping rules across campaigns are rejected and the editor names both conflicting campaigns. New and duplicated campaigns start with an empty domain list.
 

@@ -1,5 +1,5 @@
 // On an open campaign settings page (does not save):
-// playwright-cli run-code (Get-Content -Raw fromfolder/tests/application/js/admin-ui-smoke.js)
+// playwright-cli run-code (Get-Content -Raw tests/application/js/admin-ui-smoke.js)
 async page => {
     const result = await page.evaluate(() => {
         const check = (condition, message) => { if (!condition) throw new Error(message); };

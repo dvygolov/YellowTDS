@@ -31,6 +31,12 @@ Combination labels use no separators. A missing TEST number is shown as a dash: 
 
 MVT grouping is always scoped to its campaign, flow, step, and landing, so identically numbered TESTs from different placements cannot mix. A click is counted when it reaches the step. A conversion is attributed to the MVT assignment of every step reached by its recorded conversion step. No separate impression or pageview rows are created.
 
+## Referer Grouping
+
+The **Group By** list includes a **Referer** dimension — the full source URL stored for each click. Use it to see where traffic comes from: each referer forms its own group and can be combined with Date, Country, and other dimensions. Clicks without a referer (direct visits and sources that hide it) fall into the `unknown` group. Clicks recorded before the update carry no referer and also appear as `unknown`.
+
+![Statistics grouped by Referer](../assets/screenshots/statistics-referer-grouping.png)
+
 ## Custom Metrics
 
 Custom formula columns can use:

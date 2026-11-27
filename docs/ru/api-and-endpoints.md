@@ -20,7 +20,7 @@
 
 - `click.get` — `{clickid}` или `{subid}`
 - `click.update` — `{clickid, params?, cost?}`. `params` мержатся, `cost` заменяет расход клика. `null` в params удаляет метку.
-- `cost.distribute` — `{campaign_id, from, to, amount, filters?}`. Размазывает сумму поровну по кликам периода. `from`/`to` — `YYYY-MM-DD` в timezone кампании или unix timestamp. Фильтр меток: `{"params":{"utm_campaign":"fb"}}`.
+- `cost.distribute` — `{from, to, amount, campaign_id?, filters?}`. Размазывает сумму поровну по кликам периода. `campaign_id` опционален: без него поиск идёт по всем кампаниям и расход распределяется сразу по всем подходящим кликам; с ним обновляется только эта кампания. `from`/`to` — `YYYY-MM-DD` в timezone кампании (при отсутствии `campaign_id` — в timezone из настроек) или unix timestamp. Фильтр меток: `{"params":{"utm_campaign":"fb"}}`.
 - `campaigns.list` — `[{id, name}]`
 - `campaigns.get` — `{campaign_id}` → имя, домены и timezone кампании
 - `tokens.list` — `{campaign_id?, from, to}` → имена URL-параметров кликов, которые можно использовать как метки

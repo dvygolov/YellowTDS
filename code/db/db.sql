@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS clicks (
 	client TEXT,
 	clientver REAL,
 	ua TEXT,
+	referer TEXT,
 	userid TEXT NOT NULL,
 	unique_hash BLOB NULL,
 	unique_flags INTEGER NULL CHECK (unique_flags IS NULL OR unique_flags BETWEEN 0 AND 3),
@@ -101,6 +102,7 @@ CREATE INDEX IF NOT EXISTS idx_device ON clicks (device);
 CREATE INDEX IF NOT EXISTS idx_isp ON clicks (isp);
 CREATE INDEX IF NOT EXISTS idx_client ON clicks (client);
 CREATE INDEX IF NOT EXISTS idx_clientver ON clicks (clientver);
+CREATE INDEX IF NOT EXISTS idx_referer ON clicks (referer);
 CREATE INDEX IF NOT EXISTS idx_step ON clicks (step);
 
 CREATE TABLE IF NOT EXISTS click_steps (

@@ -38,8 +38,8 @@ class TestDb extends Db
             $step = (int)($c['step'] ?? 0);
 
             $stmt = $db->prepare(
-                "INSERT INTO clicks (campaign_id, time, ip, country, lang, os, osver, client, clientver, device, brand, model, isp, ua, userid, unique_hash, unique_flags, clickid, flow, path, step, params, cost, payout, status)
-                 VALUES (:campaign_id, :time, :ip, :country, :lang, :os, :osver, :client, :clientver, :device, :brand, :model, :isp, :ua, :userid, :unique_hash, :unique_flags, :clickid, :flow, :path, :step, :params, :cost, :payout, :status)"
+                "INSERT INTO clicks (campaign_id, time, ip, country, lang, os, osver, client, clientver, device, brand, model, isp, ua, referer, userid, unique_hash, unique_flags, clickid, flow, path, step, params, cost, payout, status)
+                 VALUES (:campaign_id, :time, :ip, :country, :lang, :os, :osver, :client, :clientver, :device, :brand, :model, :isp, :ua, :referer, :userid, :unique_hash, :unique_flags, :clickid, :flow, :path, :step, :params, :cost, :payout, :status)"
             );
             $campaignId = $c['campaign_id'] ?? 1;
             $userid = $c['userid'] ?? $c['subid'] ?? 'u1';
@@ -58,6 +58,7 @@ class TestDb extends Db
             $stmt->bindValue(':model', $c['model'] ?? '', SQLITE3_TEXT);
             $stmt->bindValue(':isp', $c['isp'] ?? 'Comcast', SQLITE3_TEXT);
             $stmt->bindValue(':ua', $c['ua'] ?? 'Mozilla/5.0', SQLITE3_TEXT);
+            $stmt->bindValue(':referer', $c['referer'] ?? null, SQLITE3_TEXT);
             $stmt->bindValue(':userid', $userid, SQLITE3_TEXT);
             $uniqueHash = $c['unique_hash'] ?? null;
             $stmt->bindValue(':unique_hash', $uniqueHash, $uniqueHash === null ? SQLITE3_NULL : SQLITE3_BLOB);

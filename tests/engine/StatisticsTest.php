@@ -374,6 +374,29 @@ class StatisticsTest extends TestCase
         $this->assertEquals(1, $byCountry['DE']['clicks']);
     }
 
+    public function testGroupByReferer(): void
+    {
+        $this->db->seedClicks([
+            ['clickid' => 'r1', 'referer' => 'https://facebook.com/ads'],
+            ['clickid' => 'r2', 'referer' => 'https://facebook.com/ads'],
+            ['clickid' => 'r3', 'referer' => 'https://google.com/search'],
+            ['clickid' => 'r4'],
+            ['clickid' => 'r5', 'referer' => ''],
+        ]);
+
+        $result = $this->stat(['clicks'], ['referer']);
+        $this->assertCount(3, $result);
+
+        $byReferer = [];
+        foreach ($result as $row) {
+            $byReferer[$row['group']] = $row;
+        }
+
+        $this->assertEquals(2, $byReferer['https://facebook.com/ads']['clicks']);
+        $this->assertEquals(1, $byReferer['https://google.com/search']['clicks']);
+        $this->assertEquals(2, $byReferer['unknown']['clicks']);
+    }
+
     public function testEventMetricsAggregateFromClickSteps(): void
     {
         $this->db->seedClicks([

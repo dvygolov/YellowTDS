@@ -20,7 +20,7 @@ The JSON body must include `action`:
 
 - `click.get` — `{clickid}` or `{subid}`
 - `click.update` — `{clickid, params?, cost?}`. `params` are merged; `cost` replaces the click cost. A `null` param value deletes that token.
-- `cost.distribute` — `{campaign_id, from, to, amount, filters?}`. Splits the amount evenly across matching clicks. `from`/`to` are `YYYY-MM-DD` in the campaign timezone or unix timestamps. Token filter: `{"params":{"utm_campaign":"fb"}}`.
+- `cost.distribute` — `{from, to, amount, campaign_id?, filters?}`. Splits the amount evenly across matching clicks. `campaign_id` is optional: when it is omitted, every campaign is searched, so the amount is distributed across all matching clicks at once; when it is set, only that campaign is updated. `from`/`to` are `YYYY-MM-DD` in the campaign timezone (the Settings timezone when `campaign_id` is omitted) or unix timestamps. Token filter: `{"params":{"utm_campaign":"fb"}}`.
 - `campaigns.list` — `[{id, name}]`
 - `campaigns.get` — `{campaign_id}` → campaign name, domains and timezone
 - `tokens.list` — `{campaign_id?, from, to}` → click URL parameter names usable as tokens

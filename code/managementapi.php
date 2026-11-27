@@ -221,15 +221,13 @@ final class ManagementApi
     private function costDistribute(array $request): array
     {
         $campaignId = $this->readCampaignId($request);
-        if ($campaignId === null) {
-            return $this->fail(400, 'missing_campaign_id', 'Missing campaign_id.');
-        }
-        if ($this->db->get_campaign_name($campaignId) === '') {
+        if ($campaignId !== null && $this->db->get_campaign_name($campaignId) === '') {
             return $this->fail(404, 'campaign_not_found', 'Campaign not found.');
         }
 
         $amount = $this->readCost($request['amount'] ?? null);
-        $timezone = $this->campaignTimezone($campaignId);
+        // Without campaign_id the amount is distributed across every campaign.
+        $timezone = $campaignId !== null ? $this->campaignTimezone($campaignId) : (string)($this->settings['timezone'] ?? 'UTC');
         [$startTs, $endTs] = $this->readTimeRange($request, $timezone);
         $paramEquals = $this->readParamEquals($request['filters'] ?? null);
 

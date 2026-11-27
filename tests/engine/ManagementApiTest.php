@@ -181,6 +181,68 @@ final class ManagementApiTest extends TestCase
         $this->assertEqualsWithDelta(1.5, (float)$third['cost'], 0.0001);
     }
 
+    public function testCostDistributeRejectsUnknownCampaign(): void
+    {
+        $result = $this->call([
+            'action' => 'cost.distribute',
+            'campaign_id' => 999,
+            'from' => 1700000000,
+            'to' => 1700007200,
+            'amount' => 30,
+        ]);
+        $this->assertSame(404, $result['status']);
+        $this->assertSame('campaign_not_found', $result['body']['code']);
+    }
+
+    public function testCostDistributeAcrossCampaignsWithoutCampaignId(): void
+    {
+        $this->db->seedClicks([
+            [
+                'clickid' => 'clk-4',
+                'userid' => 'u4',
+                'campaign_id' => 2,
+                'time' => 1700003600,
+                'params' => '{"utm_campaign":"fb"}',
+                'cost' => 0,
+                'country' => 'FR',
+            ],
+        ]);
+
+        $result = $this->call([
+            'action' => 'cost.distribute',
+            'from' => 1700000000,
+            'to' => 1700007200,
+            'amount' => 30,
+            'filters' => ['params' => ['utm_campaign' => 'fb']],
+        ]);
+        $this->assertSame(200, $result['status']);
+        $this->assertNull($result['body']['data']['campaign_id']);
+        $this->assertSame(3, $result['body']['data']['updated']);
+        $this->assertEqualsWithDelta(10.0, $result['body']['data']['cost_per_click'], 0.0001);
+
+        $first = $this->db->get_click_by_clickid('clk-1');
+        $second = $this->db->get_click_by_clickid('clk-2');
+        $fourth = $this->db->get_click_by_clickid('clk-4');
+        $third = $this->db->get_click_by_clickid('clk-3');
+        $this->assertEqualsWithDelta(10.0, (float)$first['cost'], 0.0001);
+        $this->assertEqualsWithDelta(10.0, (float)$second['cost'], 0.0001);
+        $this->assertEqualsWithDelta(10.0, (float)$fourth['cost'], 0.0001);
+        $this->assertEqualsWithDelta(1.5, (float)$third['cost'], 0.0001);
+    }
+
+    public function testCostDistributeAcrossCampaignsWithoutMatches(): void
+    {
+        $result = $this->call([
+            'action' => 'cost.distribute',
+            'from' => 1700000000,
+            'to' => 1700007200,
+            'amount' => 30,
+            'filters' => ['params' => ['utm_campaign' => 'nope']],
+        ]);
+        $this->assertSame(404, $result['status']);
+        $this->assertSame('clicks_not_found', $result['body']['code']);
+    }
+
     public function testStatsGetReturnsRows(): void
     {
         $result = $this->call([

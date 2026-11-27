@@ -15,6 +15,7 @@
             <button type="button" class="settings-tab-button" data-settings-tab="storage">Storage</button>
             <button type="button" class="settings-tab-button" data-settings-tab="backups">Backups</button>
             <button type="button" class="settings-tab-button" data-settings-tab="plugins">Plugins</button>
+            <button type="button" class="settings-tab-button" data-settings-tab="integrations">Integrations</button>
             <button type="button" class="settings-tab-button" data-settings-tab="updates">Updates</button>
         </div>
         <div class="modal-body settings-modal-body">
@@ -74,15 +75,6 @@
                             <input type="text" name="adminIp" placeholder="Comma-separated; empty means any IP">
                             <button type="button" class="settings-current-value" id="addCurrentAdminIp" hidden></button>
                         </label>
-                        <div class="settings-field settings-field-wide">
-                            <span>Management API key</span>
-                            <div class="settings-key-row">
-                                <input id="managementApiKey" type="text" name="apiKey" autocomplete="off" spellcheck="false" placeholder="Empty disables the API">
-                                <button type="button" class="btn btn-secondary" id="generateApiKey">Generate</button>
-                                <button type="button" class="btn btn-secondary" id="copyApiKey">Copy</button>
-                            </div>
-                            <small>Used by <code>api/manage.php</code>. Empty disables it. Requests without this key return 404 unless Debug mode is on.</small>
-                        </div>
                     </div>
                 </section>
 
@@ -145,6 +137,21 @@
                         <div id="vpnPlugins" class="settings-plugin-list"></div>
                     </div>
                     <div id="pluginErrors" class="settings-plugin-errors" hidden></div>
+                </section>
+
+                <section class="settings-tab-panel" data-settings-panel="integrations">
+                    <div class="settings-grid">
+                        <label class="settings-field">
+                            <span>VirusTotal API key</span>
+                            <input type="text" name="virustotalApiKey" autocomplete="off" spellcheck="false" placeholder="Empty disables the VirusTotal check">
+                            <small>Public API key from the VirusTotal profile. Used by the domain reputation check in campaign Domains.</small>
+                        </label>
+                        <label class="settings-field">
+                            <span>Google Safe Browsing API key</span>
+                            <input type="text" name="safeBrowsingApiKey" autocomplete="off" spellcheck="false" placeholder="Empty disables the Safe Browsing check">
+                            <small>Key of a Google Cloud project with the Safe Browsing API (v4) enabled. Used by the domain reputation check in campaign Domains.</small>
+                        </label>
+                    </div>
                 </section>
 
                 <section class="settings-tab-panel" data-settings-panel="updates">

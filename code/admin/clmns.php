@@ -81,6 +81,7 @@ class AvailableColumns
         "model",
         "client",
         "clientver",
+        "referer",
         "flow",
         "step",
         "landing"

@@ -33,6 +33,8 @@ final class SettingsManager
             'adminIp' => '',
             'adminPath' => 'admin',
             'apiKey' => '',
+            'virustotalApiKey' => '',
+            'safeBrowsingApiKey' => '',
             'dbConnection' => 'clicks.db',
             'backupDir' => 'backups',
             'useUTP' => false,
@@ -223,7 +225,7 @@ final class SettingsManager
         }
 
         $errors = [];
-        foreach (['adminPassword', 'adminDomain', 'adminIp', 'adminPath', 'apiKey', 'dbConnection', 'backupDir', 'cachingDir', 'timezone', 'conversionAttribution'] as $field) {
+        foreach (['adminPassword', 'adminDomain', 'adminIp', 'adminPath', 'apiKey', 'virustotalApiKey', 'safeBrowsingApiKey', 'dbConnection', 'backupDir', 'cachingDir', 'timezone', 'conversionAttribution'] as $field) {
             if (!is_string($next[$field] ?? null)) {
                 $errors[$field] = 'Must be a string';
             } else {
@@ -236,6 +238,11 @@ final class SettingsManager
         }
         if (($next['apiKey'] ?? '') !== '' && preg_match('/^[A-Za-z0-9_-]{16,128}$/', (string)$next['apiKey']) !== 1) {
             $errors['apiKey'] = 'Use 16-128 letters, numbers, underscores or hyphens';
+        }
+        foreach (['virustotalApiKey' => 'VirusTotal', 'safeBrowsingApiKey' => 'Safe Browsing'] as $keyField => $provider) {
+            if (($next[$keyField] ?? '') !== '' && preg_match('/^[A-Za-z0-9_-]{16,128}$/', (string)$next[$keyField]) !== 1) {
+                $errors[$keyField] = $provider . ' keys use 16-128 letters, numbers, underscores or hyphens';
+            }
         }
         if (preg_match('/^[A-Za-z0-9_-]{1,64}$/', (string)($next['adminPath'] ?? '')) !== 1) {
             $errors['adminPath'] = 'Use 1-64 letters, numbers, underscores or hyphens';

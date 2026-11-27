@@ -321,7 +321,7 @@
             "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
           },
           "cost": { "type": "number", "minimum": 0 },
-          "campaign_id": { "type": "integer", "minimum": 1 },
+          "campaign_id": { "type": "integer", "minimum": 1, "description": "Optional. Required for most actions; for cost.distribute it scopes the update to a single campaign. Omit it to distribute the amount across all campaigns." },
           "from": { "oneOf": [{ "type": "string" }, { "type": "integer" }] },
           "to": { "oneOf": [{ "type": "string" }, { "type": "integer" }] },
           "amount": { "type": "number", "minimum": 0 },

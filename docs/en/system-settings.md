@@ -11,7 +11,10 @@ The **Settings** button in the header opens instance-wide YellowTDS settings. Th
 - **Storage** — SQLite file name, backup folder, and cache root. Cache subfolders use fixed system names and are not shown in the UI. **Randomize main paths** generates new unpredictable names for the database, backup folder, and cache root; the rename is applied after **Save settings**.
 - **Backups** — create Full snapshots with SQLite or faster Quick snapshots without SQLite, then view, restore, or delete them.
 - **Plugins** — currency sources and VPN/proxy detectors, preferred currencies, and the VPN/proxy decision mode. **Any positive** treats a visitor as VPN/proxy when any enabled detector returns a positive result. **Majority** requires positive results from more than half of the detectors that returned a valid response. With one responding detector the modes are equivalent; when every detector fails, YellowTDS treats the visitor as VPN/proxy.
+- **Integrations** — keys for the external domain reputation services used in the campaign **Domains** section: **VirusTotal API key** (Public API, 4 requests per minute and 500 per day) and **Google Safe Browsing API key** (Lookup API v4). An empty field disables that check.
 - **Updates** — check and install a YellowTDS update or refresh GeoBases.
+
+![Integrations tab](../assets/screenshots/settings-modal-integrations.png)
 
 ![Security settings tab](../assets/screenshots/settings-modal-security.png)
 
