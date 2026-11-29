@@ -3,13 +3,14 @@ require_once __DIR__ . '/../logging.php';
 require_once __DIR__ . '/../settings.php';
 require_once __DIR__ . '/../cookies.php';
 require_once __DIR__ . '/ratelimit.php';
+const ADMIN_SESSION_LIFETIME = 86400;
 
 function check_password($die = true): bool
 {
     global $cloSettings;
     $pwd = $cloSettings['adminPassword'];
     $debug = $cloSettings['debug'];
-    get_session();
+    get_session(false, ADMIN_SESSION_LIFETIME);
 
     if (!empty($_SESSION['loggedin']) && $_SESSION['loggedin'] === true){
         add_log('trace','Already logged in!');

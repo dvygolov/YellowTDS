@@ -109,22 +109,47 @@ function set_conversion_cookies(array $data): void
     set_cookie('ctime', (new DateTime())->getTimestamp());
 }
 
-function get_session($readOnly = false)
+function get_session($readOnly = false, int $cookieLifetime = 0)
 {
     if (session_status() === PHP_SESSION_ACTIVE) {
+        if ($cookieLifetime > 0) {
+            refresh_session_cookie($cookieLifetime);
+        }
         return;
     }
 
+    ini_set('session.gc_maxlifetime', (string)max(86400, (int)ini_get('session.gc_maxlifetime'), $cookieLifetime));
+
     $isSecure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off');
+    $cookieParams = session_get_cookie_params();
     session_set_cookie_params([
-        "SameSite" => $isSecure ? "None" : "Lax",
-        "Secure"   => $isSecure,
-        "HttpOnly" => false,
+        'lifetime' => $cookieLifetime,
+        'path' => $cookieParams['path'],
+        'domain' => $cookieParams['domain'],
+        'secure' => $isSecure,
+        'httponly' => false,
+        'samesite' => $isSecure ? 'None' : 'Lax',
     ]);
-    
+
     if ($readOnly) {
         session_start(['read_and_close' => true]);
     } else {
         session_start();
     }
+    if ($cookieLifetime > 0) {
+        refresh_session_cookie($cookieLifetime);
+    }
+}
+
+function refresh_session_cookie(int $lifetime): void
+{
+    $cookieParams = session_get_cookie_params();
+    setcookie(session_name(), session_id(), [
+        'expires' => time() + $lifetime,
+        'path' => $cookieParams['path'],
+        'domain' => $cookieParams['domain'],
+        'secure' => $cookieParams['secure'],
+        'httponly' => $cookieParams['httponly'],
+        'samesite' => $cookieParams['samesite'] ?? 'Lax',
+    ]);
 }

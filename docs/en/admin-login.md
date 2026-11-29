@@ -20,7 +20,7 @@ Key:
 
 ## Protection
 
-Authentication stores a logged-in session and uses rate limiting for repeated failed attempts.
+Authentication stores a logged-in session and uses rate limiting for repeated failed attempts. The admin session cookie lasts 24 hours and is automatically extended for another 24 hours on every admin request.
 
 ## Domain Restriction
 
