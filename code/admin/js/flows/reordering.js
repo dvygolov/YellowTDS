@@ -65,9 +65,15 @@ export function syncFlowOrder() {
 
     var rows = Array.from(list.querySelectorAll('.flow-list-row'));
     var scriptsSection = document.getElementById('sec-scripts');
+    var jsGateSection = document.getElementById('sec-js-bot-detection');
+    var jsGateMoved = false;
     if (scriptsSection) {
         rows.forEach(function (row) {
             var fi = row.dataset.flowIndex;
+            if (!jsGateMoved && row.dataset.flowType === 'offer' && jsGateSection) {
+                scriptsSection.parentNode.insertBefore(jsGateSection, scriptsSection);
+                jsGateMoved = true;
+            }
             var flowSection = document.getElementById('sec-flow-' + fi);
             if (flowSection) scriptsSection.parentNode.insertBefore(flowSection, scriptsSection);
             document.querySelectorAll('.step-section[data-flow-index="' + fi + '"]').forEach(function (section) {
@@ -78,9 +84,15 @@ export function syncFlowOrder() {
 
     var scriptsNav = document.querySelector('a[href="#sec-scripts"]');
     var navBoundary = scriptsNav ? scriptsNav.closest('li') : null;
+    var jsGateNav = document.querySelector('.js-gate-nav-item');
+    var jsGateNavMoved = false;
     if (navBoundary) {
         rows.forEach(function (row) {
             var fi = row.dataset.flowIndex;
+            if (!jsGateNavMoved && row.dataset.flowType === 'offer' && jsGateNav) {
+                navBoundary.parentNode.insertBefore(jsGateNav, navBoundary);
+                jsGateNavMoved = true;
+            }
             var flowNav = document.querySelector('.flow-nav-item[data-flow-index="' + fi + '"]');
             if (flowNav) navBoundary.parentNode.insertBefore(flowNav, navBoundary);
             document.querySelectorAll('.step-nav-item[data-flow-index="' + fi + '"]').forEach(function (stepNav) {
@@ -88,6 +100,15 @@ export function syncFlowOrder() {
             });
         });
     }
+}
+
+function canMoveFlow(evt) {
+    var draggedType = evt.dragged.dataset.flowType;
+    if (evt.related.hasAttribute('data-js-gate')) {
+        return draggedType === 'safe' && !evt.willInsertAfter;
+    }
+    if (evt.related.dataset.system && evt.willInsertAfter) return false;
+    return !evt.related.dataset.flowType || evt.related.dataset.flowType === draggedType;
 }
 
 function canMoveStep(evt) {
@@ -141,7 +162,8 @@ function moveRowByKeyboard(handle, direction) {
     if (!flowRow) return;
     var targetFlow = direction < 0 ? flowRow.previousElementSibling : flowRow.nextElementSibling;
     if (!targetFlow || !targetFlow.classList.contains('flow-list-row')) return;
-    if (direction > 0 && targetFlow.dataset.system) return;
+    if (direction > 0 && (targetFlow.dataset.system || targetFlow.dataset.flowType !== flowRow.dataset.flowType)) return;
+    if (direction < 0 && targetFlow.dataset.flowType !== flowRow.dataset.flowType) return;
     if (direction < 0) {
         flowRow.parentNode.insertBefore(flowRow, targetFlow);
     } else {
@@ -168,9 +190,7 @@ export function initializeFlowReordering() {
             ghostClass: 'flow-order-ghost',
             chosenClass: 'flow-order-chosen',
             dragClass: 'flow-order-drag',
-            onMove: function (evt) {
-                return !evt.related.dataset.system || !evt.willInsertAfter;
-            },
+            onMove: canMoveFlow,
             onStart: function (evt) {
                 evt.item.querySelector('.flow-drag-handle')?.setAttribute('aria-grabbed', 'true');
             },

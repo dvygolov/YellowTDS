@@ -57,19 +57,6 @@ final class RuntimeCampaignCache
         }
         $settings['domains'] = array_values($normalized);
 
-        if (is_array($settings['white']['domainfilter']['domains'] ?? null)) {
-            foreach ($settings['white']['domainfilter']['domains'] as &$domainSettings) {
-                if (!is_array($domainSettings) || !isset($domainSettings['domain'])) {
-                    continue;
-                }
-                try {
-                    $domainSettings['domain'] = self::parseRule((string)$domainSettings['domain'])['normalized'];
-                } catch (CampaignDomainException) {
-                    // Stale domain-specific settings do not participate in routing.
-                }
-            }
-            unset($domainSettings);
-        }
         return $settings;
     }
 

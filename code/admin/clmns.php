@@ -16,7 +16,9 @@ class AvailableColumns
         "clientver",
         "ua",
         "params",
-        "reason"
+        "flow",
+        "variant",
+        "reason",
     ];
 
     static $allowedColumns = [
@@ -89,6 +91,7 @@ class AvailableColumns
 
     static $statsColumns = [
         "clicks",
+        ['field' => 'safe_clicks', 'title' => 'Safe clicks', 'description' => 'Visitors routed to Safe Flows or rejected by JS Bot Detection.'],
         "uniques",
         "flow_uniques",
         "uniques_ratio",
@@ -342,6 +345,15 @@ class TableColumns
                 "editor" => false,
                 "headerFilter" => false,
             ],
+            "variant"=>[
+                "title" => "Variant",
+                "headerTooltip" => "Selected Safe Flow variant",
+                "field" => "variant",
+                "formatter" => "plaintext",
+                "sorter" => "string",
+                "editor" => false,
+                "headerFilter" => false,
+            ],
             "status"=>[
                 "title" => "Status",
                 "field" => "status",
@@ -422,6 +434,14 @@ class TableColumns
             "title" => "Clicks",
             "headerTooltip" => "Number of visitors",
             "field" => "clicks",
+            "sorter" => "number",
+            "hozAlign" => "right",
+            "bottomCalc" => "sum"
+        ],
+        'safe_clicks' => [
+            "title" => "Safe clicks",
+            "headerTooltip" => "Number of visitors routed to Safe Flows or rejected by JS Bot Detection",
+            "field" => "safe_clicks",
             "sorter" => "number",
             "hozAlign" => "right",
             "bottomCalc" => "sum"

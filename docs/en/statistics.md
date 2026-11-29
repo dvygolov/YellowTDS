@@ -16,6 +16,17 @@ Campaign statistics let you:
 
 ![Statistics table editor modal](../assets/screenshots/statistics-table-editor-modal.png)
 
+The table editor follows the configuration workflow: **Group By** first, then **Columns**, then **Filters**.
+
+## Safe clicks
+
+**Clicks** counts visitors who entered an offer funnel. **Safe clicks** counts Blocked records: visitors routed to Safe Flows or rejected by JS Bot Detection. Both metrics can be used in the same report.
+
+Safe clicks supports the same groupings and filters as the rest of summary statistics. For example, select **Safe clicks** under Columns and **Country** under Group By for a country breakdown, **Flow** to compare Safe Flows with `JS Bot Detection`, or **Landing** to break down selected safe variants.
+
+The **Blocked** view exposes **Flow**, **Variant**, and **Reason**: the Safe Flow name, selected folder/URL/HTTP code, and rejection reason.
+
+
 ## MVT Grouping
 
 Open the table editor with the columns icon. In **Group By**, choose **+ MVT**, then select a `Flow / Step / Landing` placement.

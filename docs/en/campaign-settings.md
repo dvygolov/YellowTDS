@@ -5,7 +5,6 @@
 The campaign settings page includes:
 
 - Domains
-- Safe Page
 - Flows
 - Conversions
 - Events
@@ -14,11 +13,11 @@ The campaign settings page includes:
 - Integration
 - Scripts
 
-The **Traffic Back** system campaign has no **Domains**, **Safe Page**, or **Integration** sections. Its final **Default** flow is a mandatory filterless catch-all; a fresh installation configures it to return HTTP 200. See [Campaigns](campaigns.md#traffic-back-system-campaign).
+The **Traffic Back** system campaign has no **Domains**, **Integration**, or Safe Flows. Its final **Default** flow is a mandatory filterless catch-all; a fresh installation configures it to return HTTP 200. See [Campaigns](campaigns.md#traffic-back-system-campaign).
 
 ![Traffic Back settings with the mandatory Default flow](../assets/screenshots/traffic-back-settings.png)
 
-The campaign name is shown at the top of the sidebar. Use the pencil icon beside it to rename a regular campaign without returning to the dashboard; the Traffic Back name is fixed. Compact icons beside the primary navigation items repeat the icons used in their section headings; nested flows and steps remain text-only.
+The campaign name is shown at the top of the sidebar. Use the pencil icon beside it to rename a regular campaign without returning to the dashboard; the Traffic Back name is fixed. Compact icons repeat the primary section icons; Safe Flows use a shield and offer flows use a separate route icon.
 
 Every primary section starts with a consistent icon, title, and one-line description of its scope. These introductions are navigation aids; they do not change how campaign settings are saved.
 
@@ -38,23 +37,18 @@ On save, YellowTDS automatically writes `caching/runtime/domains.php` and the co
 
 ![Campaign settings overview](../assets/screenshots/campaign-settings-overview.png)
 
-## Safe Page
-
-Defines what blocked or filtered traffic receives. The `−/+` control beside **Safe Page** collapses or expands the domain-specific pages in the sidebar. It appears as soon as Domain-Specific mode is selected, and navigating to a domain page expands the branch automatically.
-
-The Redirect, Curl and HTTP Code lists support up to five entries and keep at least one row. New rows start with an empty value; deleting a row preserves the other values. Backfix supports up to ten URLs and allows an empty list.
-
 ## Flows
 
-Defines the black branch routing for allowed traffic.
+This section combines Safe Flows, the fixed **JS Bot Detection** gate, and regular offer flows. Routing order is Safe Flows → JS gate → offer flows → **Traffic Back**. The first matching flow wins; empty filters are a catch-all.
 
-**Save user path (Sticky)** and **JS Bot Detection** use explicit On/Off switches. Save user path reuses the same step variants when the visitor returns to a previously visited flow; flow matching itself still runs on every visit. JS Bot Detection settings appear only while its switch is On; the extra framed group is no longer used.
+**Add Safe Flow** creates a safe route with one terminal Safe action. **Add Flow** creates an offer funnel with steps, distribution, and Thompson Sampling. Safe Flows and offer flows can be reordered only within their own group, while the JS gate remains between them. A campaign without Safe Flows disables the safe branch without another switch. See [Safe Flows](white-settings.md).
 
-Flows and steps use the same drag handle to the left of their names. The previous up/down arrow controls are no longer used.
+**Save user path (Sticky)** reuses step variants when a visitor returns, but flow matching still runs on every visit. JS Bot Detection is configured in its own gate section, with dependent fields shown only while enabled.
 
-Use the `−/+` control beside **Flows** to collapse or expand the whole tree. The same control beside an individual flow affects only its steps. Tree state is saved per campaign, and navigating to a hidden step expands its branch automatically.
+Use the `−/+` control beside **Flows** to collapse or expand the whole tree. The same control beside an individual flow affects only its steps. Tree state is saved per campaign.
 
-![Flows section in campaign settings](../assets/screenshots/campaign-settings-flows.png)
+![Safe Flows and the JS gate in campaign settings](../assets/screenshots/campaign-safe-flows.png)
+
 
 ## Integration
 

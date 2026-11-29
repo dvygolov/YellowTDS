@@ -37,26 +37,25 @@ $isTrafficBack = (int)$campId === Db::TRAFFIC_BACK_CAMPAIGN_ID;
                 <ul>
                     <?php if (!$isTrafficBack) { ?>
                     <li><a href="#sec-domains" class="active"><i class="bi bi-globe2 campaign-nav-icon" aria-hidden="true"></i>Domains</a></li>
-                    <li class="safepage-nav-root nav-tree-parent">
-                        <button type="button" class="campaign-nav-toggle" data-tree-toggle="safe-pages" aria-expanded="true" aria-label="Collapse domain-specific safe pages" title="Collapse domain-specific safe pages"><i class="bi bi-dash-square" aria-hidden="true"></i></button>
-                        <a href="#sec-safepage"><i class="bi bi-shield-check campaign-nav-icon" aria-hidden="true"></i>Safe Page</a>
-                    </li>
-                    <?php if ($c->white->domainFilterEnabled) foreach ($c->domains as $di => $domainName) { ?>
-                    <li class="dws-nav-item" data-domain="<?= htmlspecialchars($domainName) ?>"><a href="#sec-dws-<?= $di ?>"><?= htmlspecialchars($domainName) ?></a></li>
-                    <?php } ?>
                     <?php } ?>
                     <li class="flows-nav-root nav-tree-parent">
                         <button type="button" class="campaign-nav-toggle" data-tree-toggle="flows" aria-expanded="true" aria-label="Collapse flows" title="Collapse flows"><i class="bi bi-dash-square" aria-hidden="true"></i></button>
                         <a href="#sec-flows"<?= $isTrafficBack ? ' class="active"' : '' ?>><i class="bi bi-diagram-3 campaign-nav-icon" aria-hidden="true"></i>Flows</a>
                     </li>
-                    <?php foreach ($c->black->flows as $fi => $flow) { ?>
-                    <li class="flow-nav-item nav-tree-parent" data-flow-index="<?= $fi ?>" data-flow-key="<?= htmlspecialchars($flow->name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
+                    <?php $jsGateNavRendered = false; foreach ($c->flows as $fi => $flow) { ?>
+                    <?php if (!$flow->isSafe() && !$jsGateNavRendered && !$isTrafficBack) { $jsGateNavRendered = true; ?>
+                    <li class="js-gate-nav-item"><a href="#sec-js-bot-detection"><i class="bi bi-lightning-charge campaign-nav-icon" aria-hidden="true"></i>JS Bot Detection</a></li>
+                    <?php } ?>
+                    <li class="flow-nav-item nav-tree-parent" data-flow-index="<?= $fi ?>" data-flow-key="<?= htmlspecialchars($flow->name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" data-flow-type="<?= $flow->type ?>">
                         <button type="button" class="campaign-nav-toggle" data-tree-toggle="steps" aria-expanded="true" aria-label="Collapse steps for <?= htmlspecialchars($flow->name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" title="Collapse steps"><i class="bi bi-dash-square" aria-hidden="true"></i></button>
-                        <a href="#sec-flow-<?= $fi ?>"><?= htmlspecialchars($flow->name) ?></a>
+                        <a href="#sec-flow-<?= $fi ?>"><i class="bi <?= $flow->isSafe() ? 'bi-shield-check' : 'bi-diagram-2' ?> campaign-nav-icon" aria-hidden="true"></i><?= htmlspecialchars($flow->name) ?></a>
                     </li>
                     <?php foreach ($flow->steps as $si => $step) { ?>
-                    <li class="step-nav-item" data-flow-index="<?= $fi ?>" data-step-index="<?= $si ?>"><a href="#sec-step-<?= $fi ?>-<?= $si ?>">Step <?= $si + 1 ?></a></li>
+                    <li class="step-nav-item" data-flow-index="<?= $fi ?>" data-step-index="<?= $si ?>"><a href="#sec-step-<?= $fi ?>-<?= $si ?>"><?= $flow->isSafe() ? 'Safe action' : 'Step ' . ($si + 1) ?></a></li>
                     <?php } ?>
+                    <?php } ?>
+                    <?php if (!$jsGateNavRendered && !$isTrafficBack) { ?>
+                    <li class="js-gate-nav-item"><a href="#sec-js-bot-detection"><i class="bi bi-lightning-charge campaign-nav-icon" aria-hidden="true"></i>JS Bot Detection</a></li>
                     <?php } ?>
                     <li><a href="#sec-conversions"><i class="bi bi-bullseye campaign-nav-icon" aria-hidden="true"></i>Conversions</a></li>
                     <li><a href="#sec-events"><i class="bi bi-activity campaign-nav-icon" aria-hidden="true"></i>Events</a></li>
@@ -93,294 +92,46 @@ $isTrafficBack = (int)$campId === Db::TRAFFIC_BACK_CAMPAIGN_ID;
                 <a id="add-domain-item" class="btn btn-primary campaign-action-btn" href="javascript:void(0)"><i class="bi bi-plus-circle"></i> Add Domain</a>
             </div>
             </section>
-
-            <section id="sec-safepage" class="camp-section">
-            <div class="campaign-section-heading">
-                <h3><i class="bi bi-shield-check" aria-hidden="true"></i> Safe Page</h3>
-                <p>Choose which visitors see the safe page and how it is served.</p>
-            </div>
-            <div class="flow-group">
-            <span class="flow-group-title flow-group-title-with-help">
-                <i class="bi bi-info-circle admin-info-icon setting-help-icon" tabindex="0" role="img" aria-label="Traffic matching these filters will be shown the safe page. Everyone else goes to the Flows section." data-tooltip="Traffic matching these filters will be shown the safe page. Everyone else goes to the Flows section."></i>
-                Filters
-            </span>
-            <div class="form-group-inner">
-                <div class="row">
-                    <div id="filtersbuilder"></div>
-                </div>
-            </div>
-            </div>
-
-            <div class="flow-group">
-            <span class="flow-group-title">Scope</span>
-            <div class="form-group-inner">
-                <div class="row">
-                    <div class="col-lg-3"><label class="login2 pull-left pull-left-pro">Safe page mode:</label></div>
-                    <div class="col-lg-9">
-                        <div class="ywb-radios">
-                            <label class="ywb-radio-label"><input type="radio" <?= !$c->white->domainFilterEnabled ? 'checked' : '' ?> value="false" name="white.domainfilter.use" class="white-scope-radio" /> Global <i class="bi bi-info-circle admin-info-icon setting-help-icon" tabindex="0" role="img" aria-label="Uses the same safe page configuration for every campaign domain." data-tooltip="Uses the same safe page configuration for every campaign domain."></i></label>
-                            <label class="ywb-radio-label"><input type="radio" <?= $c->white->domainFilterEnabled ? 'checked' : '' ?> value="true" name="white.domainfilter.use" class="white-scope-radio" /> Domain-Specific <i class="bi bi-info-circle admin-info-icon setting-help-icon" tabindex="0" role="img" aria-label="Creates an independent safe page configuration for each campaign domain." data-tooltip="Creates an independent safe page configuration for each campaign domain."></i></label>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            </div>
-
-            <div id="global-white-config" style="display:<?= !$c->white->domainFilterEnabled ? 'block' : 'none' ?>">
-            <div class="flow-group">
-            <span class="flow-group-title">Method</span>
-            <div class="form-group-inner">
-                <div class="row">
-                    <div class="col-lg-3 col-md-6 col-sm-6 col-xs-12">
-                        <label for="white-action-select" class="login2 pull-left pull-left-pro">Choose
-                            method:</label>
-                    </div>
-                    <div class="col-lg-5 col-md-6 col-sm-6 col-xs-12">
-                        <select id="white-action-select" class="form-select white-action-select" name="white.action">
-                            <option value="folder" <?= $c->white->action === 'folder' ? 'selected' : '' ?>>Local safe page from folder</option>
-                            <option value="redirect" <?= $c->white->action === 'redirect' ? 'selected' : '' ?>>Redirect</option>
-                            <option value="curl" <?= $c->white->action === 'curl' ? 'selected' : '' ?>>Load a website using CURL</option>
-                            <option value="error" <?= $c->white->action === 'error' ? 'selected' : '' ?>>Return HTTP-code</option>
-                        </select>
-                    </div>
-                </div>
-            </div>
-            <div id="b_2" style="display:<?= $c->white->action === 'folder' ? 'block' : 'none' ?>;">
-                <div id="white_folder_container">
-                    <?php for ($i = 0; $i < count($c->white->folderNames); $i++) {
-                            $fn = $c->white->folderNames[$i];
-                    ?>
-                    <div class="form-group-inner white-folder-item">
-                        <div class="row">
-                            <div class="col-lg-3"><label class="login2 pull-left pull-left-pro">Safe page folder:</label></div>
-                            <div class="col-lg-3"><input type="text" class="form-control folder-value-input white-folder-name" value="<?= htmlspecialchars($fn) ?>" placeholder="safe1" readonly tabindex="-1" /></div>
-                            <div class="col-lg-4"><div class="btn-group campaign-icon-group"><a href="javascript:void(0)" class="btn btn-outline-secondary load-mode-btn" data-mode="<?= htmlspecialchars($c->white->getLoadMode($fn)) ?>" data-modes="base,rewrite,direct" title="Loading mode"><i class="bi <?= match($c->white->getLoadMode($fn)) { 'rewrite' => 'bi-arrow-repeat', 'direct' => 'bi-hdd-network', default => 'bi-house-door' } ?>"></i></a><a href="javascript:void(0)" class="btn btn-warning white-edit-folder" title="Edit files"><i class="bi bi-pencil-square"></i></a><a href="javascript:void(0)" class="btn btn-danger remove-white-folder-item" title="Delete"><i class="bi bi-trash"></i></a></div></div>
-                        </div>
-                    </div>
-                    <?php } ?>
-                </div>
-                <a href="javascript:void(0)" class="btn btn-primary campaign-action-btn white-add-existing"><i class="bi bi-folder-symlink"></i> Add Existing</a>
-                <a href="javascript:void(0)" class="btn btn-info campaign-action-btn white-upload-zip"><i class="bi bi-upload"></i> Upload ZIP</a>
-            </div>
-            <div id="b_3" style="display:<?= ($c->white->action === 'redirect' ? 'block' : 'none') ?>;">
-
-                <div id="redirect_container">
-                    <?php for ($i = 0; $i < count($c->white->redirectUrls); $i++) {
-                            $ru = $c->white->redirectUrls[$i];
-                    ?>
-                    <div class="form-group-inner redirect-item">
-                        <div class="row">
-                            <div class="col-lg-3 col-md-12 col-sm-12 col-xs-12">
-                                <label class="login2 pull-left pull-left-pro">Redirect address:</label>
-                            </div>
-                            <div class="col-lg-3 col-md-3 col-sm-3 col-xs-3">
-                                <div class="input-group">
-                                    <input type="text" class="form-control" placeholder="https://ya.ru" value="<?=$ru?>" name="white.redirect.urls[<?= $i ?>]" />
-                                </div>
-                            </div>
-                            <div class="col-lg-1 col-md-1 col-sm-1 col-xs-1">
-                                <a href="javascript:void(0)" class="remove-redirect-item btn btn-danger campaign-icon-btn" title="Delete"><i class="bi bi-trash"></i></a>
-                            </div>
-                        </div>
-                    </div>
-                    <?php } ?>
-                </div>
-                <a id="add-redirect-item" class="btn btn-primary" href="javascript:;">+ Add Redirect</a>
-
-                <div class="form-group-inner">
-                    <div class="row">
-                        <div class="col-lg-3 col-md-6 col-sm-6 col-xs-12">
-                            <label class="login2 pull-left pull-left-pro">Redirect type:</label>
-                        </div>
-                        <div class="col-lg-3 col-md-6 col-sm-6 col-xs-12">
-                            <select class="form-select" name="white.redirect.type">
-                                <?php foreach ([301,302,303,307] as $rt) { ?>
-                                <option value="<?= $rt ?>" <?= $c->white->redirectType === $rt ? 'selected' : '' ?>><?= $rt ?></option>
-                                <?php } ?>
-                            </select>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div id="b_4" style="display:<?= $c->white->action === 'curl' ? 'block' : 'none' ?>;">
-                <div id="curl_container">
-                    <?php for ($i = 0; $i < count($c->white->curlUrls); $i++) {
-                            $cu = $c->white->curlUrls[$i];
-                    ?>
-                    <div class="form-group-inner curl-item">
-                        <div class="row">
-                            <div class="col-lg-3"><label class="login2 pull-left pull-left-pro">Curl address:</label></div>
-                            <div class="col-lg-3"><input type="text" class="form-control white-curl-url" placeholder="https://ya.ru" value="<?=$cu?>" name="white.curls[<?= $i ?>]" /></div>
-                            <div class="col-lg-2"><div class="btn-group campaign-icon-group"><a href="javascript:void(0)" class="btn btn-outline-secondary load-mode-btn" data-mode="<?= htmlspecialchars($c->white->getLoadMode($cu)) ?>" data-modes="rewrite,direct" title="Loading mode"><i class="bi <?= $c->white->getLoadMode($cu) === 'direct' ? 'bi-hdd-network' : 'bi-arrow-repeat' ?>"></i></a><a href="javascript:void(0)" class="btn btn-danger remove-curl-item" title="Delete"><i class="bi bi-trash"></i></a></div></div>
-                        </div>
-                    </div>
-                    <?php } ?>
-                </div>
-                <a id="add-curl-item" class="btn btn-primary" href="javascript:;">+ Add Curl</a>
-            </div>
-            <div id="b_5" style="display:<?= $c->white->action === 'error' ? 'block' : 'none' ?>;">
-                <div id="errorcodes_container">
-                    <?php for ($i = 0; $i < count($c->white->errorCodes); $i++) {
-                            $ec = $c->white->errorCodes[$i];
-                    ?>
-                    <div class="form-group-inner errorcode-item">
-                        <div class="row">
-                            <div class="col-lg-3 col-md-12 col-sm-12 col-xs-12">
-                                <label class="login2 pull-left pull-left-pro">HTTP code: <i class="bi bi-info-circle admin-info-icon setting-help-icon" tabindex="0" role="img" aria-label="Examples: 404 Not Found or 200 OK." data-tooltip="Examples: 404 Not Found or 200 OK."></i></label>
-                            </div>
-                            <div class="col-lg-3 col-md-3 col-sm-3 col-xs-3">
-                                <div class="input-group">
-                                    <input type="text" class="form-control" placeholder="404" value="<?=$ec?>" name="white.errorcodes[<?= $i ?>]" />
-                                </div>
-                            </div>
-                            <div class="col-lg-1 col-md-1 col-sm-1 col-xs-1">
-                                <a href="javascript:void(0)" class="remove-errorcode-item btn btn-danger campaign-icon-btn" title="Delete"><i class="bi bi-trash"></i></a>
-                            </div>
-                        </div>
-                    </div>
-                    <?php } ?>
-                </div>
-                <a id="add-errorcode-item" class="btn btn-primary" href="javascript:;">+ Add HTTP Code</a>
-            </div>
-            </div>
-
-            </div><!-- /#global-white-config -->
-
-            </section>
-
-            <?php
-            // Build a lookup map: domain => DomainWhiteSettings
-            $dwsMap = [];
-            foreach ($c->white->domainSpecific as $dws) {
-                $dwsMap[$dws->domain] = $dws;
-            }
-            foreach ($c->domains as $di => $domainName) {
-                $dws = $dwsMap[$domainName] ?? null;
-                $dwAction = $dws ? $dws->action : 'folder';
-            ?>
-            <section id="sec-dws-<?= $di ?>" class="camp-section dws-section" data-domain="<?= htmlspecialchars($domainName) ?>">
-            <h5 class="dws-page-title"><i class="bi bi-globe2" aria-hidden="true"></i><?= htmlspecialchars($domainName) ?> — Safe Page</h5>
-
-            <div class="flow-group dws-method-group">
-            <span class="flow-group-title">Method</span>
-            <div class="form-group-inner">
-                <div class="row">
-                    <div class="col-lg-3 col-md-6 col-sm-6 col-xs-12">
-                        <label for="dws-action-<?= $di ?>" class="login2 pull-left pull-left-pro">Choose method:</label>
-                    </div>
-                    <div class="col-lg-5 col-md-6 col-sm-6 col-xs-12">
-                        <select id="dws-action-<?= $di ?>" name="dws_action_<?= $di ?>" class="form-select dws-action" data-di="<?= $di ?>">
-                            <option value="folder" <?= $dwAction === 'folder' ? 'selected' : '' ?>>Local safe page from folder</option>
-                            <option value="redirect" <?= $dwAction === 'redirect' ? 'selected' : '' ?>>Redirect</option>
-                            <option value="curl" <?= $dwAction === 'curl' ? 'selected' : '' ?>>Load a website using CURL</option>
-                            <option value="error" <?= $dwAction === 'error' ? 'selected' : '' ?>>Return HTTP-code</option>
-                        </select>
-                    </div>
-                </div>
-            </div>
-
-            <div class="dws-folder-block" data-di="<?= $di ?>" style="display:<?= $dwAction === 'folder' ? 'block' : 'none' ?>">
-                <div class="dws-folder-items">
-                <?php if ($dws) foreach ($dws->folderNames as $fn) { ?>
-                    <div class="form-group-inner dws-folder-item">
-                        <div class="row">
-                            <div class="col-lg-3"><label class="login2 pull-left pull-left-pro">Safe page folder:</label></div>
-                            <div class="col-lg-3"><input type="text" class="form-control folder-value-input dws-folder-name" value="<?= htmlspecialchars($fn) ?>" readonly tabindex="-1" /></div>
-                            <div class="col-lg-4"><div class="btn-group campaign-icon-group">
-                                <a href="javascript:void(0)" class="btn btn-outline-secondary load-mode-btn" data-mode="<?= htmlspecialchars($dws->getLoadMode($fn)) ?>" data-modes="base,rewrite,direct" title="Loading mode"><i class="bi <?= match($dws->getLoadMode($fn)) { 'rewrite' => 'bi-arrow-repeat', 'direct' => 'bi-hdd-network', default => 'bi-house-door' } ?>"></i></a>
-                                <a href="javascript:void(0)" class="btn btn-warning dws-edit-folder" title="Edit files"><i class="bi bi-pencil-square"></i></a>
-                                <a href="javascript:void(0)" class="btn btn-danger dws-remove-folder" title="Delete"><i class="bi bi-trash"></i></a>
-                            </div></div>
-                        </div>
-                    </div>
-                <?php } ?>
-                </div>
-                <a href="javascript:void(0)" class="btn btn-primary campaign-action-btn dws-add-existing" data-di="<?= $di ?>"><i class="bi bi-folder-symlink"></i> Add Existing</a>
-                <a href="javascript:void(0)" class="btn btn-info campaign-action-btn dws-upload-zip" data-di="<?= $di ?>"><i class="bi bi-upload"></i> Upload ZIP</a>
-            </div>
-
-            <div class="dws-redirect-block" data-di="<?= $di ?>" style="display:<?= $dwAction === 'redirect' ? 'block' : 'none' ?>">
-                <div class="dws-redirect-items">
-                <?php if ($dws) foreach ($dws->redirectUrls as $ru) { ?>
-                    <div class="form-group-inner dws-redirect-item">
-                        <div class="row">
-                            <div class="col-lg-3"><label class="login2 pull-left pull-left-pro">Redirect address:</label></div>
-                            <div class="col-lg-3"><input type="text" class="form-control dws-redirect-url" value="<?= htmlspecialchars($ru) ?>" placeholder="https://example.com" /></div>
-                            <div class="col-lg-1"><a href="javascript:void(0)" class="btn btn-danger campaign-icon-btn dws-remove-redirect" title="Delete"><i class="bi bi-trash"></i></a></div>
-                        </div>
-                    </div>
-                <?php } ?>
-                </div>
-                <a href="javascript:void(0)" class="btn btn-primary campaign-action-btn dws-add-redirect" data-di="<?= $di ?>">+ Add Redirect</a>
-                <div class="form-group-inner" style="margin-top:10px">
-                    <div class="row">
-                        <div class="col-lg-3"><label class="login2 pull-left pull-left-pro">Redirect type:</label></div>
-                        <div class="col-lg-3"><select class="form-select dws-redirect-type">
-                            <?php $dwRt = $dws ? $dws->redirectType : 302; foreach ([301,302,303,307] as $rt) { ?>
-                            <option value="<?= $rt ?>" <?= $dwRt === $rt ? 'selected' : '' ?>><?= $rt ?></option>
-                            <?php } ?>
-                        </select></div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="dws-curl-block" data-di="<?= $di ?>" style="display:<?= $dwAction === 'curl' ? 'block' : 'none' ?>">
-                <div class="dws-curl-items">
-                <?php if ($dws) foreach ($dws->curlUrls as $cu) { ?>
-                    <div class="form-group-inner dws-curl-item">
-                        <div class="row">
-                            <div class="col-lg-3"><label class="login2 pull-left pull-left-pro">Curl address:</label></div>
-                            <div class="col-lg-3"><input type="text" class="form-control dws-curl-url" value="<?= htmlspecialchars($cu) ?>" placeholder="https://example.com" /></div>
-                            <div class="col-lg-2"><div class="btn-group campaign-icon-group">
-                                <a href="javascript:void(0)" class="btn btn-outline-secondary load-mode-btn" data-mode="<?= htmlspecialchars($dws->getLoadMode($cu)) ?>" data-modes="rewrite,direct" title="Loading mode"><i class="bi <?= $dws->getLoadMode($cu) === 'direct' ? 'bi-hdd-network' : 'bi-arrow-repeat' ?>"></i></a>
-                                <a href="javascript:void(0)" class="btn btn-danger dws-remove-curl" title="Delete"><i class="bi bi-trash"></i></a>
-                            </div></div>
-                        </div>
-                    </div>
-                <?php } ?>
-                </div>
-                <a href="javascript:void(0)" class="btn btn-primary campaign-action-btn dws-add-curl" data-di="<?= $di ?>">+ Add Curl</a>
-            </div>
-
-            <div class="dws-error-block" data-di="<?= $di ?>" style="display:<?= $dwAction === 'error' ? 'block' : 'none' ?>">
-                <div class="dws-error-items">
-                <?php if ($dws) foreach ($dws->errorCodes as $ec) { ?>
-                    <div class="form-group-inner dws-error-item">
-                        <div class="row">
-                            <div class="col-lg-3"><label class="login2 pull-left pull-left-pro">HTTP code: <i class="bi bi-info-circle admin-info-icon setting-help-icon" tabindex="0" role="img" aria-label="Examples: 404 Not Found or 200 OK." data-tooltip="Examples: 404 Not Found or 200 OK."></i></label></div>
-                            <div class="col-lg-3"><input type="text" class="form-control dws-error-code" value="<?= htmlspecialchars($ec) ?>" placeholder="404" /></div>
-                            <div class="col-lg-1"><a href="javascript:void(0)" class="btn btn-danger campaign-icon-btn dws-remove-error" title="Delete"><i class="bi bi-trash"></i></a></div>
-                        </div>
-                    </div>
-                <?php } ?>
-                </div>
-                <a href="javascript:void(0)" class="btn btn-primary campaign-action-btn dws-add-error" data-di="<?= $di ?>">+ Add HTTP Code</a>
-            </div>
-            </div><!-- /.dws-method-group -->
-
-            </section><!-- /sec-dws -->
             <?php } ?>
 
-            <?php } ?>
             <section id="sec-flows" class="camp-section<?= $isTrafficBack ? ' active' : '' ?>">
             <div class="campaign-section-heading">
                 <h3><i class="bi bi-diagram-3" aria-hidden="true"></i> Flows</h3>
-                <p>Create and prioritize the routes and funnel steps used by this campaign.</p>
+                <p>Safe Flows run first, then JS Bot Detection, then offer flows. First matching flow gets the traffic.</p>
             </div>
             <div class="form-group-inner">
-                <p>Flows are processed top-to-bottom. First flow whose filters match the visitor gets the traffic. Empty filters = catch-all.</p>
+                <p>Drag flows within their type. Empty filters = catch-all. A campaign without Safe Flows sends traffic directly to the JS gate and offer flows.</p>
                 <div id="flows-list">
-                <?php foreach ($c->black->flows as $fi => $flow) { $isDefaultFlow = $isTrafficBack && $flow->isTrafficBackDefault; ?>
-                    <div class="flow-list-row" data-flow-index="<?= $fi ?>"<?= $isDefaultFlow ? ' data-system="' . Db::TRAFFIC_BACK_DEFAULT_FLOW . '"' : '' ?>>
+                <?php $jsGateListRendered = false; foreach ($c->flows as $fi => $flow) { $isDefaultFlow = $isTrafficBack && $flow->isTrafficBackDefault; ?>
+                    <?php if (!$flow->isSafe() && !$jsGateListRendered && !$isTrafficBack) { $jsGateListRendered = true; ?>
+                    <div class="js-gate-list-row" data-js-gate>
+                        <i class="bi bi-lightning-charge flow-type-icon" aria-hidden="true"></i>
+                        <a href="#sec-js-bot-detection">JS Bot Detection</a>
+                        <span class="flow-system-badge">Fixed gate</span>
+                    </div>
+                    <?php } ?>
+                    <div class="flow-list-row" data-flow-index="<?= $fi ?>" data-flow-type="<?= $flow->type ?>"<?= $isDefaultFlow ? ' data-system="' . Db::TRAFFIC_BACK_DEFAULT_FLOW . '"' : '' ?>>
                         <button type="button" class="reorder-handle flow-drag-handle<?= $isDefaultFlow ? ' is-disabled' : '' ?>" title="<?= $isDefaultFlow ? 'Default flow always remains last' : 'Drag to reorder' ?>" aria-label="<?= $isDefaultFlow ? 'Default flow always remains last' : 'Reorder ' . htmlspecialchars($flow->name) . '. Drag or use the arrow keys.' ?>"<?= $isDefaultFlow ? ' aria-disabled="true"' : '' ?>><i class="bi <?= $isDefaultFlow ? 'bi-lock-fill' : 'bi-grip-vertical' ?>" aria-hidden="true"></i></button>
+                        <i class="bi <?= $flow->isSafe() ? 'bi-shield-check' : 'bi-diagram-2' ?> flow-type-icon" aria-hidden="true"></i>
                         <input type="text" class="form-control flow-name-label" value="<?= htmlspecialchars($flow->name) ?>" readonly />
+                        <span class="flow-type-badge"><?= $flow->isSafe() ? 'Safe' : 'Flow' ?></span>
                         <?php if ($isDefaultFlow) { ?><span class="flow-system-badge">Catch-all</span><?php } else { ?>
                         <a href="javascript:void(0)" class="btn btn-danger campaign-icon-btn flow-delete" title="Delete"><i class="bi bi-trash"></i></a>
                         <?php } ?>
                     </div>
                 <?php } ?>
+                    <?php if (!$jsGateListRendered && !$isTrafficBack) { ?>
+                    <div class="js-gate-list-row" data-js-gate>
+                        <i class="bi bi-lightning-charge flow-type-icon" aria-hidden="true"></i>
+                        <a href="#sec-js-bot-detection">JS Bot Detection</a>
+                        <span class="flow-system-badge">Fixed gate</span>
+                    </div>
+                    <?php } ?>
                 </div>
-                <a id="add-flow-btn" class="btn btn-primary campaign-action-btn" href="javascript:void(0)" style="margin-top:15px;">+ Add Flow</a>
+                <div class="flow-add-actions">
+                    <?php if (!$isTrafficBack) { ?><a id="add-safe-flow-btn" class="btn btn-primary campaign-action-btn" href="javascript:void(0)"><i class="bi bi-shield-plus"></i> Add Safe Flow</a><?php } ?>
+                    <a id="add-flow-btn" class="btn btn-primary campaign-action-btn" href="javascript:void(0)"><i class="bi bi-plus-circle"></i> Add Flow</a>
+                </div>
             </div>
             <hr/>
             <div class="campaign-setting-row">
@@ -390,14 +141,7 @@ $isTrafficBack = (int)$campId === Db::TRAFFIC_BACK_CAMPAIGN_ID;
                 </div>
                 <input type="hidden" id="save-user-flow-value" name="saveuserflow" value="<?= $c->saveUserFlow ? 'true' : 'false' ?>" />
                 <label class="campaign-switch" for="save-user-flow-toggle">
-                    <input
-                        type="checkbox"
-                        id="save-user-flow-toggle"
-                        class="campaign-switch-input"
-                        data-value-target="save-user-flow-value"
-                        aria-label="Save user path"
-                        <?= $c->saveUserFlow ? 'checked' : '' ?>
-                    />
+                    <input type="checkbox" id="save-user-flow-toggle" class="campaign-switch-input" data-value-target="save-user-flow-value" aria-label="Save user path" <?= $c->saveUserFlow ? 'checked' : '' ?> />
                     <span class="campaign-switch-track" aria-hidden="true">
                         <span class="campaign-switch-option campaign-switch-option-off">Off</span>
                         <span class="campaign-switch-option campaign-switch-option-on">On</span>
@@ -405,67 +149,12 @@ $isTrafficBack = (int)$campId === Db::TRAFFIC_BACK_CAMPAIGN_ID;
                     </span>
                 </label>
             </div>
-
-            <?php if (!$isTrafficBack) { ?>
-            <?php $jbd = $c->black->jsBotDetection; ?>
-            <div class="campaign-setting-row campaign-setting-row-separated">
-                <div class="campaign-setting-label">
-                    <i class="bi bi-info-circle admin-info-icon setting-help-icon" tabindex="0" role="img" aria-label="Shows the safe page first, then opens the routed page only after browser-side checks confirm a real visitor." data-tooltip="Shows the safe page first, then opens the routed page only after browser-side checks confirm a real visitor."></i>
-                    <span>JS Bot Detection</span>
-                </div>
-                <input type="hidden" id="js-bot-detection-value" name="black.jsbotdetection.enabled" value="<?= $jbd->enabled ? 'true' : 'false' ?>" />
-                <label class="campaign-switch" for="js-bot-detection-toggle">
-                    <input
-                        type="checkbox"
-                        id="js-bot-detection-toggle"
-                        class="campaign-switch-input"
-                        data-value-target="js-bot-detection-value"
-                        data-controls="jbd-settings"
-                        aria-label="Enable JS Bot Detection"
-                        aria-controls="jbd-settings"
-                        <?= $jbd->enabled ? 'checked' : '' ?>
-                    />
-                    <span class="campaign-switch-track" aria-hidden="true">
-                        <span class="campaign-switch-option campaign-switch-option-off">Off</span>
-                        <span class="campaign-switch-option campaign-switch-option-on">On</span>
-                        <span class="campaign-switch-thumb"></span>
-                    </span>
-                </label>
-            </div>
-            <div id="jbd-settings" class="campaign-dependent-settings" <?= $jbd->enabled ? '' : 'hidden' ?>>
-                <div class="form-group-inner">
-                    <div class="row">
-                        <div class="col-lg-3"><label class="login2 pull-left pull-left-pro">Timeout (msec):</label></div>
-                        <div class="col-lg-3"><input type="text" class="form-control" placeholder="10000" name="black.jsbotdetection.timeout" value="<?= $jbd->timeout ?>" /></div>
-                    </div>
-                </div>
-                <div class="form-group-inner">
-                    <div class="row">
-                        <div class="col-lg-3"><label class="login2 pull-left pull-left-pro">Tests:</label></div>
-                        <div class="col-lg-9"><div class="ywb-radios">
-                            <?php foreach (['pointerdown' => 'Mouse click / Touch start', 'keydown' => 'Text typing', 'devicemotion' => 'Device motion (Android only)', 'deviceorientation' => 'Device orientation (Android only)', 'audiocontext' => 'Audio engine existence', 'timezone' => 'Time zone', 'browserscreen' => 'Browser screen', 'webdriver' => 'WebDriver automation'] as $ev => $evLabel) { ?>
-                            <label class="ywb-radio-label"><input type="checkbox" name="black.jsbotdetection.events[]" value="<?= $ev ?>" <?= in_array($ev, $jbd->events) ? 'checked' : '' ?> <?= $ev === 'timezone' ? 'onchange="(document.getElementById(\'jbd-tz\').style.display = this.checked ? \'block\' : \'none\')"' : '' ?> /> <?= $evLabel ?></label>
-                            <?php } ?>
-                        </div></div>
-                    </div>
-                </div>
-                <div id="jbd-tz" class="form-group-inner" style="display:<?= in_array('timezone', $jbd->events) ? 'block' : 'none' ?>;">
-                    <div class="row">
-                        <div class="col-lg-3"><label class="login2 pull-left pull-left-pro">Minimum allowed timezone</label></div>
-                        <div class="col-lg-3"><input type="text" class="form-control" placeholder="-3" name="black.jsbotdetection.timezone.min" value="<?= $jbd->tzMin ?>" /></div>
-                    </div>
-                    <div class="row">
-                        <div class="col-lg-3"><label class="login2 pull-left pull-left-pro">Maximum allowed timezone</label></div>
-                        <div class="col-lg-3"><input type="text" class="form-control" placeholder="3" name="black.jsbotdetection.timezone.max" value="<?= $jbd->tzMax ?>" /></div>
-                    </div>
-                </div>
-            </div>
-            <?php } ?>
             </section>
 
-            <?php foreach ($c->black->flows as $fi => $flow) { $isDefaultFlow = $isTrafficBack && $flow->isTrafficBackDefault; ?>
-            <section id="sec-flow-<?= $fi ?>" class="camp-section flow-section" data-flow-index="<?= $fi ?>"<?= $isDefaultFlow ? ' data-system="' . Db::TRAFFIC_BACK_DEFAULT_FLOW . '"' : '' ?>>
-            <h5 class="flow-section-title"><?= htmlspecialchars($flow->name) ?></h5>
+            <?php $jsGateSectionRendered = false; foreach ($c->flows as $fi => $flow) { $isDefaultFlow = $isTrafficBack && $flow->isTrafficBackDefault; ?>
+            <?php if (!$flow->isSafe() && !$jsGateSectionRendered && !$isTrafficBack) { $jsGateSectionRendered = true; include __DIR__ . '/jsbotdetection.php'; } ?>
+            <section id="sec-flow-<?= $fi ?>" class="camp-section flow-section" data-flow-index="<?= $fi ?>" data-flow-type="<?= $flow->type ?>"<?= $isDefaultFlow ? ' data-system="' . Db::TRAFFIC_BACK_DEFAULT_FLOW . '"' : '' ?>>
+            <h5 class="flow-section-title"><i class="bi <?= $flow->isSafe() ? 'bi-shield-check' : 'bi-diagram-2' ?>" aria-hidden="true"></i> <?= htmlspecialchars($flow->name) ?></h5>
 
             <div class="flow-group">
             <span class="flow-group-title">Flow Filters</span>
@@ -480,7 +169,7 @@ $isTrafficBack = (int)$campId === Db::TRAFFIC_BACK_CAMPAIGN_ID;
             </div>
             </div>
 
-            <div class="flow-group">
+            <div class="flow-group flow-distribution-group"<?= $flow->isSafe() ? ' hidden' : '' ?>>
             <span class="flow-group-title">Distribution</span>
             <div class="form-group-inner">
                 <select class="form-select flow-dist" data-fi="<?= $fi ?>">
@@ -573,17 +262,17 @@ $isTrafficBack = (int)$campId === Db::TRAFFIC_BACK_CAMPAIGN_ID;
             </div>
             </div>
 
-            <?php $hasTerminalStep = false; foreach ($flow->steps as $s) { if (in_array($s->action, ['redirect', 'error'], true)) { $hasTerminalStep = true; break; } } ?>
+            <?php $hasTerminalStep = false; foreach ($flow->steps as $s) { if (in_array($s->action, ['curl', 'redirect', 'error'], true)) { $hasTerminalStep = true; break; } } ?>
             <div class="flow-group">
             <span class="flow-group-title">Steps</span>
             <div id="steps-list-<?= $fi ?>" class="steps-list">
-                <?php $lastSi = count($flow->steps) - 1; foreach ($flow->steps as $si => $step) { $isTerminalStep = in_array($step->action, ['redirect', 'error'], true); ?>
+                <?php $lastSi = count($flow->steps) - 1; foreach ($flow->steps as $si => $step) { $isTerminalStep = $flow->isSafe() || in_array($step->action, ['curl', 'redirect', 'error'], true); ?>
                 <div class="step-list-row" data-flow-index="<?= $fi ?>" data-step-index="<?= $si ?>">
                     <button type="button" class="reorder-handle step-drag-handle<?= $isTerminalStep ? ' is-disabled' : '' ?>" title="<?= $isTerminalStep ? 'Terminal action must remain the last step' : 'Drag to reorder' ?>" aria-label="Reorder Step <?= $si + 1 ?>. Drag or use the arrow keys."<?= $isTerminalStep ? ' aria-disabled="true"' : '' ?>><i class="bi bi-grip-vertical" aria-hidden="true"></i></button>
-                    <span class="step-list-label">Step <?= $si + 1 ?></span>
+                    <span class="step-list-label"><?= $flow->isSafe() ? 'Safe action' : 'Step ' . ($si + 1) ?></span>
                     <span class="step-list-info"><?php
                         if ($step->action === 'error') {
-                            echo 'HTTP ' . $step->errorCode;
+                            echo 'HTTP ' . implode(', ', $step->getItems());
                         } elseif ($step->action === 'redirect' && !empty($step->redirectUrls)) {
                             $hosts = array_map(function($ru) {
                                 $u = is_array($ru) ? ($ru['url'] ?? '') : $ru;
@@ -597,27 +286,34 @@ $isTrafficBack = (int)$campId === Db::TRAFFIC_BACK_CAMPAIGN_ID;
                             echo count($stepItems) ? htmlspecialchars(implode(', ', $stepItems)) : 'empty';
                         }
                     ?></span>
-                    <a href="javascript:void(0)" class="btn btn-danger campaign-icon-btn flow-remove-step" title="Delete"><i class="bi bi-trash"></i></a>
+                    <?php if (!$flow->isSafe()) { ?><a href="javascript:void(0)" class="btn btn-danger campaign-icon-btn flow-remove-step" title="Delete"><i class="bi bi-trash"></i></a><?php } ?>
                 </div>
                 <?php } ?>
             </div>
+            <?php if (!$flow->isSafe()) { ?>
             <div style="margin-top:10px;">
                 <a href="javascript:void(0)" class="btn btn-primary campaign-action-btn flow-add-step" data-fi="<?= $fi ?>"<?= $hasTerminalStep ? ' style="pointer-events:none;opacity:0.5" aria-disabled="true"' : '' ?>><i class="bi bi-plus-circle"></i> Add Step</a>
             </div>
+            <?php } ?>
             </div>
             </section>
 
             <?php $lastSi = count($flow->steps) - 1; foreach ($flow->steps as $si => $step) { $isLast = ($si === $lastSi); ?>
-            <section id="sec-step-<?= $fi ?>-<?= $si ?>" class="camp-section step-section" data-flow-index="<?= $fi ?>" data-step-index="<?= $si ?>">
-            <h5 class="flow-section-title"><?= htmlspecialchars($flow->name) ?> &rsaquo; Step <?= $si + 1 ?></h5>
+            <section id="sec-step-<?= $fi ?>-<?= $si ?>" class="camp-section step-section" data-flow-index="<?= $fi ?>" data-step-index="<?= $si ?>" data-flow-type="<?= $flow->type ?>">
+            <h5 class="flow-section-title"><?= htmlspecialchars($flow->name) ?> &rsaquo; <?= $flow->isSafe() ? 'Safe action' : 'Step ' . ($si + 1) ?></h5>
 
             <div class="flow-group">
             <span class="flow-group-title">Action</span>
             <div class="form-group-inner">
                 <div class="ywb-radios">
                     <label class="ywb-radio-label">
-                        <input type="radio" <?= ($step->action === 'folder' || !$isLast) ? 'checked' : '' ?> value="folder" name="flow_<?= $fi ?>_step_<?= $si ?>_action" class="flow-step-action" data-fi="<?= $fi ?>" data-si="<?= $si ?>" <?= !$isLast ? 'disabled' : '' ?> /> Local page(s) from folder
+                        <input type="radio" <?= ($step->action === 'folder' || !$isLast) ? 'checked' : '' ?> value="folder" name="flow_<?= $fi ?>_step_<?= $si ?>_action" class="flow-step-action" data-fi="<?= $fi ?>" data-si="<?= $si ?>" <?= !$isLast ? 'disabled' : '' ?> /> <?= $flow->isSafe() ? 'Local safe page(s) from folder' : 'Local page(s) from folder' ?>
                     </label>
+                    <?php if ($flow->isSafe()) { ?>
+                    <label class="ywb-radio-label">
+                        <input type="radio" <?= $step->action === 'curl' ? 'checked' : '' ?> value="curl" name="flow_<?= $fi ?>_step_<?= $si ?>_action" class="flow-step-action" data-fi="<?= $fi ?>" data-si="<?= $si ?>" /> Load website(s) using CURL
+                    </label>
+                    <?php } ?>
                     <label class="ywb-radio-label">
                         <input type="radio" <?= ($step->action === 'redirect' && $isLast) ? 'checked' : '' ?> value="redirect" name="flow_<?= $fi ?>_step_<?= $si ?>_action" class="flow-step-action" data-fi="<?= $fi ?>" data-si="<?= $si ?>" <?= !$isLast ? 'disabled' : '' ?> /> Redirect(s)
                     </label>
@@ -646,14 +342,33 @@ $isTrafficBack = (int)$campId === Db::TRAFFIC_BACK_CAMPAIGN_ID;
                             <div class="col-lg-2 flow-weight-col" style="display:<?= $flow->distribution === 'weighted' ? 'block' : 'none' ?>">
                                 <input type="number" step="1" class="form-control flow-step-weight" value="<?= $folder->weight ?>" placeholder="%" style="width:70px" />
                             </div>
-                            <div class="col-lg-3"><div class="btn-group campaign-icon-group"><a href="javascript:void(0)" class="btn btn-outline-secondary load-mode-btn flow-step-mode" data-mode="<?= $step->isDirectLoad($fn) ? 'direct' : 'base' ?>" data-modes="base,direct" title="Loading mode"><i class="bi <?= $step->isDirectLoad($fn) ? 'bi-hdd-network' : 'bi-house-door' ?>"></i></a><a href="javascript:void(0)" class="btn btn-warning flow-edit-folder" title="Edit files"><i class="bi bi-pencil-square"></i></a><a href="javascript:void(0)" class="btn btn-danger flow-remove-step-item" title="Delete"><i class="bi bi-trash"></i></a></div></div>
+                            <div class="col-lg-3"><div class="btn-group campaign-icon-group"><a href="javascript:void(0)" class="btn btn-outline-secondary load-mode-btn flow-step-mode" data-mode="<?= htmlspecialchars($step->getLoadMode($fn)) ?>" data-modes="<?= $flow->isSafe() ? 'base,rewrite,direct' : 'base,direct' ?>" title="Loading mode"><i class="bi <?= match($step->getLoadMode($fn)) { 'rewrite' => 'bi-arrow-repeat', 'direct' => 'bi-hdd-network', default => 'bi-house-door' } ?>"></i></a><a href="javascript:void(0)" class="btn btn-warning flow-edit-folder" title="Edit files"><i class="bi bi-pencil-square"></i></a><a href="javascript:void(0)" class="btn btn-danger flow-remove-step-item" title="Delete"><i class="bi bi-trash"></i></a></div></div>
                         </div>
-                        <div class="flow-mvt-panel"></div>
+                        <?php if (!$flow->isSafe()) { ?><div class="flow-mvt-panel"></div><?php } ?>
                     </div>
                 <?php } ?>
                 </div>
                 <a href="javascript:void(0)" class="btn btn-primary campaign-action-btn flow-step-add-existing" data-fi="<?= $fi ?>" data-si="<?= $si ?>"><i class="bi bi-folder-symlink"></i> Add Existing</a>
-                <a href="javascript:void(0)" class="btn btn-info campaign-action-btn flow-step-upload-zip" data-fi="<?= $fi ?>" data-si="<?= $si ?>"><i class="bi bi-upload"></i> Upload ZIP</a>
+                <a href="javascript:void(0)" class="btn btn-info campaign-action-btn flow-step-upload-zip" data-fi="<?= $fi ?>" data-si="<?= $si ?>" data-folder-type="<?= $flow->isSafe() ? 'white' : 'landing' ?>"><i class="bi bi-upload"></i> Upload ZIP</a>
+            </div>
+            </div>
+
+            <div class="flow-step-curls" style="display:<?= $step->action === 'curl' ? 'block' : 'none' ?>">
+            <div class="flow-group">
+            <span class="flow-group-title">CURL websites</span>
+                <div class="flow-step-curl-items">
+                <?php foreach ($step->curlUrls as $curl) { ?>
+                    <div class="form-group-inner flow-path-item">
+                        <div class="row">
+                            <div class="col-lg-3"><label class="login2 pull-left pull-left-pro">CURL URL:</label></div>
+                            <div class="col-lg-4"><input type="text" class="form-control flow-step-curl" value="<?= htmlspecialchars($curl['url']) ?>" placeholder="https://..." /></div>
+                            <div class="col-lg-2"><a href="javascript:void(0)" class="btn btn-outline-secondary load-mode-btn flow-step-curl-mode" data-mode="<?= htmlspecialchars($curl['loadtype']) ?>" data-modes="rewrite,direct" title="Loading mode"><i class="bi <?= $curl['loadtype'] === 'direct' ? 'bi-hdd-network' : 'bi-arrow-repeat' ?>"></i></a></div>
+                            <div class="col-lg-1"><a href="javascript:void(0)" class="btn btn-danger campaign-icon-btn flow-remove-step-item" title="Delete"><i class="bi bi-trash"></i></a></div>
+                        </div>
+                    </div>
+                <?php } ?>
+                </div>
+                <a href="javascript:void(0)" class="btn btn-primary campaign-action-btn flow-step-add-curl" data-fi="<?= $fi ?>" data-si="<?= $si ?>">+ Add CURL</a>
             </div>
             </div>
 
@@ -693,15 +408,28 @@ $isTrafficBack = (int)$campId === Db::TRAFFIC_BACK_CAMPAIGN_ID;
             <div class="flow-step-error" style="display:<?= $step->action === 'error' ? 'block' : 'none' ?>">
             <div class="flow-group">
             <span class="flow-group-title">HTTP response</span>
+            <?php if ($flow->isSafe()) { ?>
+            <div class="flow-step-error-items">
+                <?php foreach ($step->getItems() as $code) { ?>
+                <div class="form-group-inner flow-path-item"><div class="row">
+                    <div class="col-lg-3"><label class="login2 pull-left pull-left-pro">HTTP code:</label></div>
+                    <div class="col-lg-3"><input type="number" min="100" max="599" step="1" class="form-control flow-step-error-code" value="<?= htmlspecialchars($code) ?>" required /></div>
+                    <div class="col-lg-1"><a href="javascript:void(0)" class="btn btn-danger campaign-icon-btn flow-remove-step-item" title="Delete"><i class="bi bi-trash"></i></a></div>
+                </div></div>
+                <?php } ?>
+            </div>
+            <a href="javascript:void(0)" class="btn btn-primary campaign-action-btn flow-step-add-error" data-fi="<?= $fi ?>" data-si="<?= $si ?>">+ Add HTTP Code</a>
+            <?php } else { ?>
             <div class="form-group-inner"><div class="row">
                 <div class="col-lg-3"><label class="login2 pull-left pull-left-pro">HTTP code:</label></div>
                 <div class="col-lg-3"><input type="number" min="100" max="599" step="1" class="form-control flow-step-error-code" value="<?= $step->errorCode ?>" required /></div>
             </div></div>
-            </div>
+            <?php } ?>
             </div>
             </section>
             <?php } ?>
             <?php } ?>
+            <?php if (!$jsGateSectionRendered && !$isTrafficBack) { include __DIR__ . '/jsbotdetection.php'; } ?>
 
             <section id="sec-scripts" class="camp-section">
             <div class="campaign-section-heading">
@@ -753,9 +481,10 @@ $isTrafficBack = (int)$campId === Db::TRAFFIC_BACK_CAMPAIGN_ID;
             </div>
             </div>
             <?php
-                $scriptFlowNames = array_map(fn($flow) => $flow->name, $c->black->flows);
+                $offerFlows = $c->offerFlows();
+                $scriptFlowNames = array_map(fn($flow) => $flow->name, $offerFlows);
                 $scriptFlowStepCounts = [];
-                foreach ($c->black->flows as $flow) {
+                foreach ($offerFlows as $flow) {
                     $scriptFlowStepCounts[$flow->name] = count($flow->steps);
                 }
                 $scriptMaxStepCount = empty($scriptFlowStepCounts) ? 0 : max($scriptFlowStepCounts);
@@ -1421,33 +1150,6 @@ $isTrafficBack = (int)$campId === Db::TRAFFIC_BACK_CAMPAIGN_ID;
     <!--cloneData-->
     <script src="js/cloneData.js"></script>
     <script>
-        $('#add-redirect-item').cloneData({
-            mainContainerId: 'redirect_container',
-            cloneContainer: 'redirect-item',
-            removeButtonClass: 'remove-redirect-item',
-            maxLimit: 5,
-            minLimit: 1,
-            removeConfirm: false
-        });
-       
-        $('#add-curl-item').cloneData({
-            mainContainerId: 'curl_container',
-            cloneContainer: 'curl-item',
-            removeButtonClass: 'remove-curl-item',
-            maxLimit: 5,
-            minLimit: 1,
-            removeConfirm: false
-        });
-
-        $('#add-errorcode-item').cloneData({
-            mainContainerId: 'errorcodes_container',
-            cloneContainer: 'errorcode-item',
-            removeButtonClass: 'remove-errorcode-item',
-            maxLimit: 5,
-            minLimit: 1,
-            removeConfirm: false
-        });
-
         $('#add-backfix-url-item').cloneData({
             mainContainerId: 'backfix_urls_container',
             cloneContainer: 'backfix-url-item',
@@ -1641,10 +1343,6 @@ $isTrafficBack = (int)$campId === Db::TRAFFIC_BACK_CAMPAIGN_ID;
         
     </script>
     <script type="module" src="js/campsettings/load-mode.js"></script>
-    <script type="module" src="js/campsettings/white-pages.js?v=<?= filemtime(__DIR__ . '/js/campsettings/white-pages.js') ?>"></script>
-    <script type="module" src="js/campsettings/domain-specific.js?v=<?= filemtime(__DIR__ . '/js/campsettings/domain-specific.js') ?>"></script>
-    <script>window._dwsCounterInit = <?= count($c->domains) ?>;</script>
-    <script type="module" src="js/campsettings/dws-sync.js?v=<?= filemtime(__DIR__ . '/js/campsettings/dws-sync.js') ?>"></script>
     <script type="module" src="js/campsettings/domains.js"></script>
     <script type="module" src="js/campsettings/toggles.js?v=<?= filemtime(__DIR__ . '/js/campsettings/toggles.js') ?>"></script>
     <script src="js/campsettings/events.js?v=<?= filemtime(__DIR__ . '/js/campsettings/events.js') ?>"></script>
@@ -1654,23 +1352,9 @@ $isTrafficBack = (int)$campId === Db::TRAFFIC_BACK_CAMPAIGN_ID;
     <script>window.campaignConversionStatuses = <?= json_encode($c->conversions->statusNames(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?>;</script>
     <script src="js/filters.js?v=<?= filemtime(__DIR__ . '/js/filters.js') ?>"></script>
     <script>
-        <?php if (!$isTrafficBack) { ?>
-        var rules_basic = <?=json_encode($c->white->filters)?>;
-
-        $('#filtersbuilder').queryBuilder({
-            operators: $.fn.queryBuilder.constructor.DEFAULTS.operators.concat(paramOperators),
-            filters: tdsFilters,
-            <?php
-            if (!empty($c->white->filters['rules']) && is_array($c->white->filters['rules'])) {
-                echo 'rules: rules_basic,';
-            }
-            ?>
-        });
-        <?php } ?>
-
-        <?php foreach ($c->black->flows as $fi => $flow) { if ($isTrafficBack && $flow->isTrafficBackDefault) continue; ?>
+        <?php foreach ($c->flows as $fi => $flow) { if ($isTrafficBack && $flow->isTrafficBackDefault) continue; ?>
         var flow_rules_<?= $fi ?> = <?= json_encode($flow->filters) ?>;
-        initFlowFilterBuilder('#flow-filters-<?= $fi ?>', flow_rules_<?= $fi ?>);
+        initFlowFilterBuilder('#flow-filters-<?= $fi ?>', flow_rules_<?= $fi ?>, '<?= $flow->type ?>');
         <?php } ?>
 
         const uniquenessToggle = document.getElementById('uniqueness-counting-toggle');
@@ -1800,7 +1484,7 @@ $isTrafficBack = (int)$campId === Db::TRAFFIC_BACK_CAMPAIGN_ID;
             <div class="row"><div id="flow-filters-__FI__"></div></div>
         </div></div>
 
-        <div class="flow-group"><span class="flow-group-title">Distribution</span>
+        <div class="flow-group flow-distribution-group"><span class="flow-group-title">Distribution</span>
         <div class="form-group-inner">
             <select class="form-select flow-dist" data-fi="__FI__">
                 <option value="equal" selected>Equal</option><option value="weighted">Weighted</option><option value="thompson">Thompson Sampling</option></select></div>
@@ -1838,6 +1522,9 @@ $isTrafficBack = (int)$campId === Db::TRAFFIC_BACK_CAMPAIGN_ID;
                 <label class="ywb-radio-label">
                     <input type="radio" checked value="folder" name="flow___FI___step___SI___action" class="flow-step-action" data-fi="__FI__" data-si="__SI__" /> Local page(s) from folder
                 </label>
+                <label class="ywb-radio-label" data-role="curl-action" hidden>
+                    <input type="radio" value="curl" name="flow___FI___step___SI___action" class="flow-step-action" data-fi="__FI__" data-si="__SI__" /> Load website(s) using CURL
+                </label>
                 <label class="ywb-radio-label">
                     <input type="radio" value="redirect" name="flow___FI___step___SI___action" class="flow-step-action" data-fi="__FI__" data-si="__SI__" /> Redirect(s)
                 </label>
@@ -1851,7 +1538,13 @@ $isTrafficBack = (int)$campId === Db::TRAFFIC_BACK_CAMPAIGN_ID;
         <div class="flow-group"><span class="flow-group-title">Folders</span>
             <div class="flow-step-folder-items"></div>
             <a href="javascript:void(0)" class="btn btn-primary campaign-action-btn flow-step-add-existing" data-fi="__FI__" data-si="__SI__"><i class="bi bi-folder-symlink"></i> Add Existing</a>
-            <a href="javascript:void(0)" class="btn btn-info campaign-action-btn flow-step-upload-zip" data-fi="__FI__" data-si="__SI__"><i class="bi bi-upload"></i> Upload ZIP</a>
+            <a href="javascript:void(0)" class="btn btn-info campaign-action-btn flow-step-upload-zip" data-fi="__FI__" data-si="__SI__" data-folder-type="landing"><i class="bi bi-upload"></i> Upload ZIP</a>
+        </div></div>
+
+        <div class="flow-step-curls" style="display:none">
+        <div class="flow-group"><span class="flow-group-title">CURL websites</span>
+            <div class="flow-step-curl-items"></div>
+            <a href="javascript:void(0)" class="btn btn-primary campaign-action-btn flow-step-add-curl" data-fi="__FI__" data-si="__SI__">+ Add CURL</a>
         </div></div>
 
         <div class="flow-step-redirects" style="display:none">
@@ -1867,10 +1560,12 @@ $isTrafficBack = (int)$campId === Db::TRAFFIC_BACK_CAMPAIGN_ID;
 
         <div class="flow-step-error" style="display:none">
         <div class="flow-group"><span class="flow-group-title">HTTP response</span>
-            <div class="form-group-inner"><div class="row">
+            <div class="flow-step-error-items"><div class="form-group-inner flow-path-item"><div class="row">
                 <div class="col-lg-3"><label class="login2 pull-left pull-left-pro">HTTP code:</label></div>
                 <div class="col-lg-3"><input type="number" min="100" max="599" step="1" class="form-control flow-step-error-code" value="200" required /></div>
             </div></div>
+            </div>
+            <a href="javascript:void(0)" class="btn btn-primary campaign-action-btn flow-step-add-error" data-fi="__FI__" data-si="__SI__" data-role="safe-error-add" hidden>+ Add HTTP Code</a>
         </div></div>
 
         </section>

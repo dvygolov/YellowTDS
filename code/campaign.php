@@ -11,7 +11,8 @@ class Campaign implements JsonSerializable
     public bool $saveUserFlow;
     public string $apiKey;
 
-    public WhiteSettings $white;
+    /** @var FlowSettings[] */
+    public array $flows;
     public BlackSettings $black;
     public ScriptsSettings $scripts;
     public EventSettings $events;
@@ -28,7 +29,10 @@ class Campaign implements JsonSerializable
         $this->saveUserFlow = $s['saveuserflow'];
         $this->apiKey = $s['apikey'];
 
-        $this->white = WhiteSettings::fromArray($s['white']);
+        $this->flows = [];
+        foreach ($s['flows'] as $flow) {
+            $this->flows[] = FlowSettings::fromArray($flow);
+        }
         $this->black = BlackSettings::fromArray($s['black']);
 
         $this->scripts = ScriptsSettings::fromArray($s['scripts']);
@@ -39,13 +43,21 @@ class Campaign implements JsonSerializable
         $this->uniqueness = UniquenessSettings::fromArray($s['uniqueness'] ?? []);
     }
 
+    public function offerFlows(): array
+    {
+        return array_values(array_filter(
+            $this->flows,
+            static fn(FlowSettings $flow): bool => !$flow->isSafe()
+        ));
+    }
+
     function jsonSerialize(): array
     {
         return [
             "domains" => $this->domains,
             "saveuserflow" => $this->saveUserFlow,
             "apikey" => $this->apiKey,
-            "white" => $this->white,
+            "flows" => $this->flows,
             "black" => $this->black,
             "statistics" => $this->statistics,
             "conversions" => $this->conversions,
@@ -57,134 +69,17 @@ class Campaign implements JsonSerializable
     }
 }
 
-class WhiteSettings implements JsonSerializable
-{
-    public array $filters;
-    public string $action;
-    public array $folderNames;
-    public array $redirectUrls;
-    public int $redirectType;
-    public array $curlUrls;
-    public array $errorCodes;
-    public bool $domainFilterEnabled;
-    public array $domainSpecific;
-    public array $loadMode;
-
-    public static function fromArray(array $s): WhiteSettings
-    {
-        $ws = new WhiteSettings();
-        $ws->filters = $s['filters'] ?? [];
-        $ws->action = $s['action'];
-        $ws->folderNames = $s['folders'];
-        $ws->redirectUrls = $s['redirect']['urls'];
-        $ws->redirectType = $s['redirect']['type'];
-        $ws->curlUrls = $s['curls'];
-        $ws->errorCodes = $s['errorcodes'];
-        $ws->domainFilterEnabled = $s['domainfilter']['use'];
-
-        $ws->domainSpecific = [];
-        foreach ($s['domainfilter']['domains'] as $df) {
-            $ws->domainSpecific[] = DomainWhiteSettings::fromArray($df);
-        }
-
-        $ws->loadMode = $s['loadmode'] ?? [];
-        return $ws;
-    }
-
-    public function isDirectLoad(string $name): bool
-    {
-        return ($this->loadMode[$name] ?? '') === 'direct';
-    }
-
-    public function getLoadMode(string $name): string
-    {
-        return $this->loadMode[$name] ?? 'base';
-    }
-
-    public function jsonSerialize(): array
-    {
-        return [
-            "filters" => $this->filters,
-            "action" => $this->action,
-            "folders" => $this->folderNames,
-            "redirect" => [
-                "urls" => $this->redirectUrls,
-                "type" => $this->redirectType
-            ],
-            "curls" => $this->curlUrls,
-            "errorcodes" => $this->errorCodes,
-            "domainfilter" => [
-                "use" => $this->domainFilterEnabled,
-                "domains" => $this->domainSpecific
-            ],
-            "loadmode" => $this->loadMode
-        ];
-    }
-}
-
-class DomainWhiteSettings implements JsonSerializable
-{
-    public string $domain;
-    public string $action;
-    public array $folderNames;
-    public array $redirectUrls;
-    public int $redirectType;
-    public array $curlUrls;
-    public array $errorCodes;
-    public array $loadMode;
-
-    public static function fromArray(array $arr): DomainWhiteSettings
-    {
-        $dw = new DomainWhiteSettings();
-        $dw->domain = $arr['domain'] ?? $arr['name'] ?? '';
-        $dw->action = $arr['action'] ?? 'folder';
-        $dw->folderNames = $arr['folders'] ?? [];
-        $dw->redirectUrls = $arr['redirect']['urls'] ?? [];
-        $dw->redirectType = $arr['redirect']['type'] ?? 302;
-        $dw->curlUrls = $arr['curls'] ?? [];
-        $dw->errorCodes = $arr['errorcodes'] ?? [];
-        $dw->loadMode = $arr['loadmode'] ?? [];
-        return $dw;
-    }
-
-    public function getLoadMode(string $name): string
-    {
-        return $this->loadMode[$name] ?? 'base';
-    }
-
-    public function jsonSerialize(): array
-    {
-        return [
-            "domain" => $this->domain,
-            "action" => $this->action,
-            "folders" => $this->folderNames,
-            "redirect" => [
-                "urls" => $this->redirectUrls,
-                "type" => $this->redirectType
-            ],
-            "curls" => $this->curlUrls,
-            "errorcodes" => $this->errorCodes,
-            "loadmode" => $this->loadMode
-        ];
-    }
-}
 
 class BlackSettings implements JsonSerializable
 {
     public string $jsconnectAction;
     public JsBotDetection $jsBotDetection;
-    /** @var FlowSettings[] */
-    public array $flows;
 
     public static function fromArray($arr): BlackSettings
     {
         $bs = new BlackSettings();
         $bs->jsconnectAction = $arr['jsconnect'];
         $bs->jsBotDetection = JsBotDetection::fromArray($arr['jsbotdetection']);
-        $bs->flows = [];
-        foreach ($arr['flows'] as $f) {
-            $bs->flows[] = FlowSettings::fromArray($f);
-        }
         return $bs;
     }
 
@@ -192,15 +87,18 @@ class BlackSettings implements JsonSerializable
     {
         return [
             "jsconnect" => $this->jsconnectAction,
-            "jsbotdetection" => $this->jsBotDetection,
-            "flows" => $this->flows
+            "jsbotdetection" => $this->jsBotDetection
         ];
     }
 }
 
 class FlowSettings implements JsonSerializable
 {
+    public const TYPE_SAFE = 'safe';
+    public const TYPE_OFFER = 'offer';
+
     public string $name;
+    public string $type;
     public array $filters;
     /** @var StepSettings[] */
     public array $steps;
@@ -213,6 +111,9 @@ class FlowSettings implements JsonSerializable
     {
         $fs = new FlowSettings();
         $fs->name = $arr['name'] ?? 'Flow';
+        $fs->type = ($arr['type'] ?? self::TYPE_OFFER) === self::TYPE_SAFE
+            ? self::TYPE_SAFE
+            : self::TYPE_OFFER;
         $fs->filters = $arr['filters'] ?? [];
         $fs->steps = [];
         foreach (($arr['steps'] ?? []) as $s) {
@@ -225,10 +126,16 @@ class FlowSettings implements JsonSerializable
         return $fs;
     }
 
+    public function isSafe(): bool
+    {
+        return $this->type === self::TYPE_SAFE;
+    }
+
     public function jsonSerialize(): array
     {
         $settings = [
             "name" => $this->name,
+            "type" => $this->type,
             "filters" => $this->filters,
             "steps" => $this->steps,
             "distribution" => $this->distribution,
@@ -363,7 +270,7 @@ final class StepFolderSettings implements JsonSerializable
         $settings = new self();
         $settings->name = trim((string)($arr['name'] ?? ''));
         $loadType = (string)($arr['loadtype'] ?? 'base');
-        $settings->loadType = in_array($loadType, ['base', 'direct'], true)
+        $settings->loadType = in_array($loadType, ['base', 'rewrite', 'direct'], true)
             ? $loadType
             : 'base';
         $settings->weight = max(0, (int)($arr['weight'] ?? 0));
@@ -392,13 +299,24 @@ class StepSettings implements JsonSerializable
     /** @var array<array{url: string, label: string, weight: int}> */
     public array $redirectUrls;
     public int $redirectType;
+    /** @var array<array{url: string, label: string, loadtype: string, weight: int}> */
+    public array $curlUrls;
     public int $errorCode;
+    /** @var int[] */
+    public array $errorCodes;
 
     public static function fromArray($arr): StepSettings
     {
         $ss = new StepSettings();
         $ss->action = $arr['action'] ?? 'folder';
         $ss->errorCode = (int)($arr['errorcode'] ?? 200);
+        $ss->errorCodes = [];
+        foreach (($arr['errorcodes'] ?? []) as $code) {
+            $code = (int)$code;
+            if ($code >= 100 && $code <= 599) {
+                $ss->errorCodes[] = $code;
+            }
+        }
         $ss->folders = [];
         foreach (($arr['folders'] ?? []) as $folder) {
             if (!is_array($folder)) {
@@ -425,6 +343,23 @@ class StepSettings implements JsonSerializable
             ];
         }
         $ss->redirectType = $arr['redirect']['type'] ?? 302;
+        $ss->curlUrls = [];
+        foreach (($arr['curls'] ?? []) as $curl) {
+            if (!is_array($curl)) {
+                continue;
+            }
+            $url = trim((string)($curl['url'] ?? ''));
+            if ($url === '') {
+                continue;
+            }
+            $loadType = (string)($curl['loadtype'] ?? 'rewrite');
+            $ss->curlUrls[] = [
+                'url' => $url,
+                'label' => trim((string)($curl['label'] ?? $url)),
+                'loadtype' => in_array($loadType, ['rewrite', 'direct'], true) ? $loadType : 'rewrite',
+                'weight' => max(0, (int)($curl['weight'] ?? 0)),
+            ];
+        }
         return $ss;
     }
 
@@ -456,13 +391,16 @@ class StepSettings implements JsonSerializable
     public function getWeights(): array
     {
         if ($this->isError()) {
-            return [100];
+            return $this->errorCodes === [] ? [100] : array_fill(0, count($this->errorCodes), 0);
         }
         if ($this->isRedirect()) {
             return array_map(
                 static fn(array $redirect): int => (int)($redirect['weight'] ?? 0),
                 $this->redirectUrls
             );
+        }
+        if ($this->isCurl()) {
+            return array_map(static fn(array $curl): int => $curl['weight'], $this->curlUrls);
         }
         return array_map(
             static fn(StepFolderSettings $folder): int => $folder->weight,
@@ -485,13 +423,23 @@ class StepSettings implements JsonSerializable
         return $this->action === 'folder';
     }
 
+    public function isCurl(): bool
+    {
+        return $this->action === 'curl';
+    }
+
     public function getItems(): array
     {
         if ($this->isError()) {
-            return [(string)$this->errorCode];
+            return $this->errorCodes !== []
+                ? array_map(static fn(int $code): string => (string)$code, $this->errorCodes)
+                : [(string)$this->errorCode];
         }
         if ($this->isRedirect()) {
             return array_map(fn($r) => $r['label'] ?? $r['url'] ?? '', $this->redirectUrls);
+        }
+        if ($this->isCurl()) {
+            return array_map(static fn(array $curl): string => $curl['label'], $this->curlUrls);
         }
         return array_map(
             static fn(StepFolderSettings $folder): string => $folder->name,
@@ -509,9 +457,19 @@ class StepSettings implements JsonSerializable
         return !empty($this->redirectUrls) ? $this->redirectUrls[0]['url'] : '';
     }
 
+    public function getCurlByLabel(string $label): ?array
+    {
+        foreach ($this->curlUrls as $curl) {
+            if ($curl['label'] === $label) {
+                return $curl;
+            }
+        }
+        return $this->curlUrls[0] ?? null;
+    }
+
     public function jsonSerialize(): array
     {
-        return [
+        $settings = [
             "action" => $this->action,
             "folders" => $this->folders,
             "redirect" => [
@@ -520,6 +478,13 @@ class StepSettings implements JsonSerializable
             ],
             "errorcode" => $this->errorCode
         ];
+        if ($this->curlUrls !== []) {
+            $settings['curls'] = $this->curlUrls;
+        }
+        if ($this->errorCodes !== []) {
+            $settings['errorcodes'] = $this->errorCodes;
+        }
+        return $settings;
     }
 }
 

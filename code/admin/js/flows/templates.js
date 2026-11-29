@@ -47,7 +47,7 @@ function fillPlaceholders(fragment, fi, extraReplacements) {
 }
 
 // ── Build a folder row from template (step-based) ──
-export function buildFolderRow(folderName, showWeight, folderConfig) {
+export function buildFolderRow(folderName, showWeight, folderConfig, flowType = 'offer') {
     var frag = cloneTemplate('tpl-folder-row');
     folderConfig = folderConfig || {};
     var item = frag.querySelector('.flow-path-item');
@@ -86,17 +86,21 @@ export function buildFolderRow(folderName, showWeight, folderConfig) {
         var icon = modeBtn.querySelector('i');
         if (icon && modeBtn.dataset.mode === 'direct') {
             icon.className = 'bi bi-hdd-network';
+        } else if (modeBtn.dataset.mode === 'rewrite') {
+            icon.className = 'bi bi-arrow-repeat';
         }
+        modeBtn.dataset.modes = flowType === 'safe' ? 'base,rewrite,direct' : 'base,direct';
     }
 
     var mvtPanel = frag.querySelector('.flow-mvt-panel');
-    if (mvtPanel) {
+    if (mvtPanel && flowType === 'safe') {
+        mvtPanel.remove();
+    } else if (mvtPanel) {
         renderMvtPanel(
             mvtPanel,
             folderConfig.mvt || { enabled: false, tests: [] }
         );
     }
-
     return frag;
 }
 
@@ -111,7 +115,7 @@ export function buildRedirectRow(showWeight) {
 }
 
 // ── Build a step section from template ──
-export function buildStepSection(fi, si, flowName) {
+export function buildStepSection(fi, si, flowName, flowType = 'offer') {
     var frag = cloneTemplate('tpl-step-section');
     var stepNum = parseInt(si, 10) + 1;
     fillPlaceholders(frag, fi, {
@@ -119,23 +123,32 @@ export function buildStepSection(fi, si, flowName) {
         '__FLOWNAME__': flowName,
         '__STEPNUM__': String(stepNum)
     });
-    // Set the title text (fillPlaceholders only handles attributes + single text nodes)
     var title = frag.querySelector('.flow-section-title');
-    if (title) title.innerHTML = flowName + ' &rsaquo; Step ' + stepNum;
+    if (title) title.innerHTML = flowName + ' &rsaquo; ' + (flowType === 'safe' ? 'Safe action' : 'Step ' + stepNum);
+    var section = frag.querySelector('.step-section');
+    if (section) section.dataset.flowType = flowType;
+    if (section && flowType === 'safe') {
+        var curlAction = section.querySelector('[data-role="curl-action"]');
+        if (curlAction) curlAction.hidden = false;
+        var uploadButton = section.querySelector('.flow-step-upload-zip');
+        if (uploadButton) uploadButton.dataset.folderType = 'white';
+        var errorAddButton = section.querySelector('[data-role="safe-error-add"]');
+        if (errorAddButton) errorAddButton.hidden = false;
+    }
     return frag;
 }
 
 // ── Build a step list row (for the steps list inside flow section) ──
-export function buildStepListRow(fi, si) {
+export function buildStepListRow(fi, si, flowType = 'offer') {
     var div = document.createElement('div');
     div.className = 'step-list-row';
     div.dataset.flowIndex = fi;
     div.dataset.stepIndex = si;
     div.innerHTML =
-        '<button type="button" class="reorder-handle step-drag-handle" title="Drag to reorder" aria-label="Reorder Step ' + (parseInt(si, 10) + 1) + '. Drag or use the arrow keys."><i class="bi bi-grip-vertical" aria-hidden="true"></i></button>' +
-        '<span class="step-list-label">Step ' + (parseInt(si, 10) + 1) + '</span>' +
+        '<button type="button" class="reorder-handle step-drag-handle' + (flowType === 'safe' ? ' is-disabled' : '') + '" title="Drag to reorder" aria-label="Reorder Step ' + (parseInt(si, 10) + 1) + '. Drag or use the arrow keys."><i class="bi bi-grip-vertical" aria-hidden="true"></i></button>' +
+        '<span class="step-list-label">' + (flowType === 'safe' ? 'Safe action' : 'Step ' + (parseInt(si, 10) + 1)) + '</span>' +
         '<span class="step-list-info">empty</span>' +
-        '<a href="javascript:void(0)" class="btn btn-danger campaign-icon-btn flow-remove-step" title="Delete"><i class="bi bi-trash"></i></a>';
+        (flowType === 'safe' ? '' : '<a href="javascript:void(0)" class="btn btn-danger campaign-icon-btn flow-remove-step" title="Delete"><i class="bi bi-trash"></i></a>');
     return div;
 }
 
@@ -255,8 +268,9 @@ export function updateStepListInfo(fi, si) {
     var action = checkedRadio ? checkedRadio.value : 'folder';
 
     if (action === 'error') {
-        var errorInput = stepSec.querySelector('.flow-step-error-code');
-        infoEl.textContent = 'HTTP ' + (errorInput ? errorInput.value : '200');
+        var codes = [];
+        stepSec.querySelectorAll('.flow-step-error-code').forEach(function (input) { codes.push(input.value); });
+        infoEl.textContent = 'HTTP ' + codes.join(', ');
     } else if (action === 'redirect') {
         var hosts = [];
         stepSec.querySelectorAll('.flow-step-redirect').forEach(function (inp) {
@@ -266,6 +280,12 @@ export function updateStepListInfo(fi, si) {
             }
         });
         infoEl.textContent = hosts.length ? hosts.join(', ') : 'redirect';
+    } else if (action === 'curl') {
+        var curlUrls = [];
+        stepSec.querySelectorAll('.flow-step-curl').forEach(function (inp) {
+            if (inp.value.trim()) curlUrls.push(inp.value.trim());
+        });
+        infoEl.textContent = curlUrls.length ? curlUrls.join(', ') : 'CURL';
     } else {
         var folders = [];
         stepSec.querySelectorAll('.flow-step-folder').forEach(function (inp) {
@@ -333,13 +353,41 @@ export function updateStepControls(fi) {
 }
 
 // ── Build a full flow section from template ──
-export function buildFlowSection(fi, flowName) {
+export function buildFlowSection(fi, flowName, flowType = 'offer') {
     var frag = cloneTemplate('tpl-flow-section');
     fillPlaceholders(frag, fi, { '__FLOWNAME__': flowName });
 
-    // Set the title text
+    var section = frag.querySelector('.flow-section');
+    if (section) section.dataset.flowType = flowType;
     var title = frag.querySelector('.flow-section-title');
-    if (title) title.textContent = flowName;
+    if (title) title.innerHTML = '<i class="bi ' + (flowType === 'safe' ? 'bi-shield-check' : 'bi-diagram-2') + '" aria-hidden="true"></i> ' + flowName;
+    if (flowType === 'safe') {
+        frag.querySelector('.flow-distribution-group')?.remove();
+        frag.querySelector('.flow-add-step')?.remove();
+    }
 
     return frag;
+}
+
+export function buildCurlRow() {
+    var item = document.createElement('div');
+    item.className = 'form-group-inner flow-path-item';
+    item.innerHTML = '<div class="row">' +
+        '<div class="col-lg-3"><label class="login2 pull-left pull-left-pro">CURL URL:</label></div>' +
+        '<div class="col-lg-4"><input type="text" class="form-control flow-step-curl" value="" placeholder="https://..." /></div>' +
+        '<div class="col-lg-2"><a href="javascript:void(0)" class="btn btn-outline-secondary load-mode-btn flow-step-curl-mode" data-mode="rewrite" data-modes="rewrite,direct" title="Loading mode"><i class="bi bi-arrow-repeat"></i></a></div>' +
+        '<div class="col-lg-1"><a href="javascript:void(0)" class="btn btn-danger campaign-icon-btn flow-remove-step-item" title="Delete"><i class="bi bi-trash"></i></a></div>' +
+        '</div>';
+    return item;
+}
+
+export function buildErrorRow() {
+    var item = document.createElement('div');
+    item.className = 'form-group-inner flow-path-item';
+    item.innerHTML = '<div class="row">' +
+        '<div class="col-lg-3"><label class="login2 pull-left pull-left-pro">HTTP code:</label></div>' +
+        '<div class="col-lg-3"><input type="number" min="100" max="599" step="1" class="form-control flow-step-error-code" value="200" required /></div>' +
+        '<div class="col-lg-1"><a href="javascript:void(0)" class="btn btn-danger campaign-icon-btn flow-remove-step-item" title="Delete"><i class="bi bi-trash"></i></a></div>' +
+        '</div>';
+    return item;
 }

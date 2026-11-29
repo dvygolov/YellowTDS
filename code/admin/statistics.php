@@ -11,7 +11,7 @@ $curTableIndex = $_GET['table']?? 0;
 
 $ss = $c->statistics;
 $mvtPlacements = [];
-foreach ($c->black->flows as $flow) {
+foreach ($c->offerFlows() as $flow) {
     foreach ($flow->steps as $stepIndex => $step) {
         if (!$step->isFolder()) {
             continue;

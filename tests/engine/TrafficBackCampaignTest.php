@@ -34,22 +34,21 @@ final class TrafficBackCampaignTest extends TestCase
         $settings = $this->db->get_campaign_settings(Db::TRAFFIC_BACK_CAMPAIGN_ID);
         $this->assertSame('Traffic Back', $this->db->get_campaign_name(Db::TRAFFIC_BACK_CAMPAIGN_ID));
         $this->assertSame([], $settings['domains']);
-        $this->assertCount(1, $settings['black']['flows']);
-        $default = $settings['black']['flows'][0];
+        $this->assertCount(1, $settings['flows']);
+        $default = $settings['flows'][0];
         $this->assertSame(Db::TRAFFIC_BACK_DEFAULT_FLOW, $default['system']);
         $this->assertSame([], $default['filters']);
         $this->assertSame('error', $default['steps'][0]['action']);
         $this->assertSame(200, $default['steps'][0]['errorcode']);
 
         $settings['domains'] = ['must-not-route.example'];
-        $settings['white']['action'] = 'redirect';
-        $settings['black']['flows'] = [];
+        $settings['flows'] = [];
         $this->assertTrue($this->db->save_campaign_settings(Db::TRAFFIC_BACK_CAMPAIGN_ID, $settings, false));
         $saved = $this->db->get_campaign_settings(Db::TRAFFIC_BACK_CAMPAIGN_ID);
         $this->assertSame([], $saved['domains']);
-        $this->assertSame('error', $saved['white']['action']);
-        $this->assertSame(Db::TRAFFIC_BACK_DEFAULT_FLOW, $saved['black']['flows'][0]['system']);
-        $this->assertSame(200, $saved['black']['flows'][0]['steps'][0]['errorcode']);
+        $this->assertSame('offer', $saved['flows'][0]['type']);
+        $this->assertSame(Db::TRAFFIC_BACK_DEFAULT_FLOW, $saved['flows'][0]['system']);
+        $this->assertSame(200, $saved['flows'][0]['steps'][0]['errorcode']);
 
         $this->assertFalse($this->db->delete_campaign(Db::TRAFFIC_BACK_CAMPAIGN_ID));
         $this->assertFalse($this->db->rename_campaign(Db::TRAFFIC_BACK_CAMPAIGN_ID, 'Renamed'));
@@ -79,7 +78,7 @@ final class TrafficBackCampaignTest extends TestCase
 
         $this->assertSame('Traffic Back (campaign 1)', $this->db->get_campaign_name(1));
         $settings = $this->db->get_campaign_settings(Db::TRAFFIC_BACK_CAMPAIGN_ID);
-        $flow = $settings['black']['flows'][0];
+        $flow = $settings['flows'][0];
         $this->assertSame($legacyUrl, $flow['steps'][0]['redirect']['urls'][0]['url']);
         $this->assertSame($columns, $settings['statistics']['allowed']);
         $this->assertSame($filters, $settings['statistics']['allowedFilters']);

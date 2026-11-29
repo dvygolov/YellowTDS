@@ -147,7 +147,7 @@ function dl_handle_black_step_route(string $reqPath, array $mimeTypes): bool
     $campaign = new Campaign($campId, $settings);
 
     $flow = null;
-    foreach ($campaign->black->flows as $f) {
+    foreach ($campaign->offerFlows() as $f) {
         if ($f->name === ($click['flow'] ?? '')) {
             $flow = $f;
             break;

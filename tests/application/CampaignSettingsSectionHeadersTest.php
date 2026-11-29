@@ -9,8 +9,7 @@ final class CampaignSettingsSectionHeadersTest extends TestCase
         $form = file_get_contents(__DIR__ . '/../../code/admin/campsettings.php');
         $sections = [
             'sec-domains' => ['bi-globe2', 'Domains', 'Add the domains that route traffic through this campaign.'],
-            'sec-safepage' => ['bi-shield-check', 'Safe Page', 'Choose which visitors see the safe page and how it is served.'],
-            'sec-flows' => ['bi-diagram-3', 'Flows', 'Create and prioritize the routes and funnel steps used by this campaign.'],
+            'sec-flows' => ['bi-diagram-3', 'Flows', 'Safe Flows run first, then JS Bot Detection, then offer flows. First matching flow gets the traffic.'],
             'sec-scripts' => ['bi-code-slash', 'Scripts', 'Configure browser-side behavior for landing pages and funnel transitions.'],
             'sec-events' => ['bi-activity', 'Events', 'Choose which landing interactions and performance metrics this campaign records.'],
             'sec-misc' => ['bi-sliders', 'Misc', 'Configure campaign-wide uniqueness and reporting settings.'],
@@ -45,8 +44,8 @@ final class CampaignSettingsSectionHeadersTest extends TestCase
 
         $items = [
             '#sec-domains' => 'bi-globe2',
-            '#sec-safepage' => 'bi-shield-check',
             '#sec-flows' => 'bi-diagram-3',
+            '#sec-js-bot-detection' => 'bi-lightning-charge',
             '#sec-conversions' => 'bi-bullseye',
             '#sec-events' => 'bi-activity',
             '#sec-misc' => 'bi-sliders',

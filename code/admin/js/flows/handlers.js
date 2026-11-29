@@ -1,5 +1,5 @@
 import { getFlowDist, redistributeWeights, redistributeWeightsAfterDelete } from './weights.js?v=16072602';
-import { buildFolderRow, buildRedirectRow, buildFlowSection, buildStepSection, buildStepListRow, renumberSteps, updateStepListInfo, updateAllStepListInfo, updateStepControls } from './templates.js?v=16072603';
+import { buildFolderRow, buildRedirectRow, buildCurlRow, buildErrorRow, buildFlowSection, buildStepSection, buildStepListRow, renumberSteps, updateStepListInfo, updateAllStepListInfo, updateStepControls } from './templates.js?v=16072603';
 import { openFolderPicker } from './folder-picker.js?v=16072603';
 import { handleZipUpload } from './zip-upload.js?v=16072602';
 import { initializeStepSortable } from './reordering.js?v=16072602';
@@ -25,6 +25,8 @@ export function handleStepActionChange(e) {
     if (folders) folders.style.display = e.target.value === 'folder' ? 'block' : 'none';
     if (redirects) redirects.style.display = e.target.value === 'redirect' ? 'block' : 'none';
     if (error) error.style.display = e.target.value === 'error' ? 'block' : 'none';
+    var curls = sec.querySelector('.flow-step-curls');
+    if (curls) curls.style.display = e.target.value === 'curl' ? 'block' : 'none';
     updateStepListInfo(sec.dataset.flowIndex, sec.dataset.stepIndex);
     updateStepControls(sec.dataset.flowIndex);
 }
@@ -80,7 +82,7 @@ export function handleStepAddExisting(e) {
     var showWeight = getFlowDist(fi) === 'weighted';
 
     btn.disabled = true;
-    fetch('listfolders.php').then(function (r) { return r.json(); }).then(function (data) {
+    fetch('listfolders.php' + (stepSec.dataset.flowType === 'safe' ? '?type=white' : '')).then(function (r) { return r.json(); }).then(function (data) {
         btn.disabled = false;
         if (data.error) { alert(data.result); return; }
         if (!data.folders.length) { alert('No folders found. Upload a ZIP first.'); return; }
@@ -88,7 +90,7 @@ export function handleStepAddExisting(e) {
         openFolderPicker(data.folders).then(function (choices) {
             if (!choices || !choices.length) return;
             choices.forEach(function (folder) {
-                container.appendChild(buildFolderRow(folder, showWeight));
+                container.appendChild(buildFolderRow(folder, showWeight, {}, stepSec.dataset.flowType || 'offer'));
             });
             if (showWeight) {
                 redistributeWeights(container.querySelectorAll('.flow-step-weight'));
@@ -124,6 +126,7 @@ export function handleStepAddRedirect(e) {
 // ── Update slug when redirect URL changes ──
 export function handleRedirectUrlChange(e) {
     if (!e.target.classList.contains('flow-step-redirect')
+        && !e.target.classList.contains('flow-step-curl')
         && !e.target.classList.contains('flow-step-error-code')) return;
     var stepSec = e.target.closest('.step-section');
     if (stepSec) updateStepListInfo(stepSec.dataset.flowIndex, stepSec.dataset.stepIndex);
@@ -141,7 +144,7 @@ export function handleEditFolder(e) {
         return;
     }
     if (typeof window.openFileEditor === 'function') {
-        window.openFileEditor(folderInput.value.trim());
+        window.openFileEditor(folderInput.value.trim(), stepSec.dataset.flowType === 'safe' ? 'white' : 'landing');
     } else {
         alert('File editor not loaded.');
     }
@@ -267,13 +270,33 @@ export function handleDeleteFlow(e) {
     if (window.refreshCampaignNavTree) window.refreshCampaignNavTree();
 }
 
+export function handleStepAddCurl(e) {
+    var btn = e.target.closest('.flow-step-add-curl');
+    if (!btn) return;
+    var stepSec = btn.closest('.step-section');
+    var container = stepSec?.querySelector('.flow-step-curl-items');
+    if (!stepSec || !container) return;
+    container.appendChild(buildCurlRow());
+    updateStepListInfo(stepSec.dataset.flowIndex, stepSec.dataset.stepIndex);
+}
+
+export function handleStepAddError(e) {
+    var btn = e.target.closest('.flow-step-add-error');
+    if (!btn) return;
+    var stepSec = btn.closest('.step-section');
+    var container = stepSec?.querySelector('.flow-step-error-items');
+    if (!stepSec || !container) return;
+    container.appendChild(buildErrorRow());
+    updateStepListInfo(stepSec.dataset.flowIndex, stepSec.dataset.stepIndex);
+}
+
 // ── Add Flow ──
-export function handleAddFlow() {
-    var flowName = prompt('Enter flow name (cannot be changed later):');
+export function handleAddFlow(flowType = 'offer') {
+    var typeLabel = flowType === 'safe' ? 'Safe Flow' : 'flow';
+    var flowName = prompt('Enter ' + typeLabel + ' name (cannot be changed later):');
     if (!flowName || !flowName.trim()) return;
     flowName = flowName.trim();
 
-    // Validate uniqueness
     var existing = document.querySelectorAll('.flow-name-label');
     for (var i = 0; i < existing.length; i++) {
         if (existing[i].value === flowName) {
@@ -284,26 +307,30 @@ export function handleAddFlow() {
 
     var fi = 'new_' + flowCounter;
     flowCounter++;
-
-    // 1. Add list row
     var row = document.createElement('div');
     row.className = 'flow-list-row';
     row.dataset.flowIndex = fi;
+    row.dataset.flowType = flowType;
     row.innerHTML =
         '<button type="button" class="reorder-handle flow-drag-handle" title="Drag to reorder"><i class="bi bi-grip-vertical" aria-hidden="true"></i></button>' +
+        '<i class="bi ' + (flowType === 'safe' ? 'bi-shield-check' : 'bi-diagram-2') + ' flow-type-icon" aria-hidden="true"></i>' +
         '<input type="text" class="form-control flow-name-label" readonly />' +
+        '<span class="flow-type-badge">' + (flowType === 'safe' ? 'Safe' : 'Flow') + '</span>' +
         '<a href="javascript:void(0)" class="btn btn-danger campaign-icon-btn flow-delete" title="Delete"><i class="bi bi-trash"></i></a>';
     row.querySelector('.flow-name-label').value = flowName;
     row.querySelector('.flow-drag-handle').setAttribute('aria-label', 'Reorder ' + flowName + '. Drag or use the arrow keys.');
+
     var flowsList = document.getElementById('flows-list');
     var defaultFlowRow = flowsList.querySelector('.flow-list-row[data-system]');
-    flowsList.insertBefore(row, defaultFlowRow);
+    var gateRow = flowsList.querySelector('[data-js-gate]');
+    var firstOfferRow = flowsList.querySelector('.flow-list-row[data-flow-type="offer"]');
+    flowsList.insertBefore(row, flowType === 'safe' ? (gateRow || firstOfferRow || defaultFlowRow) : defaultFlowRow);
 
-    // 2. Add sidebar nav item (after last step-nav-item or flow-nav-item, or after sec-flows)
     var flowNavItem = document.createElement('li');
     flowNavItem.className = 'flow-nav-item nav-tree-parent';
     flowNavItem.dataset.flowIndex = fi;
     flowNavItem.dataset.flowKey = flowName;
+    flowNavItem.dataset.flowType = flowType;
     var flowToggle = document.createElement('button');
     flowToggle.type = 'button';
     flowToggle.className = 'campaign-nav-toggle';
@@ -314,54 +341,72 @@ export function handleAddFlow() {
     flowToggle.innerHTML = '<i class="bi bi-dash-square" aria-hidden="true"></i>';
     var flowNavLink = document.createElement('a');
     flowNavLink.href = '#sec-flow-' + fi;
-    flowNavLink.textContent = flowName;
+    flowNavLink.innerHTML = '<i class="bi ' + (flowType === 'safe' ? 'bi-shield-check' : 'bi-diagram-2') + ' campaign-nav-icon" aria-hidden="true"></i>';
+    flowNavLink.appendChild(document.createTextNode(flowName));
     flowNavItem.appendChild(flowToggle);
     flowNavItem.appendChild(flowNavLink);
-    var allStepNavs = document.querySelectorAll('.step-nav-item');
-    var allFlowNavs = document.querySelectorAll('.flow-nav-item');
+
     var defaultFlowNav = defaultFlowRow
         ? document.querySelector('.flow-nav-item[data-flow-index="' + defaultFlowRow.dataset.flowIndex + '"]')
         : null;
-    if (defaultFlowNav) {
-        defaultFlowNav.insertAdjacentElement('beforebegin', flowNavItem);
-    } else if (allStepNavs.length > 0) {
-        allStepNavs[allStepNavs.length - 1].insertAdjacentElement('afterend', flowNavItem);
-    } else if (allFlowNavs.length > 0) {
-        allFlowNavs[allFlowNavs.length - 1].insertAdjacentElement('afterend', flowNavItem);
+    var gateNav = document.querySelector('.js-gate-nav-item');
+    var firstOfferNav = document.querySelector('.flow-nav-item[data-flow-type="offer"]');
+    var conversionsNav = document.querySelector('a[href="#sec-conversions"]')?.closest('li');
+    var navBoundary = flowType === 'safe'
+        ? (gateNav || firstOfferNav || conversionsNav)
+        : (defaultFlowNav || conversionsNav);
+    if (navBoundary) {
+        navBoundary.insertAdjacentElement('beforebegin', flowNavItem);
     } else {
-        var flowsNavLink = document.querySelector('a[href="#sec-flows"]');
-        if (flowsNavLink) flowsNavLink.closest('li').insertAdjacentElement('afterend', flowNavItem);
+        document.querySelector('a[href="#sec-flows"]')?.closest('li').insertAdjacentElement('afterend', flowNavItem);
     }
 
-    // 3. Add flow section from template
-    var sectionFrag = buildFlowSection(fi, flowName);
-
-    // Insert section before sec-scripts (or at end of camp-content)
+    var sectionFrag = buildFlowSection(fi, flowName, flowType);
     var defaultFlowSection = defaultFlowRow
         ? document.getElementById('sec-flow-' + defaultFlowRow.dataset.flowIndex)
         : null;
+    var gateSection = document.getElementById('sec-js-bot-detection');
     var scriptsSection = document.getElementById('sec-scripts');
-    if (defaultFlowSection) {
-        defaultFlowSection.parentNode.insertBefore(sectionFrag, defaultFlowSection);
-    } else if (scriptsSection) {
-        scriptsSection.parentNode.insertBefore(sectionFrag, scriptsSection);
+    var sectionBoundary = flowType === 'safe'
+        ? (gateSection || defaultFlowSection || scriptsSection)
+        : (defaultFlowSection || scriptsSection);
+    if (sectionBoundary) {
+        sectionBoundary.parentNode.insertBefore(sectionFrag, sectionBoundary);
     } else {
         document.querySelector('.camp-content').appendChild(sectionFrag);
+    }
+
+    if (flowType === 'safe') {
+        document.getElementById('steps-list-' + fi).appendChild(buildStepListRow(fi, 0, flowType));
+        var stepNav = document.createElement('li');
+        stepNav.className = 'step-nav-item';
+        stepNav.dataset.flowIndex = fi;
+        stepNav.dataset.stepIndex = 0;
+        var stepNavLink = document.createElement('a');
+        stepNavLink.href = '#sec-step-' + fi + '-0';
+        stepNavLink.textContent = 'Safe action';
+        stepNav.appendChild(stepNavLink);
+        flowNavItem.insertAdjacentElement('afterend', stepNav);
+        var stepFrag = buildStepSection(fi, 0, flowName, flowType);
+        var nextSection = findInsertPointForStep(fi);
+        if (nextSection) nextSection.parentNode.insertBefore(stepFrag, nextSection);
     }
 
     initializeStepSortable(fi);
     if (window.refreshCampaignNavTree) window.refreshCampaignNavTree();
 
-    // 4. Init QueryBuilder for the new flow's filters
     if (typeof $ !== 'undefined' && typeof $.fn.queryBuilder !== 'undefined') {
         try {
-            $('#flow-filters-' + fi).queryBuilder({
-                operators: $.fn.queryBuilder.constructor.DEFAULTS.operators.concat(typeof paramOperators !== 'undefined' ? paramOperators : []),
-                filters: typeof getFlowTdsFilters !== 'undefined' ? getFlowTdsFilters() : (typeof tdsFilters !== 'undefined' ? tdsFilters : [])
-            });
+            if (typeof initFlowFilterBuilder === 'function') {
+                initFlowFilterBuilder('#flow-filters-' + fi, {}, flowType);
+            } else {
+                $('#flow-filters-' + fi).queryBuilder({
+                    operators: $.fn.queryBuilder.constructor.DEFAULTS.operators.concat(typeof paramOperators !== 'undefined' ? paramOperators : []),
+                    filters: typeof tdsFilters !== 'undefined' ? tdsFilters : []
+                });
+            }
         } catch (e) { console.warn('Could not init QueryBuilder for flow ' + fi, e); }
     }
 
-    // 5. Navigate to the new flow section
     if (window.showSection) window.showSection('sec-flow-' + fi);
 }

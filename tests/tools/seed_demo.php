@@ -27,7 +27,7 @@ echo "Created campaign ID: $campId\n";
 
 $settings = $db->get_campaign_settings($campId);
 $settings['domains'] = ['thompson-demo.local'];
-$settings['black']['flows'] = [
+$settings['flows'] = [array_values(array_filter($settings['flows'], static fn(array $flow): bool => $flow['type'] === 'safe'))[0],
     [
         'name' => 'Flow 1',
         'filters' => (object)[],

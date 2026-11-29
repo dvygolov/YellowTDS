@@ -17,7 +17,7 @@ Every successfully recorded flow click receives both results:
 - **Campaign unique** — no matching click exists in the campaign within the TTL;
 - **Flow unique** — no matching click exists in the selected flow within the TTL.
 
-Both values are calculated even when no flow uses a uniqueness filter. Safe Page, the JS check before flow entry, and rolled-back clicks do not participate. Clicks in the Traffic Back system campaign's Default flow follow the same rules as regular flow clicks.
+Both values are calculated even when no flow uses a uniqueness filter. Safe Flows, the JS check before flow entry, and rolled-back clicks do not participate. Clicks in the Traffic Back system campaign's Default flow follow the same rules as regular flow clicks.
 
 ## Methods
 
@@ -49,7 +49,7 @@ When counting is enabled, flow filters include **Uniqueness**:
 - operator: **is unique** or **is not unique**;
 - value: **Campaign** or **Flow**.
 
-Flows are still evaluated from top to bottom and the first match wins. The filter is never available in Safe Page.
+Flows are still evaluated from top to bottom and the first match wins. The filter is never available in Safe Flows.
 
 Counting cannot be disabled while a flow still contains a **Uniqueness** rule. The UI lists affected flows, and the backend checks the same condition again when settings are saved.
 

@@ -61,7 +61,8 @@ $scanRules = function ($node, string $flowName) use (&$scanRules, &$usages, $equ
         }
     }
 };
-foreach (($settings['black']['flows'] ?? []) as $flow) {
+foreach (($settings['flows'] ?? []) as $flow) {
+    if (($flow['type'] ?? 'offer') === 'safe') continue;
     $scanRules($flow['filters'] ?? [], (string)($flow['name'] ?? 'Unnamed'));
 }
 

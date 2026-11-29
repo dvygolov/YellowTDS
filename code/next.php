@@ -32,7 +32,7 @@ $c = new Campaign($campId, $settings);
 
 $flowName = (string)($click['flow'] ?? '');
 $flow = null;
-foreach ($c->black->flows as $f) {
+foreach ($c->offerFlows() as $f) {
     if ($f->name === $flowName) {
         $flow = $f;
         break;

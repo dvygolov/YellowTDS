@@ -262,12 +262,7 @@ final class RebuildEventsDemoRollbackTest extends TestCase
             self::assertTrue($database->exec("INSERT INTO common (settings) VALUES ('{}')"));
             $settings = json_encode([
                 'domains' => [$domain],
-                'white' => [
-                    'domainfilter' => [
-                        'use' => false,
-                        'domains' => [],
-                    ],
-                ],
+                'flows' => [],
             ], JSON_THROW_ON_ERROR);
             $statement = $database->prepare(
                 'INSERT INTO campaigns (name, settings) VALUES (:name, :settings)'

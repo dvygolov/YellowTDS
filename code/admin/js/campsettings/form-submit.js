@@ -126,18 +126,13 @@ document.getElementById("campsettings")?.addEventListener("submit", async (e) =>
         window.normalizeTransactionIdParametersInput();
     }
 
-    let rules = document.getElementById('filtersbuilder')
-        ? $('#filtersbuilder').queryBuilder('getRules')
-        : {};
     let flowsJson = window.collectFlowsData ? window.collectFlowsData() : '[]';
-    let whiteData = window.collectWhiteData ? window.collectWhiteData() : { folders: [], loadmode: {} };
     let domainsData = window.collectDomainsData ? window.collectDomainsData() : [];
-    let dwsData = window.collectDomainSpecificData ? window.collectDomainSpecificData() : [];
     let scriptRules = window.collectScriptRedirectRules ? window.collectScriptRedirectRules() : { next: [], submit: [] };
     let formData = new FormData(document.getElementById("campsettings"));
     let payload = {};
     for (let [key, value] of formData.entries()) {
-        if (!key.startsWith("filtersbuilder") && !key.startsWith("flow-filters-") && !key.startsWith("flow_") && !key.startsWith("dws_") && !key.startsWith("scripts.nextredirect.rules") && !key.startsWith("scripts.submitredirect.rules")) {
+        if (!key.startsWith("filtersbuilder") && !key.startsWith("flow-filters-") && !key.startsWith("flow_") && !key.startsWith("scripts.nextredirect.rules") && !key.startsWith("scripts.submitredirect.rules")) {
             assignFormValue(payload, key, value);
         }
     }
@@ -146,14 +141,11 @@ document.getElementById("campsettings")?.addEventListener("submit", async (e) =>
     payload.events.custom = Array.from(
         document.querySelectorAll('#custom-event-list .custom-event-name')
     ).map((input) => input.value.trim());
-    payload.white = payload.white || {};
     payload.black = payload.black || {};
     payload.scripts = payload.scripts || {};
     payload.scripts.nextredirect = payload.scripts.nextredirect || {};
     payload.scripts.submitredirect = payload.scripts.submitredirect || {};
-    payload.white.domainfilter = payload.white.domainfilter || {};
-    payload.white.filters = rules;
-    payload.black.flows = JSON.parse(flowsJson);
+    payload.flows = JSON.parse(flowsJson);
     if ((payload.uniqueness?.enabled === false || payload.uniqueness?.enabled === 'false')
         && typeof getUniquenessRuleFlowNames === 'function') {
         const affectedFlows = getUniquenessRuleFlowNames();
@@ -162,10 +154,7 @@ document.getElementById("campsettings")?.addEventListener("submit", async (e) =>
             return false;
         }
     }
-    payload.white.folders = whiteData.folders;
-    payload.white.loadmode = whiteData.loadmode;
     payload.domains = domainsData;
-    payload.white.domainfilter.domains = dwsData;
     payload.scripts.nextredirect.rules = scriptRules.next;
     payload.scripts.submitredirect.rules = scriptRules.submit;
     let settingsBody = JSON.stringify(payload);

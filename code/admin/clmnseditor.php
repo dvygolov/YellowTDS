@@ -211,7 +211,8 @@ function normalize_stats_mvt_config(array $mvt, array $campaignSettings): array
         return [];
     }
 
-    foreach ((array)($campaignSettings['black']['flows'] ?? []) as $flow) {
+    foreach ((array)($campaignSettings['flows'] ?? []) as $flow) {
+        if (($flow['type'] ?? 'offer') === 'safe') continue;
         if ((string)($flow['name'] ?? '') !== $flowName) {
             continue;
         }

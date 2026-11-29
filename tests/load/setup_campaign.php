@@ -256,6 +256,9 @@ $settings['statistics'] = [
     ]
 ];
 
+unset($settings['flows']);
+$settings = Db::normalize_campaign_flow_settings($settings);
+
 $saved = $db->save_campaign_settings($campId, $settings, false, false);
 if (!$saved) {
     die("ERROR: Failed to save campaign settings\n");

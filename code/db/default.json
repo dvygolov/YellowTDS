@@ -8,52 +8,78 @@
     "ttl_hours": 24,
     "get_parameter": ""
   },
-  "white": {
-    "action": "error",
-    "folders": [
-      "white"
-    ],
-    "redirect": {
-      "type": "302",
-      "urls": [
-        "https://ya.ru",
-        "https://google.com"
-      ]
-    },
-    "curls": [
-      "https://www.9111.ru/"
-    ],
-    "errorcodes": [
-      "200"
-    ],
-    "domainfilter": {
-      "use": false,
-      "domains": [
+  "flows": [
+    {
+      "name": "Safe Page",
+      "type": "safe",
+      "filters": {
+        "condition": "AND",
+        "rules": [
+          {
+            "id": "country",
+            "field": "country",
+            "type": "string",
+            "input": "text",
+            "operator": "in",
+            "value": "RU,BG,SG"
+          }
+        ],
+        "valid": true
+      },
+      "distribution": "equal",
+      "optimize_for": "Lead",
+      "optimize_mode": "funnels",
+      "steps": [
         {
-          "name": "127.0.0.1",
-          "action": "folder:white"
-        },
-        {
-          "name": "localhost",
-          "action": "folder:white2"
+          "action": "error",
+          "folders": [
+            {
+              "name": "white",
+              "loadtype": "base",
+              "weight": 0,
+              "mvt": { "enabled": false, "tests": [] }
+            }
+          ],
+          "redirect": {
+            "urls": [
+              { "url": "https://ya.ru", "label": "ya.ru", "weight": 0 },
+              { "url": "https://google.com", "label": "google.com", "weight": 0 }
+            ],
+            "type": 302
+          },
+          "curls": [
+            { "url": "https://www.9111.ru/", "label": "https://www.9111.ru/", "loadtype": "rewrite", "weight": 0 }
+          ],
+          "errorcode": 200,
+          "errorcodes": [200]
         }
       ]
     },
-    "filters": {
-      "condition": "AND",
-      "rules": [
+    {
+      "name": "Flow 1",
+      "type": "offer",
+      "filters": {},
+      "distribution": "equal",
+      "optimize_for": "Lead",
+      "optimize_mode": "funnels",
+      "steps": [
         {
-          "id": "country",
-          "field": "country",
-          "type": "string",
-          "input": "text",
-          "operator": "in",
-          "value": "RU,BG,SG"
+          "action": "redirect",
+          "folders": [],
+          "redirect": {
+            "urls": [
+              {
+                "url": "https://www.rolltrk.com/DHSF7PS/2QM39NQ/",
+                "label": "rolltrk.com",
+                "weight": 100
+              }
+            ],
+            "type": 302
+          }
         }
-      ],
-      "valid": true
+      ]
     }
-  },
+  ],
   "black": {
     "jsconnect": "redirect",
     "jsbotdetection": {
@@ -69,32 +95,7 @@
         "min": "-3",
         "max": "4"
       }
-    },
-    "flows": [
-      {
-        "name": "Flow 1",
-        "filters": {},
-        "distribution": "equal",
-        "optimize_for": "Lead",
-        "optimize_mode": "funnels",
-        "steps": [
-          {
-            "action": "redirect",
-            "folders": [],
-            "redirect": {
-              "urls": [
-                {
-                  "url": "https://www.rolltrk.com/DHSF7PS/2QM39NQ/",
-                  "label": "rolltrk.com",
-                  "weight": 100
-                }
-              ],
-              "type": 302
-            }
-          }
-        ]
-      }
-    ]
+    }
   },
   "scripts": {
     "backfix": {
@@ -186,6 +187,14 @@
       },
       {
         "field": "params",
+        "width": -1
+      },
+      {
+        "field": "flow",
+        "width": -1
+      },
+      {
+        "field": "variant",
         "width": -1
       },
       {
@@ -371,6 +380,10 @@
           },
           {
             "field": "clicks",
+            "width": -1
+          },
+          {
+            "field": "safe_clicks",
             "width": -1
           },
           {

@@ -156,8 +156,9 @@ final class MvtTest extends TestCase
             JSON_THROW_ON_ERROR
         );
         $settings['saveuserflow'] = true;
-        $settings['black']['flows'] = [[
+        $settings['flows'] = [[
             'name' => 'MVT Flow',
+            'type' => 'offer',
             'filters' => [],
             'distribution' => 'equal',
             'optimize_for' => 'Lead',
@@ -183,7 +184,7 @@ final class MvtTest extends TestCase
             ]],
         ]];
         $campaign = new Campaign(77, $settings);
-        $flow = $campaign->black->flows[0];
+        $flow = $campaign->flows[0];
 
         experiment_write_session_state([
             '77' => ['MVT Flow' => ['mvt' => ['0' => ['landing' => ['1' => 'B']]]]],

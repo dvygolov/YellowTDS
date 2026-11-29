@@ -277,7 +277,8 @@ function build_campaign(array $defaults, string $domain): array
         'filters' => [],
         'orderby' => [],
     ]];
-    return $defaults;
+    unset($defaults['flows']);
+    return Db::normalize_campaign_flow_settings($defaults);
 }
 
 function seed_replacement(

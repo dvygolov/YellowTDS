@@ -71,8 +71,8 @@ switch ($action) {
         if ($flowError !== null) {
             return send_camp_result($flowError, true);
         }
-        if ((int)$campId === Db::TRAFFIC_BACK_CAMPAIGN_ID && isset($input['black']['flows'])) {
-            foreach ($input['black']['flows'] as $flowIndex => $flow) {
+        if ((int)$campId === Db::TRAFFIC_BACK_CAMPAIGN_ID && isset($input['flows'])) {
+            foreach ($input['flows'] as $flowIndex => $flow) {
                 if (($flow['system'] ?? null) === Db::TRAFFIC_BACK_DEFAULT_FLOW) {
                     continue;
                 }
@@ -92,7 +92,7 @@ switch ($action) {
         }
         $s = mergeSettingsRecursive($s, $input);
         if (empty($s['uniqueness']['enabled'])) {
-            $affectedFlows = find_uniqueness_rule_flows($s['black']['flows'] ?? []);
+            $affectedFlows = find_uniqueness_rule_flows($s['flows'] ?? []);
             if ($affectedFlows !== []) {
                 return send_camp_result(
                     'Remove uniqueness rules before disabling uniqueness counting. Affected flows: '
@@ -175,37 +175,43 @@ function normalize_item_weights(array &$items): void {
 
 function normalize_flow_input(array &$input, array $current): ?string
 {
-    if (!array_key_exists('black', $input)) {
+    if (!array_key_exists('flows', $input)) {
         return null;
     }
-    if (!is_array($input['black'])) {
-        return 'Black settings must be an object.';
-    }
-    if (!array_key_exists('flows', $input['black'])) {
-        return null;
-    }
-    $flows = &$input['black']['flows'];
+    $flows = &$input['flows'];
     if (!is_array($flows) || !array_is_list($flows)) {
         return 'Flows must be a list.';
     }
-    $currentFlows = is_array($current['black']['flows'] ?? null)
-        ? $current['black']['flows']
-        : [];
+    $currentFlows = is_array($current['flows'] ?? null) ? $current['flows'] : [];
 
     foreach ($flows as $flowIndex => &$flow) {
         if (!is_array($flow)) {
             return 'Flow #' . ($flowIndex + 1) . ' must be an object.';
         }
+        $type = (string)($flow['type'] ?? 'offer');
+        if (!in_array($type, ['safe', 'offer'], true)) {
+            return 'Invalid type in Flow #' . ($flowIndex + 1) . '.';
+        }
+        $flow['type'] = $type;
+        if ($type === 'safe' && safe_flow_runtime_filter_error($flow['filters'] ?? []) !== null) {
+            return safe_flow_runtime_filter_error($flow['filters'] ?? []);
+        }
         $steps = &$flow['steps'];
         if (!is_array($steps) || !array_is_list($steps)) {
             return 'Flow #' . ($flowIndex + 1) . ' steps must be a list.';
+        }
+        if ($type === 'safe' && count($steps) !== 1) {
+            return "Safe Flow '{$flow['name']}' must contain exactly one terminal action.";
         }
         foreach ($steps as $stepIndex => &$step) {
             if (!is_array($step)) {
                 return 'Step #' . ($stepIndex + 1) . ' must be an object.';
             }
             $action = (string)($step['action'] ?? 'folder');
-            if (!in_array($action, ['folder', 'redirect', 'error'], true)) {
+            $allowedActions = $type === 'safe'
+                ? ['folder', 'curl', 'redirect', 'error']
+                : ['folder', 'redirect', 'error'];
+            if (!in_array($action, $allowedActions, true)) {
                 return 'Invalid action in Step #' . ($stepIndex + 1) . '.';
             }
             $step['action'] = $action;
@@ -216,9 +222,9 @@ function normalize_flow_input(array &$input, array $current): ?string
                     return 'Folders in Step #' . ($stepIndex + 1) . ' must be a list.';
                 }
                 $seenNames = [];
-                foreach ($folders as $folderIndex => &$folder) {
+                foreach ($folders as &$folder) {
                     if (!is_array($folder)) {
-                        return 'Folder #' . ($folderIndex + 1) . ' must be an object.';
+                        return 'Folder must be an object.';
                     }
                     $name = trim((string)($folder['name'] ?? ''));
                     if ($name === '') {
@@ -229,18 +235,20 @@ function normalize_flow_input(array &$input, array $current): ?string
                     }
                     $seenNames[$name] = true;
                     $folder['name'] = $name;
+                    $allowedModes = $type === 'safe' ? ['base', 'rewrite', 'direct'] : ['base', 'direct'];
                     $folder['loadtype'] = in_array(
                         (string)($folder['loadtype'] ?? 'base'),
-                        ['base', 'direct'],
+                        $allowedModes,
                         true
                     ) ? (string)$folder['loadtype'] : 'base';
                     $folder['weight'] = max(0, (int)($folder['weight'] ?? 0));
+                    if ($type === 'safe') {
+                        $folder['mvt'] = ['enabled' => false, 'tests' => []];
+                        continue;
+                    }
 
                     $currentFolder = null;
-                    foreach (
-                        ($currentFlows[$flowIndex]['steps'][$stepIndex]['folders'] ?? [])
-                        as $candidate
-                    ) {
+                    foreach (($currentFlows[$flowIndex]['steps'][$stepIndex]['folders'] ?? []) as $candidate) {
                         if (is_array($candidate) && ($candidate['name'] ?? '') === $name) {
                             $currentFolder = $candidate;
                             break;
@@ -248,9 +256,7 @@ function normalize_flow_input(array &$input, array $current): ?string
                     }
                     $mvtError = normalize_mvt_input(
                         $folder['mvt'],
-                        is_array($currentFolder['mvt'] ?? null)
-                            ? $currentFolder['mvt']
-                            : [],
+                        is_array($currentFolder['mvt'] ?? null) ? $currentFolder['mvt'] : [],
                         $name
                     );
                     if ($mvtError !== null) {
@@ -259,61 +265,111 @@ function normalize_flow_input(array &$input, array $current): ?string
                 }
                 unset($folder);
                 normalize_item_weights($folders);
-                $step['redirect'] = [
-                    'urls' => [],
-                    'type' => (int)($step['redirect']['type'] ?? 302),
-                ];
+                $step['redirect'] = ['urls' => [], 'type' => (int)($step['redirect']['type'] ?? 302)];
+                $step['curls'] = [];
                 $step['errorcode'] = 200;
-            } elseif ($action === 'redirect') {
-                $redirect = &$step['redirect'];
-                if (!is_array($redirect)) {
-                    return 'Redirect settings must be an object.';
+                $step['errorcodes'] = [];
+            } elseif ($action === 'redirect' || $action === 'curl') {
+                $isCurl = $action === 'curl';
+                if ($isCurl) {
+                    $urls = &$step['curls'];
+                } else {
+                    $urls = &$step['redirect']['urls'];
                 }
-                $urls = &$redirect['urls'];
                 if (!is_array($urls) || !array_is_list($urls)) {
-                    return 'Redirect URLs must be a list.';
+                    return ($isCurl ? 'CURL URLs' : 'Redirect URLs') . ' must be a list.';
                 }
-                foreach ($urls as $urlIndex => &$url) {
+                foreach ($urls as &$url) {
                     if (!is_array($url)) {
-                        return 'Redirect #' . ($urlIndex + 1) . ' must be an object.';
+                        return 'URL entry must be an object.';
                     }
                     $rawUrl = trim((string)($url['url'] ?? ''));
                     if (filter_var($rawUrl, FILTER_VALIDATE_URL) === false) {
-                        return 'Redirect #' . ($urlIndex + 1) . ' must be a valid URL.';
+                        return 'Every redirect/CURL entry must be a valid URL.';
                     }
                     $host = (string)(parse_url($rawUrl, PHP_URL_HOST) ?: 'redirect');
+                    $loadType = (string)($url['loadtype'] ?? 'rewrite');
                     $url = [
                         'url' => $rawUrl,
-                        'label' => preg_replace('/^www\./', '', $host),
+                        'label' => $isCurl ? $rawUrl : preg_replace('/^www\./', '', $host),
                         'weight' => max(0, (int)($url['weight'] ?? 0)),
                     ];
+                    if ($isCurl) {
+                        $url['loadtype'] = $loadType === 'direct' ? 'direct' : 'rewrite';
+                    }
                 }
                 unset($url);
                 normalize_item_weights($urls);
-                $redirect['type'] = in_array(
-                    (int)($redirect['type'] ?? 302),
-                    [301, 302, 303, 307],
-                    true
-                ) ? (int)$redirect['type'] : 302;
+                if ($isCurl) {
+                    $step['redirect'] = ['urls' => [], 'type' => 302];
+                } else {
+                    $step['redirect']['type'] = in_array(
+                        (int)($step['redirect']['type'] ?? 302),
+                        [301, 302, 303, 307],
+                        true
+                    ) ? (int)$step['redirect']['type'] : 302;
+                    $step['curls'] = [];
+                }
                 $step['folders'] = [];
                 $step['errorcode'] = 200;
+                $step['errorcodes'] = [];
             } else {
-                $errorCode = filter_var(
-                    $step['errorcode'] ?? 200,
-                    FILTER_VALIDATE_INT,
-                    ['options' => ['min_range' => 100, 'max_range' => 599]]
-                );
-                if ($errorCode === false) {
-                    return 'HTTP code in Step #' . ($stepIndex + 1) . ' must be between 100 and 599.';
+                if ($type === 'safe') {
+                    $codes = $step['errorcodes'] ?? [];
+                    if (!is_array($codes) || $codes === []) {
+                        return 'Safe Flow HTTP response must contain at least one HTTP code.';
+                    }
+                    $normalizedCodes = [];
+                    foreach ($codes as $code) {
+                        $code = filter_var($code, FILTER_VALIDATE_INT, ['options' => ['min_range' => 100, 'max_range' => 599]]);
+                        if ($code === false) {
+                            return 'HTTP codes must be between 100 and 599.';
+                        }
+                        $normalizedCodes[] = $code;
+                    }
+                    $step['errorcodes'] = $normalizedCodes;
+                    $step['errorcode'] = $normalizedCodes[0];
+                } else {
+                    $errorCode = filter_var(
+                        $step['errorcode'] ?? 200,
+                        FILTER_VALIDATE_INT,
+                        ['options' => ['min_range' => 100, 'max_range' => 599]]
+                    );
+                    if ($errorCode === false) {
+                        return 'HTTP code in Step #' . ($stepIndex + 1) . ' must be between 100 and 599.';
+                    }
+                    $step['errorcode'] = $errorCode;
+                    $step['errorcodes'] = [];
                 }
-                $step['errorcode'] = $errorCode;
                 $step['folders'] = [];
                 $step['redirect'] = ['urls' => [], 'type' => 302];
+                $step['curls'] = [];
+            }
+            if ($type === 'safe' && StepSettings::fromArray($step)->getItems() === []) {
+                return 'Safe Flow must contain an executable variant.';
             }
         }
         unset($step);
     }
     unset($flow);
+    return null;
+}
+
+function safe_flow_runtime_filter_error(mixed $node): ?string
+{
+    if (!is_array($node)) {
+        return null;
+    }
+    $kind = (string)($node['id'] ?? $node['field'] ?? '');
+    if (in_array($kind, ['uniqueness', 'conversion_cap_campaign', 'conversion_cap_flow'], true)) {
+        return 'Safe Flows do not support uniqueness or conversion cap filters.';
+    }
+    foreach ($node as $value) {
+        $error = safe_flow_runtime_filter_error($value);
+        if ($error !== null) {
+            return $error;
+        }
+    }
     return null;
 }
 

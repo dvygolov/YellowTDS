@@ -36,6 +36,7 @@ export function handleZipUpload(btn) {
         var fd = new FormData();
         fd.append('zipfile', file);
         fd.append('folder', folderName);
+        if (btn.dataset.folderType === 'white') fd.append('type', 'white');
 
         btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Uploading...';
         btn.style.pointerEvents = 'none';
@@ -46,7 +47,7 @@ export function handleZipUpload(btn) {
                 if (data.error) {
                     alert('Upload error: ' + data.result);
                 } else {
-                    container.appendChild(buildFolderRow(data.folder, showWeight));
+                    container.appendChild(buildFolderRow(data.folder, showWeight, {}, stepSec.dataset.flowType || 'offer'));
                     if (showWeight) {
                         redistributeWeights(container.querySelectorAll('.flow-step-weight'));
                     }

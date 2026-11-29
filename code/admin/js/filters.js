@@ -231,10 +231,10 @@ function getFlowTdsFilters() {
     return enabled ? filters.concat([uniquenessFilter]) : filters;
 }
 
-function initFlowFilterBuilder(selector, rules) {
+function initFlowFilterBuilder(selector, rules, flowType = 'offer') {
     var options = {
         operators: $.fn.queryBuilder.constructor.DEFAULTS.operators.concat(paramOperators),
-        filters: getFlowTdsFilters()
+        filters: flowType === 'safe' ? tdsFilters : getFlowTdsFilters()
     };
     if (rules && Array.isArray(rules.rules) && rules.rules.length > 0) {
         options.rules = rules;
@@ -253,7 +253,7 @@ function rulesContainUniqueness(node) {
 
 function getUniquenessRuleFlowNames() {
     var names = [];
-    document.querySelectorAll('.flow-list-row').forEach(function (row) {
+    document.querySelectorAll('.flow-list-row[data-flow-type="offer"]').forEach(function (row) {
         var index = row.dataset.flowIndex;
         var builder = $('#flow-filters-' + index);
         var rules = {};
@@ -270,7 +270,7 @@ function refreshFlowFilterBuilders() {
         var rules = {};
         try { rules = builder.queryBuilder('getRules') || {}; } catch (e) {}
         try { builder.queryBuilder('destroy'); } catch (e) {}
-        initFlowFilterBuilder('#' + element.id, rules);
+        initFlowFilterBuilder('#' + element.id, rules, element.closest('.flow-section')?.dataset.flowType || 'offer');
     });
 }
 

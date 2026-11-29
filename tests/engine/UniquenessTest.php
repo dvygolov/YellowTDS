@@ -444,7 +444,7 @@ final class UniquenessTest extends TestCase
             'ttl_hours' => 24,
             'get_parameter' => $getParameter,
         ];
-        $settings['black']['flows'] = $flows;
+        $settings['flows'] = $flows;
         return new Campaign(1, $settings);
     }
 

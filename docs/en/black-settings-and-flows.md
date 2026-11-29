@@ -10,7 +10,7 @@
 
 This is an additional verification stage that runs in the visitor's browser. Before black content is shown, the page loads the `js/detect.js` script, which executes the selected tests and requests the real content only after all of them pass.
 
-When any test fails, the content is never requested, the visitor stays on the white page, and the click is stored in Blocked clicks with a reason equal to the failed test name (for example, `browserscreen`), or `timeout` if an interactive test received no visitor action in time.
+When any test fails, the offer flow does not run and the click is stored in Blocked clicks with `flow = JS Bot Detection` and a reason equal to the failed test name (for example, `browserscreen`), or `timeout` if an interactive test received no visitor action in time.
 
 Tests come in two kinds:
 
@@ -40,13 +40,13 @@ A flow contains:
 
 Flows are evaluated in order. Drag the handle to the left of a flow name to reorder it. When the handle has keyboard focus, `↑` and `↓` provide the same control.
 
-When [uniqueness counting](uniqueness.md) is enabled, flow filters include Campaign and Flow uniqueness conditions. Safe Page never exposes this filter.
+When [uniqueness counting](uniqueness.md) is enabled, flow filters include Campaign and Flow uniqueness conditions. Safe Flows never expose this filter.
 
 ## Filter Value Format
 
 For fields with **in** and **not in**, enter multiple values as a comma-separated list without quotes: `en,it`, `desktop,mobile,other`, `Android,iOS`. Spaces around commas are ignored, and matching is case-insensitive. These operators require an exact value match; use **contains** or **not contains** for partial matching when the selected filter supports them.
 
-**Safe Page** filters and **Flow Filters** share the same core rule set. **Uniqueness**, **Conversion cap (campaign)**, and **Conversion cap (flow)** are available only in flows.
+**Safe Flow** filters and **Flow Filters** share the same core rule set. **Uniqueness**, **Conversion cap (campaign)**, and **Conversion cap (flow)** are available only in offer flows.
 
 | Filter | What It Checks | Operators | What To Enter |
 | --- | --- | --- | --- |
@@ -84,7 +84,7 @@ The filter also supports the convenience alias `mobile`: it means phone traffic 
 
 The `other` alias groups the remaining rare device types: `console`, `tv`, `car browser`, `smart display`, `camera`, `portable media player`, `smart speaker`, `wearable`, and `peripheral`. `other` does not include `desktop`, `smartphone`, `feature phone`, `phablet`, or `tablet`.
 
-The **Bot** filter uses DeviceDetector's server-side User-Agent classification and accepts **Yes** or **No**. It runs before browser checks and does not replace the separate **JS bot detection** stage. When a Safe Page rule blocks a bot, Blocked clicks keeps reason `bot` and the complete original User-Agent.
+The **Bot** filter uses DeviceDetector's server-side User-Agent classification and accepts **Yes** or **No**. It runs before browser checks and does not replace the separate **JS bot detection** stage. When a Safe Flow rule blocks a bot, Blocked clicks keeps reason `bot` and the complete original User-Agent.
 
 Every flow also has two separate daily conversion rules:
 

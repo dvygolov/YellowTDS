@@ -45,63 +45,48 @@ function jscheck(Campaign $c): TdsAction
     return new TdsAction('jscheck', 'html', $page);
 }
 
-function white(Campaign $c): TdsAction
+function safe(Campaign $c, FlowSettings $flow, array $clickparams, string $reason): TdsAction
 {
-    $ws = $c->white;
-    $action = $ws->action;
-    $error_codes = $ws->errorCodes;
-    $folder_names = $ws->folderNames;
-    $curl_urls = $ws->curlUrls;
-    $redirect_urls = $ws->redirectUrls;
-    $redirect_type = $ws->redirectType;
-    /** @var WhiteSettings|DomainWhiteSettings $loadModeSource */
-    $loadModeSource = $ws;
-
-    if ($ws->domainFilterEnabled) {
-        $httpHost = $_SERVER['HTTP_HOST'] ?? '';
-        $curdomain = $httpHost;
-        if (str_ends_with($curdomain, ':' . $_SERVER['SERVER_PORT'])) {
-            $curdomain = substr($curdomain, 0, -strlen(':' . $_SERVER['SERVER_PORT']));
-        }
-        foreach ($ws->domainSpecific as $dws) {
-            if ($dws->domain !== $httpHost && $dws->domain !== $curdomain) {
-                continue;
-            }
-            $action = $dws->action;
-            $error_codes = $dws->errorCodes;
-            $folder_names = $dws->folderNames;
-            $curl_urls = $dws->curlUrls;
-            $redirect_urls = $dws->redirectUrls;
-            $redirect_type = $dws->redirectType;
-            $loadModeSource = $dws;
-            break;
-        }
+    global $db;
+    $step = $flow->steps[0] ?? null;
+    if ($step === null || $step->getItems() === []) {
+        return new TdsAction('white', 'die', 'No executable variant in Safe Flow: ' . $flow->name);
     }
 
     $abtest = new AbTest($c);
-    switch ($action) {
+    [$variant] = $abtest->select_item($step->getItems(), 'white', $step->isFolder());
+    if (!$db->add_white_click($clickparams, $reason, $c->campaignId, $flow->name, $variant)) {
+        return new TdsAction('white', 'die', 'Failed to record Safe Flow click');
+    }
+
+    switch ($step->action) {
         case 'error':
-            $curcode = $abtest->select_item($error_codes, 'white', false);
-            session_write('white', $curcode[0]);
-            return new TdsAction('white', 'error', $curcode[0]);
+            session_write('white', $variant);
+            return new TdsAction('white', 'error', $variant);
         case 'folder':
-            $curfolder = $abtest->select_item($folder_names, 'white', true);
-            session_write('white', $curfolder[0]);
-            return new TdsAction('white', 'html', load_white_content($curfolder[0], $loadModeSource->getLoadMode($curfolder[0])));
+            session_write('white', $variant);
+            return new TdsAction(
+                'white',
+                'html',
+                load_white_content($variant, $step->getLoadMode($variant))
+            );
         case 'curl':
-            $cururl = $abtest->select_item($curl_urls, 'white', false);
-            session_write('white', $cururl[0]);
-            return new TdsAction('white', 'html', load_white_curl($cururl[0], $loadModeSource->getLoadMode($cururl[0])));
+            $curl = $step->getCurlByLabel($variant);
+            if ($curl === null) {
+                return new TdsAction('white', 'error', 404);
+            }
+            session_write('white', $curl['url']);
+            return new TdsAction('white', 'html', load_white_curl($curl['url'], $curl['loadtype']));
         case 'redirect':
-            $cururl = $abtest->select_item($redirect_urls, 'white', false);
-            session_write('white', $cururl[0]);
-            return new TdsAction('white', 'redirect', $cururl[0], $redirect_type);
+            $url = $step->getRedirectUrlByLabel($variant);
+            session_write('white', $url);
+            return new TdsAction('white', 'redirect', $url, $step->redirectType);
         default:
             return new TdsAction('white', 'error', 404);
     }
 }
 
-function black(Campaign $c, int $flowIndex, array $clickparams): TdsAction
+function black(Campaign $c, FlowSettings $flow, array $clickparams): TdsAction
 {
     global $db;
 
@@ -109,7 +94,6 @@ function black(Campaign $c, int $flowIndex, array $clickparams): TdsAction
     $clickid = generate_clickid();
     set_clickid($clickid);
 
-    $flow = $c->black->flows[$flowIndex];
     $steps = $flow->steps;
 
     if (empty($steps)) {
@@ -158,14 +142,15 @@ function black_unique(Campaign $c, FiltrationCore $clkr): ?TdsAction
     $preparedClick = $db->prepare_black_click_for_transaction($clkr->click_params, $c->campaignId);
     $stage = 'begin';
     $flowName = '';
-    $filtersNeedUniqueness = flows_use_uniqueness_filter($c->black->flows);
+    $offerFlows = $c->offerFlows();
+    $filtersNeedUniqueness = flows_use_uniqueness_filter($offerFlows);
     $preselectedFlowIndex = null;
     $preselectedPath = null;
 
     try {
         if (!$filtersNeedUniqueness) {
             $stage = 'flow_selection';
-            foreach ($c->black->flows as $index => $candidate) {
+            foreach ($offerFlows as $index => $candidate) {
                 $resolver = static function (string $kind, array $filter = []) use ($db, $c, $candidate): bool {
                     return ConversionCapEvaluator::matches($db, $c, $candidate, $kind, $filter);
                 };
@@ -178,7 +163,7 @@ function black_unique(Campaign $c, FiltrationCore $clkr): ?TdsAction
                 throw new NoMatchingFlowException('No matching flow');
             }
 
-            $preselectedFlow = $c->black->flows[$preselectedFlowIndex];
+            $preselectedFlow = $offerFlows[$preselectedFlowIndex];
             $flowName = $preselectedFlow->name;
             $stage = 'path';
             $preselectedPath = build_black_path($c, $preselectedFlow);
@@ -189,6 +174,7 @@ function black_unique(Campaign $c, FiltrationCore $clkr): ?TdsAction
 
         $result = $db->immediate_transaction(function (SQLite3 $connection) use (
             $c,
+            $offerFlows,
             $clkr,
             $settings,
             $identity,
@@ -220,7 +206,7 @@ function black_unique(Campaign $c, FiltrationCore $clkr): ?TdsAction
                 );
 
                 $stage = 'flow_selection';
-                foreach ($c->black->flows as $index => $candidate) {
+                foreach ($offerFlows as $index => $candidate) {
                     $resolver = function (string $scope, array $filter = []) use (
                         $campaignUnique,
                         $connection,
@@ -260,7 +246,7 @@ function black_unique(Campaign $c, FiltrationCore $clkr): ?TdsAction
                 throw new NoMatchingFlowException('No matching flow');
             }
 
-            $flow = $c->black->flows[$selectedFlowIndex];
+            $flow = $offerFlows[$selectedFlowIndex];
             $flowName = $flow->name;
             $stage = 'flow_unique';
             if (!$filtersNeedUniqueness) {
@@ -348,7 +334,7 @@ function black_unique(Campaign $c, FiltrationCore $clkr): ?TdsAction
         return new TdsAction('black', 'error', '500');
     }
 
-    $flow = $c->black->flows[$result['flow_index']];
+    $flow = $offerFlows[$result['flow_index']];
     $clickid = $result['clickid'];
     $plannedPath = $result['path'];
     set_clickid($clickid);

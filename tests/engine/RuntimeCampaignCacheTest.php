@@ -89,7 +89,6 @@ final class RuntimeCampaignCacheTest extends TestCase
 
         $this->assertIsInt($cloneId);
         $this->assertSame([], $this->db->get_campaign_settings($cloneId)['domains']);
-        $this->assertFalse($this->db->get_campaign_settings($cloneId)['white']['domainfilter']['use']);
     }
 
     private function createCampaign(string $name, array $domains): int

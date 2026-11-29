@@ -137,6 +137,8 @@ CREATE TABLE IF NOT EXISTS blocked (
 	ua TEXT,
 	params TEXT,
 	reason TEXT,
+	flow TEXT,
+	variant TEXT,
 	FOREIGN KEY (
         campaign_id
     )

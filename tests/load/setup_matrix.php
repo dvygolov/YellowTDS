@@ -233,18 +233,18 @@ for ($campaignIndex = 0; $campaignIndex < $cfg['campaigns']; $campaignIndex++) {
         'enabled' => $cfg['uniqueness'] === 'on', 'method' => 'get',
         'ttl_hours' => 24, 'get_parameter' => 'uid',
     ];
-    $settings['white']['filters'] = [
+    $settings['flows'][0]['filters'] = [
         'condition' => 'AND', 'valid' => true,
         'rules' => [[
             'id' => 'urlparam', 'field' => 'urlparam', 'type' => 'string', 'input' => 'text',
             'operator' => 'param_in', 'value' => ['white', '1'],
         ]],
     ];
-    $settings['white']['action'] = 'error';
-    $settings['white']['errorcodes'] = ['200'];
+    $settings['flows'][0]['steps'][0]['action'] = 'error';
+    $settings['flows'][0]['steps'][0]['errorcodes'] = [200];
     $settings['black']['jsconnect'] = 'redirect';
     $settings['black']['jsbotdetection']['enabled'] = false;
-    $settings['black']['flows'] = [];
+    $settings['flows'] = [$settings['flows'][0]];
 
     for ($flowIndex = 0; $flowIndex < $cfg['flows']; $flowIndex++) {
         $flowMatches = match ($cfg['flow_match']) {
@@ -252,8 +252,9 @@ for ($campaignIndex = 0; $campaignIndex < $cfg['campaigns']; $campaignIndex++) {
             'last' => $flowIndex === $cfg['flows'] - 1,
             default => false,
         };
-        $settings['black']['flows'][] = [
+        $settings['flows'][] = [
             'name' => "Flow {$flowIndex}",
+            'type' => 'offer',
             'filters' => flow_rules($cfg, $flowMatches),
             'distribution' => $cfg['distribution'],
             'optimize_for' => 'Lead', 'optimize_mode' => 'funnels',

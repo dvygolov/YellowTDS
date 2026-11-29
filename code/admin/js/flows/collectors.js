@@ -1,15 +1,17 @@
 import { collectMvt } from './mvt.js';
 
-// ── Collect a single step's data from a step section element ──
 function collectStepData(stepSec) {
+    var flowType = stepSec.dataset.flowType || 'offer';
     var action = 'folder';
     var actionRadio = stepSec.querySelector('input.flow-step-action:checked');
     if (actionRadio) action = actionRadio.value;
 
     var folders = [];
     var redirectUrls = [];
+    var curlUrls = [];
     var redirectType = 302;
     var errorCode = 200;
+    var errorCodes = [];
 
     if (action === 'folder') {
         stepSec.querySelectorAll('.flow-step-folder').forEach(function (inp) {
@@ -20,9 +22,9 @@ function collectStepData(stepSec) {
                 var modeBtn = item.querySelector('.flow-step-mode');
                 folders.push({
                     name: folder,
-                    loadtype: modeBtn ? (modeBtn.dataset.mode || 'base') : 'base',
+                    loadtype: modeBtn ? modeBtn.dataset.mode || 'base' : 'base',
                     weight: parseInt(w ? w.value : 0, 10) || 0,
-                    mvt: collectMvt(item)
+                    mvt: flowType === 'safe' ? { enabled: false, tests: [] } : collectMvt(item)
                 });
             }
         });
@@ -42,16 +44,33 @@ function collectStepData(stepSec) {
         });
         var rtSel = stepSec.querySelector('select.flow-step-redirect-type');
         if (rtSel) redirectType = parseInt(rtSel.value);
+    } else if (action === 'curl') {
+        stepSec.querySelectorAll('.flow-step-curl').forEach(function (inp) {
+            if (!inp.value.trim()) return;
+            var item = inp.closest('.flow-path-item');
+            var modeBtn = item.querySelector('.flow-step-curl-mode');
+            curlUrls.push({
+                url: inp.value.trim(),
+                label: inp.value.trim(),
+                loadtype: modeBtn ? modeBtn.dataset.mode || 'rewrite' : 'rewrite',
+                weight: 0
+            });
+        });
     } else {
-        var errorInput = stepSec.querySelector('.flow-step-error-code');
-        if (errorInput) errorCode = parseInt(errorInput.value, 10) || 200;
+        stepSec.querySelectorAll('.flow-step-error-code').forEach(function (input) {
+            var code = parseInt(input.value, 10) || 200;
+            if (errorCodes.length === 0) errorCode = code;
+            errorCodes.push(code);
+        });
     }
 
     return {
         action: action,
         folders: folders,
         redirect: { urls: redirectUrls, type: redirectType },
-        errorcode: errorCode
+        curls: curlUrls,
+        errorcode: errorCode,
+        errorcodes: flowType === 'safe' && action === 'error' ? errorCodes : []
     };
 }
 
@@ -102,6 +121,7 @@ export function collectFlowsData() {
 
         var flowData = {
             name: name,
+            type: row.dataset.flowType || 'offer',
             filters: filters,
             distribution: dist.distribution,
             optimize_for: dist.optimize_for,

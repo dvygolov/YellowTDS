@@ -147,6 +147,18 @@ class FiltrationCore
     }
 
 
+    private static function normalize_domain_filter_value(string $host): string
+    {
+        $host = strtolower(trim($host));
+        if (preg_match('/^\[([^\]]+)](?::\d+)?$/', $host, $matches) === 1) {
+            return $matches[1];
+        }
+        if (substr_count($host, ':') === 1) {
+            return explode(':', $host, 2)[0];
+        }
+        return $host;
+    }
+
     private function match_filter(array $filter): bool
     {
         $val = $filter['value'] ?? '';
@@ -170,6 +182,13 @@ class FiltrationCore
         ];
         if (in_array($curParamName, $standardParams)) {
             $paramValue = $this->click_params[$curParamName];
+            if ($curParamName === 'domain') {
+                $paramValue = self::normalize_domain_filter_value($paramValue);
+                $val = implode(',', array_map(
+                    static fn(string $domain): string => self::normalize_domain_filter_value($domain),
+                    $this->split_filter_values($val)
+                ));
+            }
             if ($curParamName === 'device') {
                 $val = $this->expand_device_filter_value((string) $val);
             }

@@ -14,7 +14,7 @@ This is the main product, admin, and runtime documentation for YellowTDS.
 - [System Settings](system-settings.md)
 - [Campaigns](campaigns.md)
 - [Campaign Settings](campaign-settings.md)
-- [Safe Page Settings](white-settings.md)
+- [Safe Flows](white-settings.md)
 - [Black Settings and Flows](black-settings-and-flows.md)
 - [Uniqueness Counting](uniqueness.md)
 - [Scripts](scripts.md)

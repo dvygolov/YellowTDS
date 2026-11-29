@@ -8,6 +8,8 @@ import {
     handleStepAddExisting,
     handleStepUploadZip,
     handleStepAddRedirect,
+    handleStepAddCurl,
+    handleStepAddError,
     handleEditFolder,
     handleAddStep,
     handleRemoveStep,
@@ -27,6 +29,8 @@ var clickSelectors = [
     { sel: '.flow-remove-step-item', fn: handleRemoveStepItem },
     { sel: '.flow-step-add-existing', fn: handleStepAddExisting },
     { sel: '.flow-step-upload-zip', fn: handleStepUploadZip },
+    { sel: '.flow-step-add-curl', fn: handleStepAddCurl },
+    { sel: '.flow-step-add-error', fn: handleStepAddError },
     { sel: '.flow-step-add-redirect', fn: handleStepAddRedirect },
     { sel: '.flow-edit-folder', fn: handleEditFolder },
     { sel: '.flow-add-step', fn: handleAddStep },
@@ -64,6 +68,7 @@ document.addEventListener('change', function (e) {
 // ── Delegated input listener (for redirect URL slug updates) ──
 document.addEventListener('input', function (e) {
     if (e.target.classList.contains('flow-step-redirect')
+        || e.target.classList.contains('flow-step-curl')
         || e.target.classList.contains('flow-step-error-code')) {
         handleRedirectUrlChange(e);
     }
@@ -76,4 +81,6 @@ initializeMvtPanels();
 
 // ── Add Flow button ──
 var addFlowBtn = document.getElementById('add-flow-btn');
-if (addFlowBtn) addFlowBtn.addEventListener('click', handleAddFlow);
+if (addFlowBtn) addFlowBtn.addEventListener('click', function () { handleAddFlow('offer'); });
+var addSafeFlowBtn = document.getElementById('add-safe-flow-btn');
+if (addSafeFlowBtn) addSafeFlowBtn.addEventListener('click', function () { handleAddFlow('safe'); });

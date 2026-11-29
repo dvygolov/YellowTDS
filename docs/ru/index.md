@@ -14,7 +14,7 @@
 - [Системные настройки](system-settings.md)
 - [Кампании](campaigns.md)
 - [Настройки кампании](campaign-settings.md)
-- [Настройки Safe Page](white-settings.md)
+- [Safe Flows](white-settings.md)
 - [Black settings и flows](black-settings-and-flows.md)
 - [Подсчёт уникальности](uniqueness.md)
 - [Scripts](scripts.md)

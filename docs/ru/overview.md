@@ -4,7 +4,7 @@
 
 YellowTDS — это PHP-система распределения и маршрутизации трафика. Она определяет, какой сценарий нужно применить к запросу:
 
-- Safe Page
+- Safe Flows
 - offer funnel
 - Default flow системной кампании **Traffic Back**
 
@@ -14,7 +14,7 @@ YellowTDS — это PHP-система распределения и маршр
 
 - кампания
 - домены кампании
-- настройки Safe Page
+- Safe Flows и их фильтры
 - настройки flows
 - flow
 - step

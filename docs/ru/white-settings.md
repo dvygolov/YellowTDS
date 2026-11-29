@@ -1,41 +1,58 @@
-# Настройки Safe Page
+# Safe Flows
 
 ## Назначение
 
-Настройки Safe Page определяют, что делать с трафиком, который не должен попадать в offer funnel.
+Safe Flow определяет действие для трафика, который не должен попадать в offer-воронку. Отдельного раздела **Safe Page** и отдельного переключателя Safe Page больше нет: безопасные маршруты настраиваются в разделе **Flows**.
 
-Краткие пояснения к фильтрам, режимам Global/Domain-Specific и HTTP-кодам доступны по значкам `i`: наведите курсор или переведите на значок фокус с клавиатуры.
+Если в кампании нет ни одного Safe Flow, трафик сразу проходит к JS Bot Detection и offer flows. Системная кампания **Traffic Back** не поддерживает Safe Flows.
 
-Подробная расшифровка всех фильтров и формата значений находится в разделе [Формат значений фильтров](black-settings-and-flows.md#формат-значений-фильтров).
+Полный справочник правил находится в разделе [Формат значений фильтров](black-settings-and-flows.md#формат-значений-фильтров).
 
-## Доступные действия
+## Порядок обработки
 
-- local safe page from folder
-- redirect
-- load a website using CURL
-- return HTTP code
+Маршрутизация кампании выполняется в следующем порядке:
 
-В режиме **local safe page from folder** кнопка **Upload ZIP** создаёт новую папку в системном каталоге safe pages. ZIP должен содержать `index.php`, `index.html` или `index.htm` в корне архива либо внутри одной верхней папки. Уже загруженную папку выбирайте через **Add Existing**.
+1. Safe Flows сверху вниз.
+2. JS Bot Detection, если включён.
+3. Offer flows сверху вниз.
+4. **Traffic Back**, если ни один offer flow не совпал.
 
-![Раздел настроек Safe Page](../assets/screenshots/white-settings-overview.png)
+Побеждает первый flow с совпавшими фильтрами. Пустые фильтры означают catch-all, поэтому Safe Flow без фильтров перехватывает весь дошедший до него трафик.
 
-## Global vs domain-specific
+Кнопка **Add Safe Flow** создаёт новый поток в конце safe-группы. Safe Flows можно перетаскивать только среди других Safe Flows; JS gate и offer flows остаются ниже. Щит обозначает Safe Flow и в списке, и в боковом меню.
 
-Можно выбрать:
+![Safe Flows и фиксированный JS gate](../assets/screenshots/campaign-safe-flows.png)
 
-- одну общую конфигурацию Safe Page
-- отдельную конфигурацию Safe Page для каждого домена
+## Safe action
 
-При переключении на **Domain-Specific** домены сразу появляются в боковом меню редактора — сохранять настройки или перезагружать страницу для этого не нужно. Добавление и удаление доменов также немедленно обновляет эти пункты меню.
+Каждый Safe Flow содержит ровно одно терминальное действие:
 
-Dropdown **Method** содержит одинаковые четыре действия и в глобальной настройке, и на странице Safe Page каждого домена. При выборе действия сразу показываются только относящиеся к нему поля.
+- **Local safe page(s) from folder**;
+- **Load website(s) using CURL**;
+- **Redirect(s)**;
+- **HTTP response**.
 
-![Дерево domain-specific safe pages](../assets/screenshots/white-settings-domain-specific.png)
+Можно задать несколько папок, URL или HTTP-кодов — YellowTDS выбирает вариант по тем же правилам, что раньше для Safe Page. Многошаговые воронки, Thompson Sampling, MVT, uniqueness и conversion-cap фильтры в Safe Flows не используются.
 
-## Load modes
+В режиме **Local safe page(s) from folder** кнопка **Upload ZIP** создаёт папку в системном каталоге safe pages. ZIP должен содержать `index.php`, `index.html` или `index.htm` в корне архива либо внутри одной верхней папки. Уже загруженную папку выбирайте через **Add Existing**. Для folder поддерживаются load modes **base**, **rewrite** и **direct**, для CURL — **rewrite** и **direct**.
 
-Для folder и некоторых других вариантов используются режимы загрузки:
+## Маршрутизация по доменам
 
-- base
-- rewrite
-- direct
+Отдельный режим **Domain-Specific** удалён. Для разных safe pages по доменам создайте отдельные Safe Flows и добавьте в фильтры условие **Domain**. Например:
+
+```text
+Country in RU,BY
+AND Domain in safe.example
+```
+
+Domain-фильтр нечувствителен к регистру и игнорирует порт в HTTP Host. При миграции старых настроек domain-specific Safe Flows размещаются перед прежним глобальным Safe Flow, чтобы сохранить их приоритет.
+
+## Статистика
+
+Каждый Safe click сохраняется в **Blocked** с полями:
+
+- **Flow** — название Safe Flow или `JS Bot Detection`;
+- **Variant** — выбранная папка, URL или HTTP-код;
+- **Reason** — совпавший фильтр или причина JS-блокировки.
+
+В сводной статистике метрика **Safe clicks** позволяет строить отчёты по странам, flows, landing/variant и другим измерениям. Подробнее: [Статистика](statistics.md#safe-clicks).

@@ -17,11 +17,11 @@ index.php                     — точка входа, роутинг
   ├─ directload.php           — direct load: раздача статики лендингов/вайтов напрямую
   ├─ tds.php (class Tds)      — Traffic Distribution System, главная логика маршрутизации
   │    ├─ core.php (FiltrationCore)  — сбор параметров клика + матчинг фильтров
-  │    ├─ main.php                   — функции white(), black(), jscheck(), traficback()
+  │    ├─ main.php                   — функции safe(), black(), jscheck(), traficback()
   │    │    ├─ abtest.php (AbTest)   — A/B тестирование: equal, weighted, Thompson Sampling
   │    │    ├─ htmlprocessing.php    — загрузка и обработка HTML лендингов/вайтов
   │    │    └─ macros.php            — подстановка макросов ({clickid}, {country}, {c.*}, ...)
-  │    └─ campaign.php               — все модели настроек кампании (Campaign, WhiteSettings, BlackSettings, FlowSettings, ...)
+  │    └─ campaign.php               — все модели настроек кампании (Campaign, BlackSettings, FlowSettings, ...)
   └─ actions.php              — TdsAction, JsAction, PhpAction — выполнение результата (html/redirect/error)
 ```
 
@@ -41,8 +41,8 @@ code/
 ├── settings.php           — SettingsManager: defaults + локальная конфигурация, валидация, ревизии и безопасное переименование runtime-путей
 ├── core.php               — FiltrationCore: сбор click_params, матчинг фильтров (GEO, device, OS, ISP, referer, URL params, VPN/proxy)
 ├── tds.php                — Tds: маршрутизация (getAction, getJsAction, processJsCheck, getPhpAction, pick_flow_index)
-├── main.php               — white(), black(), jscheck(), traficback() — основные действия
-├── campaign.php           — Модели: Campaign, WhiteSettings, BlackSettings, FlowSettings, PrelandSettings, LandingSettings, JsBotDetection, ScriptsSettings, PostbackSettings, StatisticsSettings, StatisticsTable, S2sPostback, DomainWhiteSettings
+├── main.php               — safe(), black(), jscheck(), traficback() — основные действия
+├── campaign.php           — Модели: Campaign, BlackSettings, FlowSettings, StepSettings, JsBotDetection, ScriptsSettings, PostbackSettings, StatisticsSettings, StatisticsTable, S2sPostback
 ├── actions.php            — TdsAction (html/redirect/error/die), JsAction (replace/iframe/metaredirect), PhpAction (JSON API)
 ├── abtest.php             — AbTest: equal/weighted/Thompson Sampling (Beta distribution, Marsaglia & Tsang), compute_win_probabilities (Monte Carlo)
 ├── htmlprocessing.php     — Загрузка и обработка HTML шагов воронки и white-страниц (макросы, backfix, rewrite, sanitize)
@@ -118,17 +118,16 @@ code/
 
 ## Ключевые модели (campaign.php)
 
-- **Campaign** — корневая модель: domains, saveUserFlow, apiKey, white, black, scripts, postback, statistics
-- **WhiteSettings** — фильтры, действие (folder/curl/redirect/error), domain-specific настройки, loadMode
-- **BlackSettings** — jsconnectAction (replace/iframe), jsBotDetection, flows[]
-- **FlowSettings** — name, filters, steps[], distribution (equal/weighted/thompson), optimize_for, optimize_mode
-- **StepSettings** — action, folders и redirectUrls; folder/redirect entries хранят loadtype, weight и MVT рядом с вариантом
+- **Campaign** — корневая модель: domains, saveUserFlow, apiKey, flows[], black, scripts, postback, statistics
+- **BlackSettings** — jsconnectAction (replace/iframe), jsBotDetection
+- **FlowSettings** — type (safe/offer), name, filters, steps[], distribution (equal/weighted/thompson), optimize_for, optimize_mode. Safe Flows идут до JS gate и имеют одну терминальную Safe action; offer flows образуют воронки
+- **StepSettings** — action (safe: folder/curl/redirect/error; offer: folder/redirect/error), folders, redirectUrls, curlUrls и errorCodes; варианты хранят loadtype, weight и MVT рядом с вариантом
 - **JsBotDetection** — enabled, events[], timeout, timezone range
 - **ScriptsSettings** — backfix, replacePrelanding, replaceLanding, imagesLazyLoad
 - **PostbackSettings** — s2s postbacks[], event name mapping (lead/purchase/reject/trash)
 - **StatisticsSettings** — timezone, allowed/leads/blocked column sets, custom tables[]
 
-Системная кампания **Traffic Back** (`id=0`) всегда существует, имеет неизменное имя и не может быть удалена. У неё нет Domains, Safe Page и Integration; обязательный последний flow **Default** имеет `system=trafficback_default` и на fresh install возвращает HTTP 200. Fallback-клики хранятся как обычные записи кампании 0 с `click_type=black`. Миграция переносит legacy URL, клики, настройки колонок и timezone; отдельная таблица `trafficback` после миграции удаляется.
+Системная кампания **Traffic Back** (`id=0`) всегда существует, имеет неизменное имя и не может быть удалена. У неё нет Domains, Safe Flows и Integration; обязательный последний flow **Default** имеет `system=trafficback_default` и на fresh install возвращает HTTP 200. Fallback-клики хранятся как обычные записи кампании 0 с `click_type=black`. Миграция переносит legacy URL, клики, настройки колонок и timezone; отдельная таблица `trafficback` после миграции удаляется. Legacy `white` и Domain-Specific настройки мигрируются в Safe Flows с Domain-фильтрами.
 
 ## База данных (SQLite)
 
@@ -136,6 +135,7 @@ code/
 - **campaigns** — id, name, settings (JSON)
 - **clicks** — один клик на проход по black-воронке (`userid`, `clickid`, `flow`, `path`, `step`, `params`, `cost`, `payout`, `status`)
 - **click_steps** — факт входа в конкретный шаг (`clickid`, `step`, `variant`, `time`, `mvt`)
+- **blocked** — Safe clicks (`campaign_id`, `flow`, `variant`, `reason`, параметры посетителя); участвует в сводной метрике `safe_clicks`
 - **common** — общие настройки (JSON)
 
 ## A/B тестирование

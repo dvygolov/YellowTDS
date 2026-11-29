@@ -47,30 +47,6 @@ class FlowsTest extends TestCase
         $this->assertEquals([], $flow->filters);
     }
 
-    // ── BlackSettings with flows ──
-
-    public function testBlackSettingsFlows(): void
-    {
-        $data = [
-            'jsconnect' => 'replace',
-            'jsbotdetection' => ['enabled' => false, 'events' => [], 'timeout' => 3, 'timezone' => ['min' => -12, 'max' => 12]],
-            'flows' => [
-                ['name' => 'F1', 'filters' => [], 'steps' => [
-                    ['action' => 'folder', 'folders' => [$this->folder('l1')], 'redirect' => ['urls' => [], 'type' => 302]]
-                ]],
-                ['name' => 'F2', 'filters' => [], 'steps' => [
-                    ['action' => 'folder', 'folders' => [$this->folder('p1', 100)], 'redirect' => ['urls' => [], 'type' => 302]],
-                    ['action' => 'redirect', 'folders' => [], 'redirect' => ['urls' => [['url' => 'https://x.com', 'label' => 'x.com', 'weight' => 100]], 'type' => 301]]
-                ]]
-            ]
-        ];
-        $bs = BlackSettings::fromArray($data);
-        $this->assertCount(2, $bs->flows);
-        $this->assertEquals('F1', $bs->flows[0]->name);
-        $this->assertEquals('F2', $bs->flows[1]->name);
-        $this->assertCount(2, $bs->flows[1]->steps);
-        $this->assertTrue($bs->flows[1]->steps[1]->isRedirect());
-    }
 
     // ── StepSettings defaults ──
 
@@ -465,24 +441,22 @@ class FlowsTest extends TestCase
         require_once __DIR__ . '/../../code/admin/campeditor.php';
 
         $input = [
-            'black' => [
-                'flows' => [[
-                    'name' => 'Flow',
-                    'steps' => [[
-                        'action' => 'folder',
-                        'folders' => [
-                            $this->folder('landing'),
-                            $this->folder('landing'),
-                        ],
-                        'redirect' => ['urls' => [], 'type' => 302],
-                    ]],
+            'flows' => [[
+                'name' => 'Flow',
+                'steps' => [[
+                    'action' => 'folder',
+                    'folders' => [
+                        $this->folder('landing'),
+                        $this->folder('landing'),
+                    ],
+                    'redirect' => ['urls' => [], 'type' => 302],
                 ]],
-            ],
+            ]],
         ];
 
         $this->assertStringContainsString(
             'cannot be added twice',
-            (string)normalize_flow_input($input, ['black' => ['flows' => []]])
+            (string)normalize_flow_input($input, ['flows' => []])
         );
     }
 

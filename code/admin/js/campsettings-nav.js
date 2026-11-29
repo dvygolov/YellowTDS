@@ -5,12 +5,11 @@ function loadTreeState() {
     try {
         var saved = JSON.parse(localStorage.getItem(storageKey) || '{}');
         return {
-            safePagesCollapsed: saved.safePagesCollapsed === true,
             flowsCollapsed: saved.flowsCollapsed === true,
             collapsedFlows: Array.isArray(saved.collapsedFlows) ? saved.collapsedFlows.filter(function (key) { return typeof key === 'string'; }) : []
         };
     } catch (error) {
-        return { safePagesCollapsed: false, flowsCollapsed: false, collapsedFlows: [] };
+        return { flowsCollapsed: false, collapsedFlows: [] };
     }
 }
 
@@ -47,18 +46,12 @@ function updateToggle(toggle, expanded, hasChildren, label) {
 
 function applyTreeState() {
     if (!sidebar) return;
-    var domainSpecificEnabled = !!document.querySelector('.white-scope-radio[value="true"]:checked');
-    var domainItems = Array.from(sidebar.querySelectorAll('.dws-nav-item'));
-    var hasDomainPages = domainSpecificEnabled && domainItems.length > 0;
-    var safePagesExpanded = !treeState.safePagesCollapsed;
-    updateToggle(sidebar.querySelector('[data-tree-toggle="safe-pages"]'), safePagesExpanded, hasDomainPages, 'domain-specific safe pages');
-    domainItems.forEach(function (domainItem) {
-        domainItem.hidden = !hasDomainPages || !safePagesExpanded;
-    });
 
     var flowItems = Array.from(sidebar.querySelectorAll('.flow-nav-item'));
     var rootExpanded = !treeState.flowsCollapsed;
     updateToggle(sidebar.querySelector('[data-tree-toggle="flows"]'), rootExpanded, flowItems.length > 0, 'flows');
+    var jsGateNav = sidebar.querySelector('.js-gate-nav-item');
+    if (jsGateNav) jsGateNav.hidden = !rootExpanded;
 
     flowItems.forEach(function (flowItem) {
         var flowKey = getFlowKey(flowItem);
@@ -74,13 +67,7 @@ function applyTreeState() {
 
 function expandTargetPath(targetId) {
     if (!sidebar) return;
-    if (/^sec-dws-/.test(targetId)) {
-        treeState.safePagesCollapsed = false;
-        saveTreeState();
-        applyTreeState();
-        return;
-    }
-    if (!/^sec-(flow-|step-)/.test(targetId)) return;
+    if (!/^sec-(flow-|step-|js-bot-detection)/.test(targetId)) return;
     treeState.flowsCollapsed = false;
     var stepMatch = targetId.match(/^sec-step-(.+)-(\d+)$/);
     if (stepMatch) {

@@ -53,6 +53,7 @@ class Db
         }
         if (!empty($cloSettings['dbConnection']) && is_file($this->dbPath)) {
             $this->ensure_schema_migrations();
+            $this->ensure_campaign_flow_migrations();
             $this->ensure_traffic_back_campaign();
         }
     }
@@ -68,6 +69,48 @@ class Db
         if (!in_array('referer', $columns, true)) {
             @$db->exec('ALTER TABLE clicks ADD COLUMN referer TEXT');
             $db->exec('CREATE INDEX IF NOT EXISTS idx_referer ON clicks (referer)');
+        }
+        $blockedColumns = [];
+        $result = $db->query('PRAGMA table_info(blocked)');
+        while ($row = $result->fetchArray(SQLITE3_ASSOC)) {
+            $blockedColumns[] = $row['name'];
+        }
+        foreach (['flow', 'variant'] as $column) {
+            if (!in_array($column, $blockedColumns, true)) {
+                @$db->exec('ALTER TABLE blocked ADD COLUMN ' . $column . ' TEXT');
+            }
+        }
+    }
+
+    private function ensure_campaign_flow_migrations(): void
+    {
+        $rows = $this->exec_read_query('SELECT id, settings FROM campaigns ORDER BY id ASC', []);
+        $changed = $this->immediate_transaction(function (SQLite3 $db) use ($rows): bool {
+            $changed = false;
+            foreach ($rows as $row) {
+                $settings = json_decode((string)($row['settings'] ?? ''), true);
+                if (!is_array($settings)) {
+                    throw new RuntimeException('Cannot migrate flows: invalid campaign settings JSON.');
+                }
+                $normalized = self::normalize_campaign_flow_settings(
+                    $settings,
+                    (int)$row['id'] === self::TRAFFIC_BACK_CAMPAIGN_ID
+                );
+                if ($normalized === $settings) {
+                    continue;
+                }
+                $statement = $db->prepare('UPDATE campaigns SET settings = :settings WHERE id = :id');
+                $statement->bindValue(':settings', json_encode($normalized, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), SQLITE3_TEXT);
+                $statement->bindValue(':id', (int)$row['id'], SQLITE3_INTEGER);
+                if ($statement->execute() === false) {
+                    throw new RuntimeException('Cannot migrate campaign flows: ' . $db->lastErrorMsg());
+                }
+                $changed = true;
+            }
+            return $changed;
+        });
+        if ($changed) {
+            $this->rebuild_runtime_cache();
         }
     }
 
@@ -615,6 +658,168 @@ class Db
         }
     }
 
+    public static function normalize_campaign_flow_settings(array $settings, bool $isTrafficBack = false): array
+    {
+        $hasUnifiedFlows = array_key_exists('flows', $settings);
+        $flows = $hasUnifiedFlows && is_array($settings['flows'])
+            ? $settings['flows']
+            : [];
+
+        if (!$hasUnifiedFlows) {
+            $safeFlows = [];
+            if (!$isTrafficBack && is_array($settings['white'] ?? null)) {
+                $white = $settings['white'];
+                $domainSpecific = !empty($white['domainfilter']['use'])
+                    && is_array($white['domainfilter']['domains'] ?? null)
+                    ? $white['domainfilter']['domains']
+                    : [];
+                foreach ($domainSpecific as $domainWhite) {
+                    if (!is_array($domainWhite)) {
+                        continue;
+                    }
+                    $domain = trim((string)($domainWhite['domain'] ?? $domainWhite['name'] ?? ''));
+                    if ($domain === '') {
+                        continue;
+                    }
+                    $safeFlows[] = self::legacy_safe_flow(
+                        $domainWhite,
+                        $white['filters'] ?? [],
+                        'Safe Page: ' . $domain,
+                        $domain
+                    );
+                }
+                $safeFlows[] = self::legacy_safe_flow($white, $white['filters'] ?? [], 'Safe Page');
+            }
+            $offerFlows = is_array($settings['black']['flows'] ?? null)
+                ? $settings['black']['flows']
+                : [];
+            $flows = array_merge($safeFlows, $offerFlows);
+        }
+
+        $safe = [];
+        $offer = [];
+        foreach ($flows as $flow) {
+            if (!is_array($flow)) {
+                continue;
+            }
+            $flow['type'] = ($flow['type'] ?? 'offer') === 'safe' ? 'safe' : 'offer';
+            if ($flow['type'] === 'safe') {
+                $safe[] = $flow;
+            } else {
+                $offer[] = $flow;
+            }
+        }
+        $settings['flows'] = array_merge($safe, $offer);
+        unset($settings['white'], $settings['black']['flows']);
+
+        if (!$hasUnifiedFlows && is_array($settings['statistics']['blocked'] ?? null)) {
+            $fields = array_map(
+                static fn(array $column): string => (string)($column['field'] ?? ''),
+                $settings['statistics']['blocked']
+            );
+            foreach (['flow', 'variant'] as $field) {
+                if (!in_array($field, $fields, true)) {
+                    $settings['statistics']['blocked'][] = ['field' => $field, 'width' => -1];
+                }
+            }
+        }
+        return $settings;
+    }
+
+    private static function legacy_safe_flow(
+        array $white,
+        array $filters,
+        string $name,
+        string $domain = ''
+    ): array {
+        if ($domain !== '') {
+            $domainRule = [
+                'id' => 'domain',
+                'field' => 'domain',
+                'type' => 'string',
+                'input' => 'text',
+                'operator' => 'in',
+                'value' => $domain,
+            ];
+            $filters = !empty($filters['rules']) && is_array($filters['rules'])
+                ? [
+                    'condition' => 'AND',
+                    'rules' => [$domainRule, $filters],
+                    'valid' => true,
+                ]
+                : ['condition' => 'AND', 'rules' => [$domainRule], 'valid' => true];
+        }
+        return [
+            'name' => $name,
+            'type' => 'safe',
+            'filters' => $filters,
+            'distribution' => 'equal',
+            'optimize_for' => 'Lead',
+            'optimize_mode' => 'funnels',
+            'steps' => [self::legacy_safe_step($white)],
+        ];
+    }
+
+    private static function legacy_safe_step(array $white): array
+    {
+        $loadMode = is_array($white['loadmode'] ?? null) ? $white['loadmode'] : [];
+        $folders = [];
+        foreach (($white['folders'] ?? []) as $folder) {
+            $name = trim((string)$folder);
+            if ($name === '') {
+                continue;
+            }
+            $mode = (string)($loadMode[$name] ?? 'base');
+            $folders[] = [
+                'name' => $name,
+                'loadtype' => in_array($mode, ['base', 'rewrite', 'direct'], true) ? $mode : 'base',
+                'weight' => 0,
+                'mvt' => ['enabled' => false, 'tests' => []],
+            ];
+        }
+        $redirects = [];
+        foreach (($white['redirect']['urls'] ?? []) as $redirect) {
+            $url = trim((string)$redirect);
+            if ($url === '') {
+                continue;
+            }
+            $host = (string)(parse_url($url, PHP_URL_HOST) ?: 'redirect');
+            $redirects[] = [
+                'url' => $url,
+                'label' => preg_replace('/^www\./', '', $host),
+                'weight' => 0,
+            ];
+        }
+        $curls = [];
+        foreach (($white['curls'] ?? []) as $curl) {
+            $url = trim((string)$curl);
+            if ($url === '') {
+                continue;
+            }
+            $curls[] = [
+                'url' => $url,
+                'label' => $url,
+                'loadtype' => ($loadMode[$url] ?? '') === 'direct' ? 'direct' : 'rewrite',
+                'weight' => 0,
+            ];
+        }
+        $errorCodes = array_values(array_filter(array_map(
+            'intval',
+            is_array($white['errorcodes'] ?? null) ? $white['errorcodes'] : []
+        ), static fn(int $code): bool => $code >= 100 && $code <= 599));
+        return [
+            'action' => (string)($white['action'] ?? 'error'),
+            'folders' => $folders,
+            'redirect' => [
+                'urls' => $redirects,
+                'type' => (int)($white['redirect']['type'] ?? 302),
+            ],
+            'curls' => $curls,
+            'errorcode' => $errorCodes[0] ?? 200,
+            'errorcodes' => $errorCodes,
+        ];
+    }
+
     private static function default_traffic_back_step(string $redirectUrl = ''): array
     {
         if (trim($redirectUrl) !== '') {
@@ -646,7 +851,7 @@ class Db
     {
         return [
             'name' => 'Default',
-            'filters' => [],
+            'type' => 'offer',
             'distribution' => 'equal',
             'optimize_for' => 'Lead',
             'optimize_mode' => 'funnels',
@@ -657,15 +862,14 @@ class Db
 
     public static function normalize_traffic_back_settings(array $settings): array
     {
-        $defaults = json_decode((string)file_get_contents(__DIR__ . '/default.json'), true);
+        $settings = self::normalize_campaign_flow_settings($settings, true);
         $settings['domains'] = [];
-        $settings['white'] = $defaults['white'];
         $settings['black']['jsbotdetection']['enabled'] = false;
 
         $flows = [];
         $defaultFlow = null;
-        foreach ((array)($settings['black']['flows'] ?? []) as $flow) {
-            if (!is_array($flow)) {
+        foreach ($settings['flows'] as $flow) {
+            if ($flow['type'] === 'safe') {
                 continue;
             }
             if (($flow['system'] ?? null) === self::TRAFFIC_BACK_DEFAULT_FLOW && $defaultFlow === null) {
@@ -677,13 +881,14 @@ class Db
         }
 
         $defaultFlow ??= self::default_traffic_back_flow();
+        $defaultFlow['type'] = 'offer';
         $defaultFlow['filters'] = [];
         $defaultFlow['system'] = self::TRAFFIC_BACK_DEFAULT_FLOW;
         if (!is_array($defaultFlow['steps'] ?? null) || $defaultFlow['steps'] === []) {
             $defaultFlow['steps'] = [self::default_traffic_back_step()];
         }
         $flows[] = $defaultFlow;
-        $settings['black']['flows'] = $flows;
+        $settings['flows'] = $flows;
 
         return $settings;
     }
@@ -745,7 +950,7 @@ class Db
                 }
                 $settings = $defaults;
                 $settings['apikey'] = $this->generate_api_key();
-                $settings['black']['flows'] = [self::default_traffic_back_flow($legacyUrl)];
+                $settings['flows'] = [self::default_traffic_back_flow($legacyUrl)];
                 if (isset($common['statistics']['trafficBack'])) {
                     $settings['statistics']['allowed'] = $common['statistics']['trafficBack'];
                 }
@@ -941,7 +1146,7 @@ class Db
 
     public function get_clicks_paginated(string $filter, int $startdate, int $enddate, ?int $campId, int $page, int $size, string $sortField = 'time', string $sortDir = 'desc', array $filters = [], array $paramColumns = [], string $searchTerm = ''): array
     {
-        $allowedSort = ['id','time','ip','country','lang','os','osver','client','clientver','device','brand','model','isp','ua','userid','clickid','flow','path','step','status','payout','reason'];
+        $allowedSort = ['id','time','ip','country','lang','os','osver','client','clientver','device','brand','model','isp','ua','userid','clickid','flow','variant','path','step','status','payout','reason'];
         // Support sorting by param.* fields via json_extract
         $sortExpr = 'time';
         if (in_array($sortField, $allowedSort)) {
@@ -973,7 +1178,7 @@ class Db
                 break;
         }
         $tableFilterFields = match ($table) {
-            'blocked' => ['country', 'lang', 'os', 'osver', 'brand', 'model', 'device', 'isp', 'client', 'clientver', 'reason'],
+            'blocked' => ['country', 'lang', 'os', 'osver', 'brand', 'model', 'device', 'isp', 'client', 'clientver', 'flow', 'variant', 'reason'],
             default => ['country', 'lang', 'os', 'osver', 'brand', 'model', 'device', 'isp', 'client', 'clientver', 'flow', 'step', 'path', 'status'],
         };
 
@@ -1109,6 +1314,9 @@ class Db
             switch ($field) {
                 case 'clicks':
                     $selectParts[] = 'SUM(is_click) AS clicks';
+                    break;
+                case 'safe_clicks':
+                    $selectParts[] = 'SUM(is_safe_click) AS safe_clicks';
                     break;
                 case 'uniques':
                     $selectParts[] = "CASE WHEN SUM(is_click) = SUM(CASE WHEN is_click = 1 AND unique_flags IS NOT NULL THEN 1 ELSE 0 END) THEN COALESCE(SUM(CASE WHEN is_click = 1 AND (unique_flags & 2) != 0 THEN 1 ELSE 0 END), 0) ELSE NULL END AS uniques";
@@ -1419,7 +1627,7 @@ class Db
                    {$clickMvt} AS mvt_data,
                    c.path, c.status, c.params, c.unique_flags, c.clickid, c.step AS attribution_step,
                    c.time AS stat_time,
-                   1 AS is_click, 0 AS is_conversion, 0 AS is_initial,
+                   1 AS is_click, 0 AS is_safe_click, 0 AS is_conversion, 0 AS is_initial,
                    c.cost AS click_cost, 0.0 AS conversion_payout,
                    {$clickCurrentStatus} AS metric_status, 0 AS status_occurrence,
                    {$clickCurrentFlag} AS current_status_event
@@ -1431,13 +1639,24 @@ class Db
                    {$conversionMvt} AS mvt_data,
                    c.path, c.status, c.params, NULL AS unique_flags, c.clickid, cv.step AS attribution_step,
                    {$conversionStatTime} AS stat_time,
-                   0 AS is_click, 1 AS is_conversion, cv.is_initial,
+                   0 AS is_click, 0 AS is_safe_click, 1 AS is_conversion, cv.is_initial,
                    0.0 AS click_cost, cv.payout AS conversion_payout,
                    cv.status AS metric_status, cv.status_occurrence,
                    {$conversionCurrentFlag} AS current_status_event
             FROM conversions cv
             INNER JOIN clicks c ON c.clickid = cv.clickid{$conversionStepJoin}
             WHERE cv.campaign_id = :sourceConversionCampId
+            UNION ALL
+            SELECT b.id, b.campaign_id, b.country, b.lang, b.os, b.osver, b.brand, b.model, b.device,
+                   b.isp, b.client, b.clientver, NULL AS referer, b.flow, 0 AS step, b.variant AS landing,
+                   '{}' AS mvt_data,
+                   '[]' AS path, NULL AS status, b.params, NULL AS unique_flags, '' AS clickid, 0 AS attribution_step,
+                   b.time AS stat_time,
+                   0 AS is_click, 1 AS is_safe_click, 0 AS is_conversion, 0 AS is_initial,
+                   0.0 AS click_cost, 0.0 AS conversion_payout,
+                   NULL AS metric_status, 0 AS status_occurrence, 0 AS current_status_event
+            FROM blocked b
+            WHERE b.campaign_id = :sourceCampId
         ) SELECT %s
         FROM stats_source c
         WHERE campaign_id = :campid AND stat_time BETWEEN :startDate AND :endDate";
@@ -2121,11 +2340,13 @@ class Db
         }
     }
 
-    public function add_white_click($data, $reason, $campId): bool
+    public function add_white_click($data, $reason, $campId, ?string $flow = null, ?string $variant = null): bool
     {
         $click = $this->prepare_click_data($data, $campId);
         $click['reason'] = $reason;
-        $query = "INSERT INTO blocked (campaign_id, time, ip, country, lang, os, osver, brand, model, isp, client, clientver, ua, reason, params) VALUES (:campaign_id, :time, :ip, :country, :lang, :os, :osver, :brand, :model, :isp, :client, :clientver, :ua, :reason, :params)";
+        $click['flow'] = $flow ?? '';
+        $click['variant'] = $variant ?? '';
+        $query = "INSERT INTO blocked (campaign_id, time, ip, country, lang, os, osver, brand, model, isp, client, clientver, ua, reason, flow, variant, params) VALUES (:campaign_id, :time, :ip, :country, :lang, :os, :osver, :brand, :model, :isp, :client, :clientver, :ua, :reason, :flow, :variant, :params)";
         return $this->add_click($query, $click);
     }
 
@@ -3093,10 +3314,6 @@ class Db
             return false;
         }
         $settings['domains'] = [];
-        if (is_array($settings['white']['domainfilter'] ?? null)) {
-            $settings['white']['domainfilter']['use'] = false;
-            $settings['white']['domainfilter']['domains'] = [];
-        }
         $settingsJson = json_encode($settings, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         if ($settingsJson === false) {
             return false;
@@ -3223,6 +3440,7 @@ class Db
         bool $validateDomains = true
     ): bool
     {
+        $settings = self::normalize_campaign_flow_settings($settings, $id === self::TRAFFIC_BACK_CAMPAIGN_ID);
         if ($id === self::TRAFFIC_BACK_CAMPAIGN_ID) {
             $settings = self::normalize_traffic_back_settings($settings);
         }
@@ -3325,7 +3543,7 @@ class Db
         $query = "WITH stats_source AS (
             SELECT c.campaign_id, c.country, c.lang, c.os, c.osver, c.brand, c.model, c.device,
                    c.isp, c.client, c.clientver, c.flow, c.step, c.path, c.status, c.params,
-                   c.unique_flags, c.clickid, c.time AS stat_time, 1 AS is_click, 0 AS is_conversion,
+                   c.unique_flags, c.clickid, c.time AS stat_time, 1 AS is_click, 0 AS is_safe_click, 0 AS is_conversion,
                    0 AS is_initial, c.cost AS click_cost, 0.0 AS conversion_payout,
                    {$clickCurrentStatus} AS metric_status, 0 AS status_occurrence,
                    {$clickCurrentFlag} AS current_status_event
@@ -3333,11 +3551,18 @@ class Db
             UNION ALL
             SELECT c.campaign_id, c.country, c.lang, c.os, c.osver, c.brand, c.model, c.device,
                    c.isp, c.client, c.clientver, c.flow, c.step, c.path, c.status, c.params,
-                   NULL AS unique_flags, c.clickid, {$conversionStatTime} AS stat_time, 0 AS is_click, 1 AS is_conversion,
+                   NULL AS unique_flags, c.clickid, {$conversionStatTime} AS stat_time, 0 AS is_click, 0 AS is_safe_click, 1 AS is_conversion,
                    cv.is_initial, 0.0 AS click_cost, cv.payout AS conversion_payout,
                    cv.status AS metric_status, cv.status_occurrence,
                    {$conversionCurrentFlag} AS current_status_event
             FROM conversions cv INNER JOIN clicks c ON c.clickid = cv.clickid
+            UNION ALL
+            SELECT b.campaign_id, b.country, b.lang, b.os, b.osver, b.brand, b.model, b.device,
+                   b.isp, b.client, b.clientver, b.flow, 0 AS step, '[]' AS path, NULL AS status, b.params,
+                   NULL AS unique_flags, '' AS clickid, b.time AS stat_time, 0 AS is_click, 1 AS is_safe_click, 0 AS is_conversion,
+                   0 AS is_initial, 0.0 AS click_cost, 0.0 AS conversion_payout,
+                   NULL AS metric_status, 0 AS status_occurrence, 0 AS current_status_event
+            FROM blocked b
         )
         SELECT cmp.id, cmp.name, $selectClause
         FROM campaigns cmp

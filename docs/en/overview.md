@@ -4,7 +4,7 @@
 
 YellowTDS is a PHP traffic distribution and routing system. It decides which scenario should be applied to each request:
 
-- Safe Page
+- Safe Flows
 - offer funnel
 - the Default flow of the **Traffic Back** system campaign
 
@@ -14,7 +14,7 @@ The system stores click, lead, payout, event, and campaign data in SQLite and ex
 
 - campaign
 - campaign domains
-- Safe Page settings
+- Safe Flow settings
 - flow settings
 - flow
 - step

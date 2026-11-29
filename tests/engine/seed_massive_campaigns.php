@@ -259,7 +259,7 @@ for ($ci = 0; $ci < $campaignCount; $ci++) {
     ];
     $settings['saveuserflow'] = false;
     $settings['apikey'] = generate_api_key();
-    $settings['black']['flows'] = $flowSettings;
+    $settings['flows'] = array_merge(array_slice($settings['flows'], 0, 1), $flowSettings);
 
     $settingsJson = json_encode($settings, JSON_UNESCAPED_SLASHES);
     if ($settingsJson === false) {
