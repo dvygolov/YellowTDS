@@ -135,6 +135,16 @@ export function buildStepSection(fi, si, flowName, flowType = 'offer') {
         var errorAddButton = section.querySelector('[data-role="safe-error-add"]');
         if (errorAddButton) errorAddButton.hidden = false;
     }
+    if (section && flowType === 'safe') {
+        var inline = document.createElement('div');
+        inline.className = 'step-section safe-action-inline';
+        inline.dataset.flowIndex = fi;
+        inline.dataset.stepIndex = si;
+        inline.dataset.flowType = flowType;
+        inline.innerHTML = section.innerHTML;
+        frag.replaceChild(inline, section);
+        inline.querySelector('.flow-section-title')?.remove();
+    }
     return frag;
 }
 
@@ -363,7 +373,7 @@ export function buildFlowSection(fi, flowName, flowType = 'offer') {
     if (title) title.innerHTML = '<i class="bi ' + (flowType === 'safe' ? 'bi-shield-check' : 'bi-diagram-2') + '" aria-hidden="true"></i> ' + flowName;
     if (flowType === 'safe') {
         frag.querySelector('.flow-distribution-group')?.remove();
-        frag.querySelector('.flow-add-step')?.remove();
+        frag.querySelector('.flow-steps-group')?.remove();
     }
 
     return frag;

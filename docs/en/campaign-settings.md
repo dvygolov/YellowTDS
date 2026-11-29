@@ -41,9 +41,9 @@ On save, YellowTDS automatically writes `caching/runtime/domains.php` and the co
 
 This section combines Safe Flows, the fixed **JS Bot Detection** gate, and regular offer flows. Routing order is Safe Flows → JS gate → offer flows → **Traffic Back**. The first matching flow wins; empty filters are a catch-all.
 
-**Add Safe Flow** creates a safe route with one terminal Safe action. **Add Flow** creates an offer funnel with steps, distribution, and Thompson Sampling. Safe Flows and offer flows can be reordered only within their own group, while the JS gate remains between them. A campaign without Safe Flows disables the safe branch without another switch. See [Safe Flows](white-settings.md).
+**Add Safe Flow** creates a safe route whose filters and Safe action are edited on one page without Steps. **Add Flow** creates an offer funnel with steps, distribution, and Thompson Sampling. Safe Flows and offer flows can be reordered only within their own group, while the JS gate remains between them. A campaign without Safe Flows disables the safe branch without another switch. See [Safe Flows](white-settings.md).
 
-**Save user path (Sticky)** reuses step variants when a visitor returns, but flow matching still runs on every visit. JS Bot Detection is configured in its own gate section, with dependent fields shown only while enabled.
+**Save user path (Sticky)** reuses step variants when a visitor returns, but flow matching still runs on every visit. The **JS Bot Detection** switch sits directly below it. Only while enabled does the gate appear in the flow list and its settings entry appear in the sidebar. That section configures timeout, tests, and timezone without a duplicate enable switch.
 
 Use the `−/+` control beside **Flows** to collapse or expand the whole tree. The same control beside an individual flow affects only its steps. Tree state is saved per campaign.
 

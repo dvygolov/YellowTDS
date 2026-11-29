@@ -21,6 +21,8 @@ The first flow with matching filters wins. Empty filters are a catch-all, so an 
 
 **Add Safe Flow** inserts a flow at the end of the safe group. Safe Flows can be reordered only within that group; the JS gate and offer flows remain below it. A shield icon identifies Safe Flows in both the overview and the sidebar.
 
+The **JS Bot Detection** switch is under **Flows**, immediately below **Save user path (Sticky)**. While Off, the gate and its settings entry are hidden. When enabled, the fixed gate appears in the flow list and its settings entry appears in the sidebar; only check settings are shown there, without a duplicate switch.
+
 ![Safe Flows and the fixed JS gate](../assets/screenshots/campaign-safe-flows.png)
 
 ## Safe Action
@@ -31,6 +33,8 @@ Each Safe Flow contains exactly one terminal action:
 - **Load website(s) using CURL**;
 - **Redirect(s)**;
 - **HTTP response**.
+
+The Safe action is edited directly inside its Safe Flow. There are no Steps, Step 1 page, or nested action editor.
 
 Multiple folders, URLs, or HTTP codes can be configured, and YellowTDS selects a variant using the same behavior previously provided by Safe Page. Multi-step funnels, Thompson Sampling, MVT, uniqueness, and conversion-cap filters are not available in Safe Flows.
 

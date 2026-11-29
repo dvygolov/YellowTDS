@@ -4,22 +4,7 @@
         <h3><i class="bi bi-lightning-charge" aria-hidden="true"></i> JS Bot Detection</h3>
         <p>Fixed gate between Safe Flows and offer flows. Passed visitors continue to the first matching offer flow.</p>
     </div>
-    <div class="campaign-setting-row">
-        <div class="campaign-setting-label">
-            <i class="bi bi-info-circle admin-info-icon setting-help-icon" tabindex="0" role="img" aria-label="Runs browser-side checks before offer flow routing. Failed checks are recorded as Safe clicks with JS Bot Detection attribution." data-tooltip="Runs browser-side checks before offer flow routing. Failed checks are recorded as Safe clicks with JS Bot Detection attribution."></i>
-            <span>Enable JS Bot Detection</span>
-        </div>
-        <input type="hidden" id="js-bot-detection-value" name="black.jsbotdetection.enabled" value="<?= $jbd->enabled ? 'true' : 'false' ?>" />
-        <label class="campaign-switch" for="js-bot-detection-toggle">
-            <input type="checkbox" id="js-bot-detection-toggle" class="campaign-switch-input" data-value-target="js-bot-detection-value" data-controls="jbd-settings" aria-label="Enable JS Bot Detection" aria-controls="jbd-settings" <?= $jbd->enabled ? 'checked' : '' ?> />
-            <span class="campaign-switch-track" aria-hidden="true">
-                <span class="campaign-switch-option campaign-switch-option-off">Off</span>
-                <span class="campaign-switch-option campaign-switch-option-on">On</span>
-                <span class="campaign-switch-thumb"></span>
-            </span>
-        </label>
-    </div>
-    <div id="jbd-settings" class="campaign-dependent-settings" <?= $jbd->enabled ? '' : 'hidden' ?>>
+    <div id="jbd-settings" class="campaign-dependent-settings">
         <div class="form-group-inner">
             <div class="row">
                 <div class="col-lg-3"><label class="login2 pull-left pull-left-pro">Timeout (msec):</label></div>

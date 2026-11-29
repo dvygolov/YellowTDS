@@ -21,6 +21,8 @@ Safe Flow определяет действие для трафика, кото�
 
 Кнопка **Add Safe Flow** создаёт новый поток в конце safe-группы. Safe Flows можно перетаскивать только среди других Safe Flows; JS gate и offer flows остаются ниже. Щит обозначает Safe Flow и в списке, и в боковом меню.
 
+Переключатель **JS Bot Detection** находится в разделе **Flows**, сразу под **Save user path (Sticky)**. При Off gate и пункт его настройки скрыты. При On появляются фиксированный gate в общем списке и пункт настройки в боковом меню; внутри доступны только параметры проверок, без второго переключателя.
+
 ![Safe Flows и фиксированный JS gate](../assets/screenshots/campaign-safe-flows.png)
 
 ## Safe action
@@ -31,6 +33,8 @@ Safe Flow определяет действие для трафика, кото�
 - **Load website(s) using CURL**;
 - **Redirect(s)**;
 - **HTTP response**.
+
+Safe action редактируется прямо на странице своего Safe Flow. Отдельных Steps, страницы Step 1 и вложенного редактора нет.
 
 Можно задать несколько папок, URL или HTTP-кодов — YellowTDS выбирает вариант по тем же правилам, что раньше для Safe Page. Многошаговые воронки, Thompson Sampling, MVT, uniqueness и conversion-cap фильтры в Safe Flows не используются.
 

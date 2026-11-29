@@ -377,19 +377,8 @@ export function handleAddFlow(flowType = 'offer') {
     }
 
     if (flowType === 'safe') {
-        document.getElementById('steps-list-' + fi).appendChild(buildStepListRow(fi, 0, flowType));
-        var stepNav = document.createElement('li');
-        stepNav.className = 'step-nav-item';
-        stepNav.dataset.flowIndex = fi;
-        stepNav.dataset.stepIndex = 0;
-        var stepNavLink = document.createElement('a');
-        stepNavLink.href = '#sec-step-' + fi + '-0';
-        stepNavLink.textContent = 'Safe action';
-        stepNav.appendChild(stepNavLink);
-        flowNavItem.insertAdjacentElement('afterend', stepNav);
         var stepFrag = buildStepSection(fi, 0, flowName, flowType);
-        var nextSection = findInsertPointForStep(fi);
-        if (nextSection) nextSection.parentNode.insertBefore(stepFrag, nextSection);
+        document.getElementById('sec-flow-' + fi).appendChild(stepFrag);
     }
 
     initializeStepSortable(fi);

@@ -17,7 +17,8 @@ import {
     handleAddFlow,
     handleRedirectUrlChange
 } from './handlers.js?v=16072603';
-import { initializeFlowReordering } from './reordering.js?v=16072602';
+import { initializeFlowReordering, syncFlowOrder } from './reordering.js?v=16072602';
+import { initializeJsGateToggle } from './gate.js';
 import { initializeMvtPanels, handleMvtClick, handleMvtChange } from './mvt.js';
 
 // ── Window exports for backward compat with inline scripts ──
@@ -78,6 +79,7 @@ document.addEventListener('input', function (e) {
 initFlowCounter();
 initializeFlowReordering();
 initializeMvtPanels();
+initializeJsGateToggle(syncFlowOrder);
 
 // ── Add Flow button ──
 var addFlowBtn = document.getElementById('add-flow-btn');

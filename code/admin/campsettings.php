@@ -6,6 +6,7 @@ require_once __DIR__ . '/../paths.php';
 require_once __DIR__ . '/../abtest.php';
 global $c, $db, $campId;
 $isTrafficBack = (int)$campId === Db::TRAFFIC_BACK_CAMPAIGN_ID;
+$jsGateEnabled = !$isTrafficBack && $c->black->jsBotDetection->enabled;
 ?>
 <!doctype html>
 <html lang="en">
@@ -43,18 +44,18 @@ $isTrafficBack = (int)$campId === Db::TRAFFIC_BACK_CAMPAIGN_ID;
                         <a href="#sec-flows"<?= $isTrafficBack ? ' class="active"' : '' ?>><i class="bi bi-diagram-3 campaign-nav-icon" aria-hidden="true"></i>Flows</a>
                     </li>
                     <?php $jsGateNavRendered = false; foreach ($c->flows as $fi => $flow) { ?>
-                    <?php if (!$flow->isSafe() && !$jsGateNavRendered && !$isTrafficBack) { $jsGateNavRendered = true; ?>
+                    <?php if (!$flow->isSafe() && !$jsGateNavRendered && $jsGateEnabled) { $jsGateNavRendered = true; ?>
                     <li class="js-gate-nav-item"><a href="#sec-js-bot-detection"><i class="bi bi-lightning-charge campaign-nav-icon" aria-hidden="true"></i>JS Bot Detection</a></li>
                     <?php } ?>
                     <li class="flow-nav-item nav-tree-parent" data-flow-index="<?= $fi ?>" data-flow-key="<?= htmlspecialchars($flow->name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" data-flow-type="<?= $flow->type ?>">
                         <button type="button" class="campaign-nav-toggle" data-tree-toggle="steps" aria-expanded="true" aria-label="Collapse steps for <?= htmlspecialchars($flow->name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" title="Collapse steps"><i class="bi bi-dash-square" aria-hidden="true"></i></button>
                         <a href="#sec-flow-<?= $fi ?>"><i class="bi <?= $flow->isSafe() ? 'bi-shield-check' : 'bi-diagram-2' ?> campaign-nav-icon" aria-hidden="true"></i><?= htmlspecialchars($flow->name) ?></a>
                     </li>
-                    <?php foreach ($flow->steps as $si => $step) { ?>
-                    <li class="step-nav-item" data-flow-index="<?= $fi ?>" data-step-index="<?= $si ?>"><a href="#sec-step-<?= $fi ?>-<?= $si ?>"><?= $flow->isSafe() ? 'Safe action' : 'Step ' . ($si + 1) ?></a></li>
+                    <?php if (!$flow->isSafe()) foreach ($flow->steps as $si => $step) { ?>
+                    <li class="step-nav-item" data-flow-index="<?= $fi ?>" data-step-index="<?= $si ?>"><a href="#sec-step-<?= $fi ?>-<?= $si ?>">Step <?= $si + 1 ?></a></li>
                     <?php } ?>
                     <?php } ?>
-                    <?php if (!$jsGateNavRendered && !$isTrafficBack) { ?>
+                    <?php if (!$jsGateNavRendered && $jsGateEnabled) { ?>
                     <li class="js-gate-nav-item"><a href="#sec-js-bot-detection"><i class="bi bi-lightning-charge campaign-nav-icon" aria-hidden="true"></i>JS Bot Detection</a></li>
                     <?php } ?>
                     <li><a href="#sec-conversions"><i class="bi bi-bullseye campaign-nav-icon" aria-hidden="true"></i>Conversions</a></li>
@@ -103,7 +104,7 @@ $isTrafficBack = (int)$campId === Db::TRAFFIC_BACK_CAMPAIGN_ID;
                 <p>Drag flows within their type. Empty filters = catch-all. A campaign without Safe Flows sends traffic directly to the JS gate and offer flows.</p>
                 <div id="flows-list">
                 <?php $jsGateListRendered = false; foreach ($c->flows as $fi => $flow) { $isDefaultFlow = $isTrafficBack && $flow->isTrafficBackDefault; ?>
-                    <?php if (!$flow->isSafe() && !$jsGateListRendered && !$isTrafficBack) { $jsGateListRendered = true; ?>
+                    <?php if (!$flow->isSafe() && !$jsGateListRendered && $jsGateEnabled) { $jsGateListRendered = true; ?>
                     <div class="js-gate-list-row" data-js-gate>
                         <i class="bi bi-lightning-charge flow-type-icon" aria-hidden="true"></i>
                         <a href="#sec-js-bot-detection">JS Bot Detection</a>
@@ -120,7 +121,7 @@ $isTrafficBack = (int)$campId === Db::TRAFFIC_BACK_CAMPAIGN_ID;
                         <?php } ?>
                     </div>
                 <?php } ?>
-                    <?php if (!$jsGateListRendered && !$isTrafficBack) { ?>
+                    <?php if (!$jsGateListRendered && $jsGateEnabled) { ?>
                     <div class="js-gate-list-row" data-js-gate>
                         <i class="bi bi-lightning-charge flow-type-icon" aria-hidden="true"></i>
                         <a href="#sec-js-bot-detection">JS Bot Detection</a>
@@ -142,6 +143,21 @@ $isTrafficBack = (int)$campId === Db::TRAFFIC_BACK_CAMPAIGN_ID;
                 <input type="hidden" id="save-user-flow-value" name="saveuserflow" value="<?= $c->saveUserFlow ? 'true' : 'false' ?>" />
                 <label class="campaign-switch" for="save-user-flow-toggle">
                     <input type="checkbox" id="save-user-flow-toggle" class="campaign-switch-input" data-value-target="save-user-flow-value" aria-label="Save user path" <?= $c->saveUserFlow ? 'checked' : '' ?> />
+                    <span class="campaign-switch-track" aria-hidden="true">
+                        <span class="campaign-switch-option campaign-switch-option-off">Off</span>
+                        <span class="campaign-switch-option campaign-switch-option-on">On</span>
+                        <span class="campaign-switch-thumb"></span>
+                    </span>
+                </label>
+            </div>
+            <div class="campaign-setting-row campaign-setting-row-separated">
+                <div class="campaign-setting-label">
+                    <i class="bi bi-info-circle admin-info-icon setting-help-icon" tabindex="0" role="img" aria-label="Runs browser checks between Safe Flows and offer flows. Enable it to show the gate and configure its tests." data-tooltip="Runs browser checks between Safe Flows and offer flows. Enable it to show the gate and configure its tests."></i>
+                    <span>JS Bot Detection</span>
+                </div>
+                <input type="hidden" id="js-bot-detection-value" name="black.jsbotdetection.enabled" value="<?= $jsGateEnabled ? 'true' : 'false' ?>" />
+                <label class="campaign-switch" for="js-bot-detection-toggle">
+                    <input type="checkbox" id="js-bot-detection-toggle" class="campaign-switch-input" data-value-target="js-bot-detection-value" data-js-gate-toggle aria-label="Enable JS Bot Detection" <?= $jsGateEnabled ? 'checked' : '' ?> />
                     <span class="campaign-switch-track" aria-hidden="true">
                         <span class="campaign-switch-option campaign-switch-option-off">Off</span>
                         <span class="campaign-switch-option campaign-switch-option-on">On</span>
@@ -262,6 +278,7 @@ $isTrafficBack = (int)$campId === Db::TRAFFIC_BACK_CAMPAIGN_ID;
             </div>
             </div>
 
+            <?php if (!$flow->isSafe()) { ?>
             <?php $hasTerminalStep = false; foreach ($flow->steps as $s) { if (in_array($s->action, ['curl', 'redirect', 'error'], true)) { $hasTerminalStep = true; break; } } ?>
             <div class="flow-group">
             <span class="flow-group-title">Steps</span>
@@ -296,11 +313,14 @@ $isTrafficBack = (int)$campId === Db::TRAFFIC_BACK_CAMPAIGN_ID;
             </div>
             <?php } ?>
             </div>
-            </section>
+            <?php } ?>
+            <?php if (!$flow->isSafe()) { ?></section><?php } ?>
 
             <?php $lastSi = count($flow->steps) - 1; foreach ($flow->steps as $si => $step) { $isLast = ($si === $lastSi); ?>
-            <section id="sec-step-<?= $fi ?>-<?= $si ?>" class="camp-section step-section" data-flow-index="<?= $fi ?>" data-step-index="<?= $si ?>" data-flow-type="<?= $flow->type ?>">
-            <h5 class="flow-section-title"><?= htmlspecialchars($flow->name) ?> &rsaquo; <?= $flow->isSafe() ? 'Safe action' : 'Step ' . ($si + 1) ?></h5>
+            <?php if ($flow->isSafe()) { ?><div class="step-section safe-action-inline" data-flow-index="<?= $fi ?>" data-step-index="<?= $si ?>" data-flow-type="safe"><?php } else { ?>
+            <section id="sec-step-<?= $fi ?>-<?= $si ?>" class="camp-section step-section" data-flow-index="<?= $fi ?>" data-step-index="<?= $si ?>" data-flow-type="offer">
+            <h5 class="flow-section-title"><?= htmlspecialchars($flow->name) ?> &rsaquo; Step <?= $si + 1 ?></h5>
+            <?php } ?>
 
             <div class="flow-group">
             <span class="flow-group-title">Action</span>
@@ -426,7 +446,7 @@ $isTrafficBack = (int)$campId === Db::TRAFFIC_BACK_CAMPAIGN_ID;
             </div></div>
             <?php } ?>
             </div>
-            </section>
+            <?php if ($flow->isSafe()) { ?></div></section><?php } else { ?></section><?php } ?>
             <?php } ?>
             <?php } ?>
             <?php if (!$jsGateSectionRendered && !$isTrafficBack) { include __DIR__ . '/jsbotdetection.php'; } ?>
@@ -1502,7 +1522,7 @@ $isTrafficBack = (int)$campId === Db::TRAFFIC_BACK_CAMPAIGN_ID;
                 <label class="ywb-radio-label"><input type="radio" value="separate" name="flow___FI___optimize_mode" class="flow-optimize-mode" data-fi="__FI__" /> Separate (independent per step)</label>
             </div></div></div></div>
 
-        <div class="flow-group"><span class="flow-group-title">Steps</span>
+        <div class="flow-group flow-steps-group"><span class="flow-group-title">Steps</span>
         <div id="steps-list-__FI__" class="steps-list"></div>
         <div style="margin-top:10px;">
             <a href="javascript:void(0)" class="btn btn-primary campaign-action-btn flow-add-step" data-fi="__FI__"><i class="bi bi-plus-circle"></i> Add Step</a>

@@ -76,7 +76,7 @@ export function syncFlowOrder() {
             }
             var flowSection = document.getElementById('sec-flow-' + fi);
             if (flowSection) scriptsSection.parentNode.insertBefore(flowSection, scriptsSection);
-            document.querySelectorAll('.step-section[data-flow-index="' + fi + '"]').forEach(function (section) {
+            if (row.dataset.flowType === 'offer') document.querySelectorAll('.step-section[data-flow-index="' + fi + '"]').forEach(function (section) {
                 scriptsSection.parentNode.insertBefore(section, scriptsSection);
             });
         });
