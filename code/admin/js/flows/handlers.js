@@ -1,8 +1,8 @@
-import { getFlowDist, redistributeWeights, redistributeWeightsAfterDelete } from './weights.js?v=16072602';
-import { buildFolderRow, buildRedirectRow, buildCurlRow, buildErrorRow, buildFlowSection, buildStepSection, buildStepListRow, renumberSteps, updateStepListInfo, updateAllStepListInfo, updateStepControls } from './templates.js?v=16072603';
-import { openFolderPicker } from './folder-picker.js?v=16072603';
-import { handleZipUpload } from './zip-upload.js?v=16072602';
-import { initializeStepSortable } from './reordering.js?v=16072602';
+import { getFlowDist, redistributeWeights, redistributeWeightsAfterDelete } from 'flows/weights';
+import { buildFolderRow, buildRedirectRow, buildCurlRow, buildErrorRow, buildFlowSection, buildStepSection, buildStepListRow, renumberSteps, updateStepListInfo, updateAllStepListInfo, updateStepControls } from 'flows/templates';
+import { openFolderPicker } from 'flows/folder-picker';
+import { handleZipUpload } from 'flows/zip-upload';
+import { initializeStepSortable } from 'flows/reordering';
 
 // ── State ──
 var flowCounter = 0;

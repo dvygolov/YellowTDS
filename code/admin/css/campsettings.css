@@ -567,6 +567,12 @@
     display: none !important;
 }
 
+.js-gate-section .campaign-dependent-settings {
+    margin-left: 0;
+    padding-left: 0;
+    border-left: 0;
+}
+
 /* Primary campaign sections share one compact visual introduction. */
 .campaign-section-heading {
     margin-bottom: 24px;

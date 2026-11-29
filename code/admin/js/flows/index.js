@@ -1,5 +1,5 @@
-import { collectFlowsData } from './collectors.js?v=16072602';
-import { openFolderPicker } from './folder-picker.js?v=16072603';
+import { collectFlowsData } from 'flows/collectors';
+import { openFolderPicker } from 'flows/folder-picker';
 import {
     initFlowCounter,
     handleStepActionChange,
@@ -16,10 +16,10 @@ import {
     handleDeleteFlow,
     handleAddFlow,
     handleRedirectUrlChange
-} from './handlers.js?v=16072603';
-import { initializeFlowReordering, syncFlowOrder } from './reordering.js?v=16072602';
-import { initializeJsGateToggle } from './gate.js';
-import { initializeMvtPanels, handleMvtClick, handleMvtChange } from './mvt.js';
+} from 'flows/handlers';
+import { initializeFlowReordering } from 'flows/reordering';
+import { initializeJsGateToggle } from 'flows/gate';
+import { initializeMvtPanels, handleMvtClick, handleMvtChange } from 'flows/mvt';
 
 // ── Window exports for backward compat with inline scripts ──
 window.collectFlowsData = collectFlowsData;
@@ -79,7 +79,7 @@ document.addEventListener('input', function (e) {
 initFlowCounter();
 initializeFlowReordering();
 initializeMvtPanels();
-initializeJsGateToggle(syncFlowOrder);
+initializeJsGateToggle();
 
 // ── Add Flow button ──
 var addFlowBtn = document.getElementById('add-flow-btn');

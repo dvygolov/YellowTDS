@@ -48,13 +48,12 @@ function syncJsGate(enabled) {
     }
 }
 
-export function initializeJsGateToggle(onOrderChanged) {
+export function initializeJsGateToggle() {
     var toggle = document.querySelector('[data-js-gate-toggle]');
     if (!toggle) return;
     syncJsGate(toggle.checked);
     toggle.addEventListener('change', function () {
         syncJsGate(this.checked);
-        onOrderChanged();
         if (window.refreshCampaignNavTree) window.refreshCampaignNavTree();
     });
 }

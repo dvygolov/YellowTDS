@@ -45,6 +45,8 @@ This section combines Safe Flows, the fixed **JS Bot Detection** gate, and regul
 
 **Save user path (Sticky)** reuses step variants when a visitor returns, but flow matching still runs on every visit. The **JS Bot Detection** switch sits directly below it. Only while enabled does the gate appear in the flow list and its settings entry appear in the sidebar. That section configures timeout, tests, and timezone without a duplicate enable switch.
 
+![JS Bot Detection settings: timeout, tests, and timezone only](../assets/screenshots/js-bot-detection-settings.png)
+
 Use the `−/+` control beside **Flows** to collapse or expand the whole tree. The same control beside an individual flow affects only its steps. Tree state is saved per campaign.
 
 ![Safe Flows and the JS gate in campaign settings](../assets/screenshots/campaign-safe-flows.png)

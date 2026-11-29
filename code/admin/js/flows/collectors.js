@@ -1,4 +1,4 @@
-import { collectMvt } from './mvt.js';
+import { collectMvt } from 'flows/mvt';
 
 function collectStepData(stepSec) {
     var flowType = stepSec.dataset.flowType || 'offer';

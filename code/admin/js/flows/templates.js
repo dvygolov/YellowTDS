@@ -1,4 +1,4 @@
-import { renderMvtPanel } from './mvt.js';
+import { renderMvtPanel } from 'flows/mvt';
 
 // ── Clone a <template> by id, return DocumentFragment ──
 export function cloneTemplate(id) {

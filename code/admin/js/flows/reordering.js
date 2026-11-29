@@ -1,4 +1,4 @@
-import { renumberSteps } from './templates.js?v=16072603';
+import { renumberSteps } from 'flows/templates';
 
 var flowSortable = null;
 var stepSortables = new Map();
@@ -82,8 +82,8 @@ export function syncFlowOrder() {
         });
     }
 
-    var scriptsNav = document.querySelector('a[href="#sec-scripts"]');
-    var navBoundary = scriptsNav ? scriptsNav.closest('li') : null;
+    var conversionsNav = document.querySelector('a[href="#sec-conversions"]');
+    var navBoundary = conversionsNav ? conversionsNav.closest('li') : null;
     var jsGateNav = document.querySelector('.js-gate-nav-item');
     var jsGateNavMoved = false;
     if (navBoundary) {

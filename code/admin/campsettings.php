@@ -1362,6 +1362,15 @@ $jsGateEnabled = !$isTrafficBack && $c->black->jsBotDetection->enabled;
         initializeScriptRuleSelects('submit');
         
     </script>
+    <?php
+    $flowImportMap = [];
+    foreach (glob(__DIR__ . '/js/flows/*.js') ?: [] as $flowModuleFile) {
+        $flowModuleName = basename($flowModuleFile, '.js');
+        if ($flowModuleName === 'index') continue;
+        $flowImportMap['flows/' . $flowModuleName] = './js/flows/' . basename($flowModuleFile) . '?v=' . filemtime($flowModuleFile);
+    }
+    ?>
+    <script type="importmap"><?= json_encode(['imports' => $flowImportMap], JSON_UNESCAPED_SLASHES) ?></script>
     <script type="module" src="js/campsettings/load-mode.js"></script>
     <script type="module" src="js/campsettings/domains.js"></script>
     <script type="module" src="js/campsettings/toggles.js?v=<?= filemtime(__DIR__ . '/js/campsettings/toggles.js') ?>"></script>

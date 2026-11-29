@@ -1,5 +1,5 @@
-import { getFlowDist, redistributeWeights } from './weights.js?v=16072602';
-import { buildFolderRow } from './templates.js?v=16072603';
+import { getFlowDist, redistributeWeights } from 'flows/weights';
+import { buildFolderRow } from 'flows/templates';
 
 // ── Upload ZIP: pick file, prompt folder name, upload, insert row ──
 export function handleZipUpload(btn) {
