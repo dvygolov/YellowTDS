@@ -43,7 +43,7 @@ This section combines Safe Flows, the fixed **JS Checks** gate, and regular offe
 
 **Add Safe Flow** creates a safe route whose filters and Safe action are edited on one page without Steps. **Add Flow** creates an offer funnel with paths (whole funnels), distribution, and Thompson Sampling. Safe Flows and offer flows can be reordered only within their own group, while the JS gate remains between them. A campaign without Safe Flows disables the safe branch without another switch. See [Safe Flows](white-settings.md).
 
-**Save user path (Sticky)** reuses step variants when a visitor returns, but flow matching still runs on every visit. The **JS Checks** switch sits directly below it. Only while enabled does the gate appear in the flow list and its settings entry appear in the sidebar. That section configures timeout, tests, and timezone without a duplicate enable switch.
+**Save user path (Sticky)** reuses step variants when a visitor returns, but flow matching still runs on every visit. The **Add JS Checks** button inserts the fixed gate into the flow list and its sidebar entry, and the trash button in the gate row removes it again; there is only one gate, so the add button is disabled while it exists. That section configures timeout, tests, and timezone.
 
 ![JS Checks settings: timeout, tests, and timezone only](../assets/screenshots/js-checks-settings.png)
 

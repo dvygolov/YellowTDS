@@ -873,20 +873,21 @@
     white-space: nowrap;
 }
 
-.js-gate-list-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 10px;
-    border: 1px dashed #56719e;
-    border-radius: 6px;
-    background: rgba(79, 140, 255, 0.06);
+/* JS Checks keeps the flow-row geometry; the handle slot stays empty because the gate is fixed */
+.js-gate-list-row .flow-handle-spacer {
+    width: 37px;
+    min-width: 37px;
+    height: 37px;
 }
 
-.js-gate-list-row > a {
-    flex: 1;
-    color: #dbe8ff;
-    font-weight: 600;
+.js-gate-list-row .flow-name-label {
+    cursor: default;
+}
+
+.campaign-action-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    pointer-events: none;
 }
 
 .flow-type-icon {

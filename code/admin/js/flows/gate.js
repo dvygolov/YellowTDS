@@ -1,10 +1,12 @@
 function buildGateRow() {
     var row = document.createElement('div');
-    row.className = 'js-gate-list-row';
+    row.className = 'flow-list-row js-gate-list-row';
     row.dataset.jsGate = '';
-    row.innerHTML = '<i class="bi bi-lightning-charge flow-type-icon" aria-hidden="true"></i>'
-        + '<a href="#sec-js-bot-detection">JS Checks</a>'
-        + '<span class="flow-system-badge">Fixed gate</span>';
+    row.innerHTML = '<span class="flow-handle-spacer" aria-hidden="true"></span>'
+        + '<i class="bi bi-lightning-charge flow-type-icon" aria-hidden="true"></i>'
+        + '<input type="text" class="form-control flow-name-label" value="JS Checks" readonly aria-label="JS Checks" />'
+        + '<span class="flow-type-badge">Gate</span>'
+        + '<a href="javascript:void(0)" class="btn btn-danger campaign-icon-btn js-gate-remove" data-js-gate-remove title="Remove JS Checks" aria-label="Remove JS Checks"><i class="bi bi-trash" aria-hidden="true"></i></a>';
     return row;
 }
 
@@ -46,14 +48,36 @@ function syncJsGate(enabled) {
             window.showSection('sec-flows');
         }
     }
+
+    var addBtn = document.getElementById('add-js-checks-btn');
+    if (addBtn) addBtn.disabled = enabled;
 }
 
-export function initializeJsGateToggle() {
-    var toggle = document.querySelector('[data-js-gate-toggle]');
-    if (!toggle) return;
-    syncJsGate(toggle.checked);
-    toggle.addEventListener('change', function () {
-        syncJsGate(this.checked);
-        if (window.refreshCampaignNavTree) window.refreshCampaignNavTree();
-    });
+function setGateEnabled(enabled) {
+    var input = document.getElementById('js-bot-detection-value');
+    if (input) input.value = enabled ? 'true' : 'false';
+    syncJsGate(enabled);
+    if (window.refreshCampaignNavTree) window.refreshCampaignNavTree();
+}
+
+export function initializeJsGateControls() {
+    var input = document.getElementById('js-bot-detection-value');
+    syncJsGate(input ? input.value === 'true' : false);
+
+    var addBtn = document.getElementById('add-js-checks-btn');
+    if (addBtn) {
+        addBtn.addEventListener('click', function () {
+            if (this.disabled) return;
+            setGateEnabled(true);
+        });
+    }
+
+    var list = document.getElementById('flows-list');
+    if (list) {
+        list.addEventListener('click', function (evt) {
+            if (!evt.target.closest('[data-js-gate-remove]')) return;
+            evt.preventDefault();
+            setGateEnabled(false);
+        });
+    }
 }

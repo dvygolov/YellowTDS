@@ -21,7 +21,7 @@ The first flow with matching filters wins. Empty filters are a catch-all, so an 
 
 **Add Safe Flow** inserts a flow at the end of the safe group. Safe Flows can be reordered only within that group; the JS gate and offer flows remain below it. A shield icon identifies Safe Flows in both the overview and the sidebar.
 
-The **JS Checks** switch is under **Flows**, immediately below **Save user path (Sticky)**. While Off, the gate and its settings entry are hidden. When enabled, the fixed gate appears in the flow list and the **JS Checks** settings entry appears in the sidebar at the flow-row level; only check settings are shown there, without a duplicate switch.
+The **Add JS Checks** button next to **Add Safe Flow** and **Add Flow** inserts the fixed gate: a **JS Checks** row appears in the flow list between Safe Flows and offer flows, and its sidebar entry appears at the flow-row level. There is only one gate, so the button becomes disabled once it exists; the gate comes back only after you remove it with the trash button in its row. That section configures timeout, tests, and timezone only — there is no second switch.
 
 ![Safe Flows and the fixed JS gate](../assets/screenshots/campaign-safe-flows.png)
 

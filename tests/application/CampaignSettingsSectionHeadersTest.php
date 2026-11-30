@@ -288,4 +288,35 @@ final class CampaignSettingsSectionHeadersTest extends TestCase
         $this->assertStringContainsString('aria-activedescendant', $script);
         $this->assertStringContainsString('ordinaryEventCatalogFromState', $script);
     }
+
+    public function testJsChecksIsAddedFromTheFlowsButtonsAndRemovedFromItsRow(): void
+    {
+        $form = file_get_contents(__DIR__ . '/../../code/admin/campsettings.php');
+        $row = file_get_contents(__DIR__ . '/../../code/admin/jsgateflowrow.php');
+        $gateScript = file_get_contents(__DIR__ . '/../../code/admin/js/flows/gate.js');
+        $section = file_get_contents(__DIR__ . '/../../code/admin/jsbotdetection.php');
+
+        // the gate is a single fixed row added from the Flows buttons and removed from its own trash
+        $this->assertStringContainsString('id="add-js-checks-btn"', $form);
+        $this->assertStringContainsString('id="js-bot-detection-value" name="black.jsbotdetection.enabled"', $form);
+        $this->assertStringContainsString('data-js-gate-remove', $row);
+        $this->assertStringContainsString('data-js-gate-remove', $gateScript);
+        $this->assertStringContainsString('addBtn.disabled = enabled', $gateScript);
+
+        // the row reuses the flow-row geometry inside the same list and keeps the empty handle slot
+        $this->assertStringContainsString('class="flow-list-row js-gate-list-row"', $row);
+        $this->assertStringContainsString('flow-handle-spacer', $row);
+        $this->assertStringContainsString('flow-type-icon', $row);
+
+        // the old On/Off switch and its separate toggle initializer are gone
+        $this->assertStringNotContainsString('data-js-gate-toggle', $form);
+        $this->assertStringNotContainsString('js-bot-detection-toggle', $form);
+        $this->assertStringNotContainsString('campaign-setting-row-separated', $form);
+        $this->assertStringNotContainsString('initializeJsGateToggle', file_get_contents(__DIR__ . '/../../code/admin/js/flows/index.js'));
+
+        // the settings section is rendered once per campaign and stays hidden while the gate is off
+        $this->assertSame(1, substr_count($form, "include __DIR__ . '/jsbotdetection.php'"));
+        $this->assertStringContainsString('<section id="sec-js-bot-detection" class="camp-section js-gate-section"', $section);
+        $this->assertStringContainsString(": ' hidden'", $section);
+    }
 }

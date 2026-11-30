@@ -24,7 +24,7 @@ import {
     initPathControls
 } from 'flows/handlers';
 import { initializeFlowReordering } from 'flows/reordering';
-import { initializeJsGateToggle } from 'flows/gate';
+import { initializeJsGateControls } from 'flows/gate';
 import { initializeMvtPanels, handleMvtClick, handleMvtChange } from 'flows/mvt';
 
 // ── Window exports for backward compat with inline scripts ──
@@ -88,7 +88,7 @@ document.addEventListener('input', function (e) {
 initFlowCounter();
 initializeFlowReordering();
 initializeMvtPanels();
-initializeJsGateToggle();
+initializeJsGateControls();
 initPathControls();
 
 // ── Add Flow button ──

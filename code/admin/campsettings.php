@@ -105,11 +105,7 @@ $jsGateEnabled = !$isTrafficBack && $c->black->jsBotDetection->enabled;
                 <div id="flows-list">
                 <?php $jsGateListRendered = false; foreach ($c->flows as $fi => $flow) { $isDefaultFlow = $isTrafficBack && $flow->isTrafficBackDefault; ?>
                     <?php if (!$flow->isSafe() && !$jsGateListRendered && $jsGateEnabled) { $jsGateListRendered = true; ?>
-                    <div class="js-gate-list-row" data-js-gate>
-                        <i class="bi bi-lightning-charge flow-type-icon" aria-hidden="true"></i>
-                        <a href="#sec-js-bot-detection">JS Checks</a>
-                        <span class="flow-system-badge">Fixed gate</span>
-                    </div>
+                    <?php include __DIR__ . '/jsgateflowrow.php'; ?>
                     <?php } ?>
                     <div class="flow-list-row" data-flow-index="<?= $fi ?>" data-flow-type="<?= $flow->type ?>"<?= $isDefaultFlow ? ' data-system="' . Db::TRAFFIC_BACK_DEFAULT_FLOW . '"' : '' ?>>
                         <button type="button" class="reorder-handle flow-drag-handle<?= $isDefaultFlow ? ' is-disabled' : '' ?>" title="<?= $isDefaultFlow ? 'Default flow always remains last' : 'Drag to reorder' ?>" aria-label="<?= $isDefaultFlow ? 'Default flow always remains last' : 'Reorder ' . htmlspecialchars($flow->name) . '. Drag or use the arrow keys.' ?>"<?= $isDefaultFlow ? ' aria-disabled="true"' : '' ?>><i class="bi <?= $isDefaultFlow ? 'bi-lock-fill' : 'bi-grip-vertical' ?>" aria-hidden="true"></i></button>
@@ -122,16 +118,16 @@ $jsGateEnabled = !$isTrafficBack && $c->black->jsBotDetection->enabled;
                     </div>
                 <?php } ?>
                     <?php if (!$jsGateListRendered && $jsGateEnabled) { ?>
-                    <div class="js-gate-list-row" data-js-gate>
-                        <i class="bi bi-lightning-charge flow-type-icon" aria-hidden="true"></i>
-                        <a href="#sec-js-bot-detection">JS Checks</a>
-                        <span class="flow-system-badge">Fixed gate</span>
-                    </div>
+                    <?php include __DIR__ . '/jsgateflowrow.php'; ?>
                     <?php } ?>
                 </div>
                 <div class="flow-add-actions">
                     <?php if (!$isTrafficBack) { ?><a id="add-safe-flow-btn" class="btn btn-primary campaign-action-btn" href="javascript:void(0)"><i class="bi bi-shield-plus"></i> Add Safe Flow</a><?php } ?>
                     <a id="add-flow-btn" class="btn btn-primary campaign-action-btn" href="javascript:void(0)"><i class="bi bi-plus-circle"></i> Add Flow</a>
+                    <?php if (!$isTrafficBack) { ?>
+                    <input type="hidden" id="js-bot-detection-value" name="black.jsbotdetection.enabled" value="<?= $jsGateEnabled ? 'true' : 'false' ?>" />
+                    <button type="button" id="add-js-checks-btn" class="btn btn-primary campaign-action-btn"<?= $jsGateEnabled ? ' disabled' : '' ?>><i class="bi bi-lightning-charge" aria-hidden="true"></i> Add JS Checks</button>
+                    <?php } ?>
                 </div>
             </div>
             <hr/>
@@ -150,25 +146,10 @@ $jsGateEnabled = !$isTrafficBack && $c->black->jsBotDetection->enabled;
                     </span>
                 </label>
             </div>
-            <div class="campaign-setting-row campaign-setting-row-separated">
-                <div class="campaign-setting-label">
-                    <i class="bi bi-info-circle admin-info-icon setting-help-icon" tabindex="0" role="img" aria-label="Runs browser checks between Safe Flows and offer flows. Enable it to show the gate and configure its tests." data-tooltip="Runs browser checks between Safe Flows and offer flows. Enable it to show the gate and configure its tests."></i>
-                    <span>JS Checks</span>
-                </div>
-                <input type="hidden" id="js-bot-detection-value" name="black.jsbotdetection.enabled" value="<?= $jsGateEnabled ? 'true' : 'false' ?>" />
-                <label class="campaign-switch" for="js-bot-detection-toggle">
-                    <input type="checkbox" id="js-bot-detection-toggle" class="campaign-switch-input" data-value-target="js-bot-detection-value" data-js-gate-toggle aria-label="Enable JS Checks" <?= $jsGateEnabled ? 'checked' : '' ?> />
-                    <span class="campaign-switch-track" aria-hidden="true">
-                        <span class="campaign-switch-option campaign-switch-option-off">Off</span>
-                        <span class="campaign-switch-option campaign-switch-option-on">On</span>
-                        <span class="campaign-switch-thumb"></span>
-                    </span>
-                </label>
-            </div>
             </section>
 
-            <?php $jsGateSectionRendered = false; foreach ($c->flows as $fi => $flow) { $isDefaultFlow = $isTrafficBack && $flow->isTrafficBackDefault; ?>
-            <?php if (!$flow->isSafe() && !$jsGateSectionRendered && !$isTrafficBack) { $jsGateSectionRendered = true; include __DIR__ . '/jsbotdetection.php'; } ?>
+            <?php if (!$isTrafficBack) { include __DIR__ . '/jsbotdetection.php'; } ?>
+            <?php foreach ($c->flows as $fi => $flow) { $isDefaultFlow = $isTrafficBack && $flow->isTrafficBackDefault; ?>
             <section id="sec-flow-<?= $fi ?>" class="camp-section flow-section" data-flow-index="<?= $fi ?>" data-flow-type="<?= $flow->type ?>"<?= $isDefaultFlow ? ' data-system="' . Db::TRAFFIC_BACK_DEFAULT_FLOW . '"' : '' ?>>
             <h5 class="flow-section-title"><i class="bi <?= $flow->isSafe() ? 'bi-shield-check' : 'bi-diagram-2' ?>" aria-hidden="true"></i> <?= htmlspecialchars($flow->name) ?></h5>
 
@@ -435,8 +416,6 @@ $jsGateEnabled = !$isTrafficBack && $c->black->jsBotDetection->enabled;
             <?php } ?>
             <?php } ?>
             <?php } ?>
-            <?php if (!$jsGateSectionRendered && !$isTrafficBack) { include __DIR__ . '/jsbotdetection.php'; } ?>
-
             <section id="sec-scripts" class="camp-section">
             <div class="campaign-section-heading">
                 <h3><i class="bi bi-code-slash" aria-hidden="true"></i> Scripts</h3>
