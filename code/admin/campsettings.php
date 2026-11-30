@@ -48,11 +48,11 @@ $jsGateEnabled = !$isTrafficBack && $c->black->jsBotDetection->enabled;
                     <li class="js-gate-nav-item"><a href="#sec-js-bot-detection"><i class="bi bi-lightning-charge campaign-nav-icon" aria-hidden="true"></i>JS Bot Detection</a></li>
                     <?php } ?>
                     <li class="flow-nav-item nav-tree-parent" data-flow-index="<?= $fi ?>" data-flow-key="<?= htmlspecialchars($flow->name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" data-flow-type="<?= $flow->type ?>">
-                        <button type="button" class="campaign-nav-toggle" data-tree-toggle="steps" aria-expanded="true" aria-label="Collapse steps for <?= htmlspecialchars($flow->name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" title="Collapse steps"><i class="bi bi-dash-square" aria-hidden="true"></i></button>
+                        <button type="button" class="campaign-nav-toggle" data-tree-toggle="paths" aria-expanded="true" aria-label="Collapse paths for <?= htmlspecialchars($flow->name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" title="Collapse paths"><i class="bi bi-dash-square" aria-hidden="true"></i></button>
                         <a href="#sec-flow-<?= $fi ?>"><i class="bi <?= $flow->isSafe() ? 'bi-shield-check' : 'bi-diagram-2' ?> campaign-nav-icon" aria-hidden="true"></i><?= htmlspecialchars($flow->name) ?></a>
                     </li>
-                    <?php if (!$flow->isSafe()) foreach ($flow->steps as $si => $step) { ?>
-                    <li class="step-nav-item" data-flow-index="<?= $fi ?>" data-step-index="<?= $si ?>"><a href="#sec-step-<?= $fi ?>-<?= $si ?>">Step <?= $si + 1 ?></a></li>
+                    <?php if (!$flow->isSafe()) foreach ($flow->paths as $pi => $path) { ?>
+                    <li class="path-nav-item" data-flow-index="<?= $fi ?>" data-path-index="<?= $pi ?>"><a href="#sec-path-<?= $fi ?>-<?= $pi ?>"><?= htmlspecialchars($path->name) ?></a></li>
                     <?php } ?>
                     <?php } ?>
                     <?php if (!$jsGateNavRendered && $jsGateEnabled) { ?>
@@ -202,52 +202,23 @@ $jsGateEnabled = !$isTrafficBack && $c->black->jsBotDetection->enabled;
                         <label class="ywb-radio-label"><input type="radio" <?= $flow->optimize_for === 'Purchase' ? 'checked' : '' ?> value="Purchase" name="flow_<?= $fi ?>_optimize_for" class="flow-optimize-for" data-fi="<?= $fi ?>" /> Purchase</label>
                     </div>
                 </div>
-                <div class="form-group-inner flow-optimize-mode-wrap" id="flow-optimize-mode-wrap-<?= $fi ?>" style="display:<?= $flow->hasMultipleSteps() ? 'block' : 'none' ?>">
-                    <label class="login2 pull-left pull-left-pro">Optimize mode:</label>
-                    <div class="ywb-radios">
-                        <label class="ywb-radio-label"><input type="radio" <?= $flow->optimize_mode === 'funnels' ? 'checked' : '' ?> value="funnels" name="flow_<?= $fi ?>_optimize_mode" class="flow-optimize-mode" data-fi="<?= $fi ?>" /> Funnels (step combos)</label>
-                        <label class="ywb-radio-label"><input type="radio" <?= $flow->optimize_mode === 'separate' ? 'checked' : '' ?> value="separate" name="flow_<?= $fi ?>_optimize_mode" class="flow-optimize-mode" data-fi="<?= $fi ?>" /> Separate (independent per step)</label>
-                    </div>
-                </div>
                 <?php
-                // ── Win Probability computation ──
+                // ── Win Probability per path ──
                 if ($flow->distribution === 'thompson') {
                     $totalImp = 0;
-                    $isFunnel = $flow->hasMultipleSteps() && $flow->optimize_mode === 'funnels';
-
-                    if ($isFunnel) {
-                        $stats = $db->get_funnel_stats($campId, $flow->name, $flow->optimize_for);
-                        $statsMap = [];
-                        foreach ($stats as $row) {
-                            $pathArr = json_decode($row['path'], true);
-                            $key = is_array($pathArr) ? implode(' → ', $pathArr) : $row['path'];
-                            $statsMap[$key] = ['imp' => (int)$row['impressions'], 'conv' => (int)$row['conversions']];
-                            $totalImp += (int)$row['impressions'];
-                        }
-                        $winProbData = AbTest::compute_win_probabilities($statsMap);
-                    } else {
-                        // Separate mode: per-step probabilities
-                        $stepWinProbs = [];
-                        foreach ($flow->steps as $si => $step) {
-                            $curItems = $step->getItems();
-                            if (count($curItems) < 2) continue;
-                            $sStats = $db->get_variant_stats($campId, $flow->name, $si, $flow->optimize_for);
-                            $sMap = [];
-                            foreach ($sStats as $row) {
-                                if (!in_array($row['variant'], $curItems, true)) continue;
-                                $sMap[$row['variant']] = ['imp' => (int)$row['impressions'], 'conv' => (int)$row['conversions']];
-                                $totalImp += (int)$row['impressions'];
-                            }
-                            $probs = AbTest::compute_win_probabilities($sMap);
-                            if (!empty($probs)) $stepWinProbs[$si] = $probs;
-                        }
+                    $statsMap = [];
+                    foreach ($db->get_path_stats($campId, $flow->name, $flow->optimize_for) as $row) {
+                        if (($row['path'] ?? '') === '') { continue; }
+                        $statsMap[$row['path']] = ['imp' => (int)$row['impressions'], 'conv' => (int)$row['conversions']];
+                        $totalImp += (int)$row['impressions'];
                     }
+                    $winProbData = AbTest::compute_win_probabilities($statsMap);
                 ?>
                 <div class="flow-winprob">
                     <?php if ($totalImp < 10) { ?>
                         <div class="winprob-empty">Not enough data yet (<?= $totalImp ?> impressions)</div>
-                    <?php } elseif ($isFunnel && !empty($winProbData)) { ?>
-                        <div class="winprob-section-title">Funnel Win Probability</div>
+                    <?php } elseif (!empty($winProbData)) { ?>
+                        <div class="winprob-section-title">Path Win Probability</div>
                         <?php $isFirst = true; foreach ($winProbData as $variant => $prob) { ?>
                         <div class="winprob-row <?= $isFirst ? 'winprob-leader' : '' ?>">
                             <span class="winprob-name"><?= htmlspecialchars($variant) ?></span>
@@ -257,21 +228,8 @@ $jsGateEnabled = !$isTrafficBack && $c->black->jsBotDetection->enabled;
                             <span class="winprob-pct"><?= $prob ?>%</span>
                         </div>
                         <?php $isFirst = false; } ?>
-                    <?php } elseif (!$isFunnel && !empty($stepWinProbs)) { ?>
-                        <?php foreach ($stepWinProbs as $si => $probs) { ?>
-                        <div class="winprob-section-title">Step <?= $si + 1 ?> Win Probability</div>
-                        <?php $isFirst = true; foreach ($probs as $variant => $prob) { ?>
-                        <div class="winprob-row <?= $isFirst ? 'winprob-leader' : '' ?>">
-                            <span class="winprob-name"><?= htmlspecialchars($variant) ?></span>
-                            <div class="winprob-bar-wrap">
-                                <div class="winprob-bar" style="width: <?= max($prob, 2) ?>%"></div>
-                            </div>
-                            <span class="winprob-pct"><?= $prob ?>%</span>
-                        </div>
-                        <?php $isFirst = false; } ?>
-                        <?php } ?>
                     <?php } else { ?>
-                        <div class="winprob-empty">No variant data collected yet</div>
+                        <div class="winprob-empty">No path data collected yet</div>
                     <?php } ?>
                 </div>
                 <?php } ?>
@@ -279,43 +237,152 @@ $jsGateEnabled = !$isTrafficBack && $c->black->jsBotDetection->enabled;
             </div>
 
             <?php if (!$flow->isSafe()) { ?>
-            <?php $hasTerminalStep = false; foreach ($flow->steps as $s) { if (in_array($s->action, ['curl', 'redirect', 'error'], true)) { $hasTerminalStep = true; break; } } ?>
-            <div class="flow-group">
-            <span class="flow-group-title">Steps</span>
-            <div id="steps-list-<?= $fi ?>" class="steps-list">
-                <?php $lastSi = count($flow->steps) - 1; foreach ($flow->steps as $si => $step) { $isTerminalStep = $flow->isSafe() || in_array($step->action, ['curl', 'redirect', 'error'], true); ?>
-                <div class="step-list-row" data-flow-index="<?= $fi ?>" data-step-index="<?= $si ?>">
-                    <button type="button" class="reorder-handle step-drag-handle<?= $isTerminalStep ? ' is-disabled' : '' ?>" title="<?= $isTerminalStep ? 'Terminal action must remain the last step' : 'Drag to reorder' ?>" aria-label="Reorder Step <?= $si + 1 ?>. Drag or use the arrow keys."<?= $isTerminalStep ? ' aria-disabled="true"' : '' ?>><i class="bi bi-grip-vertical" aria-hidden="true"></i></button>
-                    <span class="step-list-label"><?= $flow->isSafe() ? 'Safe action' : 'Step ' . ($si + 1) ?></span>
-                    <span class="step-list-info"><?php
-                        if ($step->action === 'error') {
-                            echo 'HTTP ' . implode(', ', $step->getItems());
-                        } elseif ($step->action === 'redirect' && !empty($step->redirectUrls)) {
-                            $hosts = array_map(function($ru) {
-                                $u = is_array($ru) ? ($ru['url'] ?? '') : $ru;
-                                try { $h = parse_url($u, PHP_URL_HOST); return $h ? preg_replace('/^www\./', '', $h) : 'redirect'; } catch (\Exception $e) { return 'redirect'; }
-                            }, $step->redirectUrls);
-                            echo htmlspecialchars(implode(', ', $hosts));
-                        } elseif ($step->action === 'redirect') {
-                            echo 'redirect';
-                        } else {
-                            $stepItems = $step->getItems();
-                            echo count($stepItems) ? htmlspecialchars(implode(', ', $stepItems)) : 'empty';
-                        }
-                    ?></span>
-                    <?php if (!$flow->isSafe()) { ?><a href="javascript:void(0)" class="btn btn-danger campaign-icon-btn flow-remove-step" title="Delete"><i class="bi bi-trash"></i></a><?php } ?>
+            <div class="flow-group flow-paths-group">
+            <span class="flow-group-title">Paths</span>
+            <div id="paths-list-<?= $fi ?>" class="steps-list paths-list">
+                <?php foreach ($flow->paths as $pi => $path) { ?>
+                <div class="step-list-row path-list-row" data-flow-index="<?= $fi ?>" data-path-index="<?= $pi ?>">
+                    <button type="button" class="reorder-handle path-drag-handle" title="Drag to reorder" aria-label="Reorder <?= htmlspecialchars($path->name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>. Drag or use the arrow keys."><i class="bi bi-grip-vertical" aria-hidden="true"></i></button>
+                    <a class="step-list-label path-list-name" href="#sec-path-<?= $fi ?>-<?= $pi ?>"><?= htmlspecialchars($path->name) ?></a>
+                    <span class="flow-weight-col path-weight-wrap" style="display:<?= $flow->distribution === 'weighted' ? 'inline-block' : 'none' ?>"><span class="path-weight-label"><?= $path->weight ?></span>%</span>
+                    <span class="path-active-badge flow-system-badge"<?= $path->active ? ' hidden' : '' ?>>Inactive</span>
+                    <a href="javascript:void(0)" class="btn btn-danger campaign-icon-btn path-delete" title="Delete"><i class="bi bi-trash"></i></a>
                 </div>
                 <?php } ?>
             </div>
-            <?php if (!$flow->isSafe()) { ?>
             <div style="margin-top:10px;">
-                <a href="javascript:void(0)" class="btn btn-primary campaign-action-btn flow-add-step" data-fi="<?= $fi ?>"<?= $hasTerminalStep ? ' style="pointer-events:none;opacity:0.5" aria-disabled="true"' : '' ?>><i class="bi bi-plus-circle"></i> Add Step</a>
+                <a href="javascript:void(0)" class="btn btn-primary campaign-action-btn flow-add-path" data-fi="<?= $fi ?>"><i class="bi bi-plus-circle"></i> Add Path</a>
             </div>
-            <?php } ?>
             </div>
-            <?php } ?>
-            <?php if (!$flow->isSafe()) { ?></section><?php } ?>
+            </section>
 
+            <?php foreach ($flow->paths as $pi => $path) { ?>
+            <section id="sec-path-<?= $fi ?>-<?= $pi ?>" class="camp-section path-section" data-flow-index="<?= $fi ?>" data-path-index="<?= $pi ?>">
+            <h5 class="flow-section-title"><?= htmlspecialchars($flow->name) ?> &rsaquo; <span class="path-title-name"><?= htmlspecialchars($path->name) ?></span></h5>
+            <div class="flow-group">
+            <span class="flow-group-title">Path</span>
+            <div class="form-group-inner"><div class="row">
+                <div class="col-lg-1"><label class="login2 pull-left pull-left-pro">Name:</label></div>
+                <div class="col-lg-3"><input type="text" class="form-control path-name-input" value="<?= htmlspecialchars($path->name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" /></div>
+                <div class="col-lg-2 flow-weight-col" style="display:<?= $flow->distribution === 'weighted' ? 'block' : 'none' ?>">
+                    <label class="login2 pull-left pull-left-pro">Weight:</label>
+                    <input type="number" step="1" min="0" class="form-control path-weight" value="<?= $path->weight ?>" placeholder="%" style="width:70px" />
+                </div>
+                <div class="col-lg-3">
+                    <label class="campaign-switch" for="path-active-<?= $fi ?>-<?= $pi ?>">
+                        <input type="checkbox" id="path-active-<?= $fi ?>-<?= $pi ?>" class="campaign-switch-input path-active" aria-label="Path active" <?= $path->active ? 'checked' : '' ?> />
+                        <span class="campaign-switch-track" aria-hidden="true">
+                            <span class="campaign-switch-option campaign-switch-option-off">Off</span>
+                            <span class="campaign-switch-option campaign-switch-option-on">On</span>
+                            <span class="campaign-switch-thumb"></span>
+                        </span>
+                    </label>
+                </div>
+                <div class="col-lg-2"><div class="btn-group campaign-icon-group">
+                    <a href="javascript:void(0)" class="btn btn-outline-light path-duplicate" title="Duplicate path"><i class="bi bi-copy"></i></a>
+                    <a href="javascript:void(0)" class="btn btn-danger path-delete" title="Delete path"><i class="bi bi-trash"></i></a>
+                </div></div>
+            </div></div>
+            </div>
+            <div class="flow-group">
+            <span class="flow-group-title">Steps</span>
+            <div id="steps-list-<?= $fi ?>-<?= $pi ?>" class="steps-list">
+                <?php foreach ($path->steps as $si => $step) {
+                    $stepInfo = $step->isError()
+                        ? 'HTTP ' . $step->errorCode
+                        : ($step->isRedirect() ? (preg_replace('/^www\./', '', (string)(parse_url($step->url, PHP_URL_HOST) ?: 'redirect')) ?: 'redirect') : ($step->folderName !== '' ? $step->folderName : 'empty'));
+                ?>
+                <div class="step-list-row" data-flow-index="<?= $fi ?>" data-path-index="<?= $pi ?>" data-step-index="<?= $si ?>">
+                    <button type="button" class="reorder-handle step-drag-handle<?= $step->isTerminal() ? ' is-disabled' : '' ?>" title="<?= $step->isTerminal() ? 'Terminal action must remain the last step' : 'Drag to reorder' ?>" aria-label="Reorder Step <?= $si + 1 ?>. Drag or use the arrow keys."<?= $step->isTerminal() ? ' aria-disabled="true"' : '' ?>><i class="bi bi-grip-vertical" aria-hidden="true"></i></button>
+                    <span class="step-list-label">Step <?= $si + 1 ?></span>
+                    <span class="step-list-info"><?= htmlspecialchars($stepInfo) ?></span>
+                    <a href="javascript:void(0)" class="btn btn-danger campaign-icon-btn flow-remove-step" title="Delete"><i class="bi bi-trash"></i></a>
+                </div>
+                <?php } ?>
+            </div>
+            <div style="margin-top:10px;">
+                <a href="javascript:void(0)" class="btn btn-primary campaign-action-btn flow-add-step" data-fi="<?= $fi ?>" data-pi="<?= $pi ?>"><i class="bi bi-plus-circle"></i> Add Step</a>
+            </div>
+            </div>
+            <div class="path-steps-container">
+                <?php foreach ($path->steps as $si => $step) { $isLast = ($si === count($path->steps) - 1); ?>
+                <div id="sec-step-<?= $fi ?>-<?= $pi ?>-<?= $si ?>" class="step-card step-section" data-flow-index="<?= $fi ?>" data-path-index="<?= $pi ?>" data-step-index="<?= $si ?>" data-flow-type="offer">
+                <div class="flow-group">
+                <span class="flow-group-title">Step <?= $si + 1 ?> action</span>
+                <div class="form-group-inner">
+                    <div class="ywb-radios">
+                        <label class="ywb-radio-label">
+                            <input type="radio" <?= ($step->action === 'folder' || !$isLast) ? 'checked' : '' ?> value="folder" name="flow_<?= $fi ?>_path_<?= $pi ?>_step_<?= $si ?>_action" class="flow-step-action" data-fi="<?= $fi ?>" data-pi="<?= $pi ?>" data-si="<?= $si ?>" <?= !$isLast ? 'disabled' : '' ?> /> Local page from folder
+                        </label>
+                        <label class="ywb-radio-label">
+                            <input type="radio" <?= ($step->action === 'redirect' && $isLast) ? 'checked' : '' ?> value="redirect" name="flow_<?= $fi ?>_path_<?= $pi ?>_step_<?= $si ?>_action" class="flow-step-action" data-fi="<?= $fi ?>" data-pi="<?= $pi ?>" data-si="<?= $si ?>" <?= !$isLast ? 'disabled' : '' ?> /> External redirect
+                        </label>
+                        <label class="ywb-radio-label">
+                            <input type="radio" <?= ($step->action === 'error' && $isLast) ? 'checked' : '' ?> value="error" name="flow_<?= $fi ?>_path_<?= $pi ?>_step_<?= $si ?>_action" class="flow-step-action" data-fi="<?= $fi ?>" data-pi="<?= $pi ?>" data-si="<?= $si ?>" <?= !$isLast ? 'disabled' : '' ?> /> HTTP response
+                        </label>
+                    </div>
+                    <?php if (!$isLast) { ?>
+                    <p class="step-action-hint" style="font-size:12px;margin-top:6px;">Only the last step can use a redirect or HTTP response.</p>
+                    <?php } ?>
+                </div>
+                </div>
+                <div class="flow-step-folders" style="display:<?= $step->action === 'folder' ? 'block' : 'none' ?>">
+                <div class="flow-group">
+                <span class="flow-group-title">Local page</span>
+                    <div class="flow-step-folder-items">
+                    <?php if ($step->action === 'folder') {
+                        $mvtJson = json_encode($step->mvt, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                    ?>
+                        <div class="form-group-inner flow-path-item" data-mvt="<?= htmlspecialchars($mvtJson ?: '{}', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
+                            <div class="row">
+                                <div class="col-lg-3"><label class="login2 pull-left pull-left-pro">Folder:</label></div>
+                                <div class="col-lg-3"><input type="text" class="form-control folder-value-input flow-step-folder" value="<?= htmlspecialchars($step->folderName) ?>" placeholder="folder1" readonly tabindex="-1" /></div>
+                                <div class="col-lg-3"><div class="btn-group campaign-icon-group"><a href="javascript:void(0)" class="btn btn-outline-secondary load-mode-btn flow-step-mode" data-mode="<?= htmlspecialchars($step->loadType) ?>" data-modes="base,direct" title="Loading mode"><i class="bi <?= $step->loadType === 'direct' ? 'bi-hdd-network' : 'bi-house-door' ?>"></i></a><a href="javascript:void(0)" class="btn btn-warning flow-edit-folder" title="Edit files"><i class="bi bi-pencil-square"></i></a></div></div>
+                            </div>
+                            <div class="flow-mvt-panel"></div>
+                        </div>
+                    <?php } ?>
+                    </div>
+                    <a href="javascript:void(0)" class="btn btn-primary campaign-action-btn flow-step-add-existing" data-fi="<?= $fi ?>" data-pi="<?= $pi ?>" data-si="<?= $si ?>"><i class="bi bi-folder-symlink"></i> Choose page</a>
+                    <a href="javascript:void(0)" class="btn btn-info campaign-action-btn flow-step-upload-zip" data-fi="<?= $fi ?>" data-pi="<?= $pi ?>" data-si="<?= $si ?>" data-folder-type="landing"><i class="bi bi-upload"></i> Upload ZIP</a>
+                </div>
+                </div>
+                <div class="flow-step-redirects" style="display:<?= $step->action === 'redirect' ? 'block' : 'none' ?>">
+                <div class="flow-group">
+                <span class="flow-group-title">External redirect</span>
+                    <div class="flow-step-redirect-items">
+                        <div class="form-group-inner flow-path-item"><div class="row">
+                            <div class="col-lg-3"><label class="login2 pull-left pull-left-pro">Redirect URL:</label></div>
+                            <div class="col-lg-6"><input type="text" class="form-control flow-step-redirect" value="<?= htmlspecialchars($step->url) ?>" placeholder="https://..." /></div>
+                        </div></div>
+                    </div>
+                    <div class="form-group-inner" style="margin-top:10px"><div class="row">
+                        <div class="col-lg-3"><label class="login2 pull-left pull-left-pro">Redirect type:</label></div>
+                        <div class="col-lg-3">
+                            <select class="form-select flow-step-redirect-type" data-fi="<?= $fi ?>" data-pi="<?= $pi ?>" data-si="<?= $si ?>">
+                                <?php foreach ([301,302,303,307] as $rt) { ?>
+                                <option value="<?= $rt ?>" <?= $step->redirectType === $rt ? 'selected' : '' ?>><?= $rt ?></option>
+                                <?php } ?>
+                            </select>
+                        </div>
+                    </div></div>
+                </div>
+                </div>
+                <div class="flow-step-error" style="display:<?= $step->action === 'error' ? 'block' : 'none' ?>">
+                <div class="flow-group">
+                <span class="flow-group-title">HTTP response</span>
+                    <div class="form-group-inner"><div class="row">
+                        <div class="col-lg-3"><label class="login2 pull-left pull-left-pro">HTTP code:</label></div>
+                        <div class="col-lg-3"><input type="number" min="100" max="599" step="1" class="form-control flow-step-error-code" value="<?= $step->errorCode ?>" required /></div>
+                    </div></div>
+                </div>
+                </div>
+                </div>
+                <?php } ?>
+            </div>
+            </section>
+            <?php } ?>
+            <?php } else { ?>
             <?php $lastSi = count($flow->steps) - 1; foreach ($flow->steps as $si => $step) { $isLast = ($si === $lastSi); ?>
             <?php if ($flow->isSafe()) { ?><div class="step-section safe-action-inline" data-flow-index="<?= $fi ?>" data-step-index="<?= $si ?>" data-flow-type="safe"><?php } else { ?>
             <section id="sec-step-<?= $fi ?>-<?= $si ?>" class="camp-section step-section" data-flow-index="<?= $fi ?>" data-step-index="<?= $si ?>" data-flow-type="offer">
@@ -449,6 +516,7 @@ $jsGateEnabled = !$isTrafficBack && $c->black->jsBotDetection->enabled;
             <?php if ($flow->isSafe()) { ?></div></section><?php } else { ?></section><?php } ?>
             <?php } ?>
             <?php } ?>
+            <?php } ?>
             <?php if (!$jsGateSectionRendered && !$isTrafficBack) { include __DIR__ . '/jsbotdetection.php'; } ?>
 
             <section id="sec-scripts" class="camp-section">
@@ -505,7 +573,7 @@ $jsGateEnabled = !$isTrafficBack && $c->black->jsBotDetection->enabled;
                 $scriptFlowNames = array_map(fn($flow) => $flow->name, $offerFlows);
                 $scriptFlowStepCounts = [];
                 foreach ($offerFlows as $flow) {
-                    $scriptFlowStepCounts[$flow->name] = count($flow->steps);
+                    $scriptFlowStepCounts[$flow->name] = $flow->maxPathLength();
                 }
                 $scriptMaxStepCount = empty($scriptFlowStepCounts) ? 0 : max($scriptFlowStepCounts);
                 $scriptFlowOptionsHtml = '<option value="*">Any flow</option>';
@@ -1524,21 +1592,95 @@ $jsGateEnabled = !$isTrafficBack && $c->black->jsBotDetection->enabled;
                 <label class="ywb-radio-label"><input type="radio" checked value="Lead" name="flow___FI___optimize_for" class="flow-optimize-for" data-fi="__FI__" /> Lead</label>
                 <label class="ywb-radio-label"><input type="radio" value="Purchase" name="flow___FI___optimize_for" class="flow-optimize-for" data-fi="__FI__" /> Purchase</label>
             </div></div>
-            <div class="form-group-inner flow-optimize-mode-wrap" id="flow-optimize-mode-wrap-__FI__" style="display:none">
-            <label class="login2 pull-left pull-left-pro">Optimize mode:</label>
-            <div class="ywb-radios">
-                <label class="ywb-radio-label"><input type="radio" checked value="funnels" name="flow___FI___optimize_mode" class="flow-optimize-mode" data-fi="__FI__" /> Funnels (step combos)</label>
-                <label class="ywb-radio-label"><input type="radio" value="separate" name="flow___FI___optimize_mode" class="flow-optimize-mode" data-fi="__FI__" /> Separate (independent per step)</label>
-            </div></div></div></div>
+            </div></div>
 
-        <div class="flow-group flow-steps-group"><span class="flow-group-title">Steps</span>
-        <div id="steps-list-__FI__" class="steps-list"></div>
+        <div class="flow-group flow-paths-group"><span class="flow-group-title">Paths</span>
+        <div id="paths-list-__FI__" class="steps-list paths-list"></div>
         <div style="margin-top:10px;">
-            <a href="javascript:void(0)" class="btn btn-primary campaign-action-btn flow-add-step" data-fi="__FI__"><i class="bi bi-plus-circle"></i> Add Step</a>
+            <a href="javascript:void(0)" class="btn btn-primary campaign-action-btn flow-add-path" data-fi="__FI__"><i class="bi bi-plus-circle"></i> Add Path</a>
         </div>
         </div>
 
         </section>
+    </template>
+
+    <template id="tpl-path-section">
+        <section id="sec-path-__FI__-__PI__" class="camp-section path-section" data-flow-index="__FI__" data-path-index="__PI__">
+        <h5 class="flow-section-title">__FLOWNAME__ &rsaquo; <span class="path-title-name">__PATHNAME__</span></h5>
+        <div class="flow-group"><span class="flow-group-title">Path</span>
+        <div class="form-group-inner"><div class="row">
+            <div class="col-lg-1"><label class="login2 pull-left pull-left-pro">Name:</label></div>
+            <div class="col-lg-3"><input type="text" class="form-control path-name-input" value="__PATHNAME__" /></div>
+            <div class="col-lg-2 flow-weight-col" style="display:none">
+                <label class="login2 pull-left pull-left-pro">Weight:</label>
+                <input type="number" step="1" min="0" class="form-control path-weight" value="100" placeholder="%" style="width:70px" />
+            </div>
+            <div class="col-lg-3">
+                <label class="campaign-switch" for="path-active-__FI__-__PI__">
+                    <input type="checkbox" id="path-active-__FI__-__PI__" class="campaign-switch-input path-active" aria-label="Path active" checked />
+                    <span class="campaign-switch-track" aria-hidden="true">
+                        <span class="campaign-switch-option campaign-switch-option-off">Off</span>
+                        <span class="campaign-switch-option campaign-switch-option-on">On</span>
+                        <span class="campaign-switch-thumb"></span>
+                    </span>
+                </label>
+            </div>
+            <div class="col-lg-2"><div class="btn-group campaign-icon-group">
+                <a href="javascript:void(0)" class="btn btn-outline-light path-duplicate" title="Duplicate path"><i class="bi bi-copy"></i></a>
+                <a href="javascript:void(0)" class="btn btn-danger path-delete" title="Delete path"><i class="bi bi-trash"></i></a>
+            </div></div>
+        </div></div>
+        </div>
+        <div class="flow-group"><span class="flow-group-title">Steps</span>
+        <div id="steps-list-__FI__-__PI__" class="steps-list"></div>
+        <div style="margin-top:10px;">
+            <a href="javascript:void(0)" class="btn btn-primary campaign-action-btn flow-add-step" data-fi="__FI__" data-pi="__PI__"><i class="bi bi-plus-circle"></i> Add Step</a>
+        </div>
+        </div>
+        <div class="path-steps-container"></div>
+        </section>
+    </template>
+
+    <template id="tpl-offer-step-card">
+        <div id="sec-step-__FI__-__PI__-__SI__" class="step-card step-section" data-flow-index="__FI__" data-path-index="__PI__" data-step-index="__SI__" data-flow-type="offer">
+        <div class="flow-group"><span class="flow-group-title">Step __STEPNUM__ action</span>
+        <div class="form-group-inner">
+            <div class="ywb-radios">
+                <label class="ywb-radio-label"><input type="radio" checked value="folder" name="flow___FI___path___PI___step___SI___action" class="flow-step-action" data-fi="__FI__" data-pi="__PI__" data-si="__SI__" /> Local page from folder</label>
+                <label class="ywb-radio-label"><input type="radio" value="redirect" name="flow___FI___path___PI___step___SI___action" class="flow-step-action" data-fi="__FI__" data-pi="__PI__" data-si="__SI__" /> External redirect</label>
+                <label class="ywb-radio-label"><input type="radio" value="error" name="flow___FI___path___PI___step___SI___action" class="flow-step-action" data-fi="__FI__" data-pi="__PI__" data-si="__SI__" /> HTTP response</label>
+            </div>
+            <p class="step-action-hint" style="font-size:12px;margin-top:6px;display:none">Only the last step can use a redirect or HTTP response.</p>
+        </div></div>
+        <div class="flow-step-folders" style="display:block">
+        <div class="flow-group"><span class="flow-group-title">Local page</span>
+            <div class="flow-step-folder-items"></div>
+            <a href="javascript:void(0)" class="btn btn-primary campaign-action-btn flow-step-add-existing" data-fi="__FI__" data-pi="__PI__" data-si="__SI__"><i class="bi bi-folder-symlink"></i> Choose page</a>
+            <a href="javascript:void(0)" class="btn btn-info campaign-action-btn flow-step-upload-zip" data-fi="__FI__" data-pi="__PI__" data-si="__SI__" data-folder-type="landing"><i class="bi bi-upload"></i> Upload ZIP</a>
+        </div></div>
+        <div class="flow-step-redirects" style="display:none">
+        <div class="flow-group"><span class="flow-group-title">External redirect</span>
+            <div class="flow-step-redirect-items">
+                <div class="form-group-inner flow-path-item"><div class="row">
+                    <div class="col-lg-3"><label class="login2 pull-left pull-left-pro">Redirect URL:</label></div>
+                    <div class="col-lg-6"><input type="text" class="form-control flow-step-redirect" value="" placeholder="https://..." /></div>
+                </div></div>
+            </div>
+            <div class="form-group-inner" style="margin-top:10px"><div class="row">
+                <div class="col-lg-3"><label class="login2 pull-left pull-left-pro">Redirect type:</label></div>
+                <div class="col-lg-3"><select class="form-select flow-step-redirect-type" data-fi="__FI__" data-pi="__PI__" data-si="__SI__">
+                    <option value="301">301</option><option value="302" selected>302</option><option value="303">303</option><option value="307">307</option>
+                </select></div>
+            </div></div>
+        </div></div>
+        <div class="flow-step-error" style="display:none">
+        <div class="flow-group"><span class="flow-group-title">HTTP response</span>
+            <div class="form-group-inner"><div class="row">
+                <div class="col-lg-3"><label class="login2 pull-left pull-left-pro">HTTP code:</label></div>
+                <div class="col-lg-3"><input type="number" min="100" max="599" step="1" class="form-control flow-step-error-code" value="200" required /></div>
+            </div></div>
+        </div></div>
+        </div>
     </template>
 
     <template id="tpl-step-section">

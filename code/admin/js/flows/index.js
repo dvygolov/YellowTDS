@@ -15,6 +15,12 @@ import {
     handleRemoveStep,
     handleDeleteFlow,
     handleAddFlow,
+    handleAddPath,
+    handleDuplicatePath,
+    handleRemovePath,
+    handlePathNameInput,
+    handlePathWeightInput,
+    handlePathActiveChange,
     handleRedirectUrlChange
 } from 'flows/handlers';
 import { initializeFlowReordering } from 'flows/reordering';
@@ -36,12 +42,16 @@ var clickSelectors = [
     { sel: '.flow-edit-folder', fn: handleEditFolder },
     { sel: '.flow-add-step', fn: handleAddStep },
     { sel: '.flow-remove-step', fn: handleRemoveStep },
+    { sel: '.flow-add-path', fn: handleAddPath },
+    { sel: '.path-duplicate', fn: handleDuplicatePath },
+    { sel: '.path-delete', fn: handleRemovePath },
     { sel: '.flow-delete', fn: handleDeleteFlow }
 ];
 
 var changeSelectors = [
     { sel: '.flow-step-action', fn: handleStepActionChange },
-    { sel: '.flow-dist', fn: handleDistChange }
+    { sel: '.flow-dist', fn: handleDistChange },
+    { sel: '.path-active', fn: handlePathActiveChange }
 ];
 
 // ── Single delegated click listener ──
@@ -66,12 +76,19 @@ document.addEventListener('change', function (e) {
     }
 });
 
-// ── Delegated input listener (for redirect URL slug updates) ──
+// ── Delegated input listener (slugs and path metadata) ──
 document.addEventListener('input', function (e) {
     if (e.target.classList.contains('flow-step-redirect')
-        || e.target.classList.contains('flow-step-curl')
         || e.target.classList.contains('flow-step-error-code')) {
         handleRedirectUrlChange(e);
+        return;
+    }
+    if (e.target.classList.contains('path-name-input')) {
+        handlePathNameInput(e);
+        return;
+    }
+    if (e.target.classList.contains('path-weight')) {
+        handlePathWeightInput(e);
     }
 });
 

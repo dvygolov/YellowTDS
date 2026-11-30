@@ -6,6 +6,55 @@ require_once __DIR__ . "/../settings.php";
 require_once __DIR__ . "/../paths.php";
 require_once __DIR__ . "/../runtimeconfig.php";
 
+/** Normalize integer weights of a list of items to sum 100 (equal split when all zero). */
+function normalize_item_weights(array &$items): void
+{
+    if ($items === []) {
+        return;
+    }
+    $weights = array_map(
+        static fn(array $item): int => max(0, (int)($item['weight'] ?? 0)),
+        $items
+    );
+    $total = array_sum($weights);
+    $count = count($weights);
+    if ($total <= 0) {
+        $base = intdiv(100, $count);
+        $remainder = 100 - $base * $count;
+        $result = array_fill(0, $count, $base);
+        for ($i = 0; $i < $remainder; $i++) $result[$i]++;
+        foreach ($items as $index => &$item) {
+            $item['weight'] = $result[$index];
+        }
+        unset($item);
+        return;
+    }
+    if ($total === 100) {
+        foreach ($items as $index => &$item) {
+            $item['weight'] = $weights[$index];
+        }
+        unset($item);
+        return;
+    }
+    $exact = array_map(fn($w) => $w / $total * 100, $weights);
+    $floored = array_map('floor', $exact);
+    $remainders = [];
+    for ($i = 0; $i < $count; $i++) {
+        $remainders[$i] = $exact[$i] - $floored[$i];
+    }
+    $diff = 100 - (int)array_sum($floored);
+    arsort($remainders);
+    foreach (array_keys($remainders) as $idx) {
+        if ($diff <= 0) break;
+        $floored[$idx]++;
+        $diff--;
+    }
+    foreach ($items as $index => &$item) {
+        $item['weight'] = (int)$floored[$index];
+    }
+    unset($item);
+}
+
 class Db
 {
     public const TRAFFIC_BACK_CAMPAIGN_ID = 0;
@@ -55,6 +104,7 @@ class Db
             $this->ensure_schema_migrations();
             $this->ensure_campaign_flow_migrations();
             $this->ensure_traffic_back_campaign();
+            $this->ensure_paths_migration();
         }
     }
 
@@ -114,14 +164,239 @@ class Db
         }
     }
 
+    public const PATHS_MIGRATION_LIMIT = 64;
+
+    /**
+     * Expand legacy offer-flow steps (variants per step) into explicit paths.
+     * Returns the converted flow and a map of legacy path JSON => path name
+     * for rewriting historical clicks.
+     */
+    public static function expand_offer_flow_paths(array $flow): array
+    {
+        $steps = is_array($flow['steps'] ?? null) ? $flow['steps'] : [];
+        $stepItems = [];
+        foreach ($steps as $step) {
+            $items = [];
+            if (is_array($step)) {
+                $action = (string)($step['action'] ?? 'folder');
+                if ($action === 'folder') {
+                    foreach (($step['folders'] ?? []) as $folder) {
+                        if (!is_array($folder) || trim((string)($folder['name'] ?? '')) === '') {
+                            continue;
+                        }
+                        $name = trim((string)$folder['name']);
+                        $loadType = (string)($folder['loadtype'] ?? 'base');
+                        $items[] = [
+                            'label' => $name,
+                            'weight' => max(0, (int)($folder['weight'] ?? 0)),
+                            'step' => [
+                                'action' => 'folder',
+                                'name' => $name,
+                                'loadtype' => in_array($loadType, ['base', 'direct'], true) ? $loadType : 'base',
+                                'mvt' => is_array($folder['mvt'] ?? null) ? $folder['mvt'] : ['enabled' => false, 'tests' => []],
+                            ],
+                        ];
+                    }
+                } elseif ($action === 'redirect') {
+                    $type = (int)($step['redirect']['type'] ?? 302);
+                    foreach (($step['redirect']['urls'] ?? []) as $redirect) {
+                        if (!is_array($redirect) || trim((string)($redirect['url'] ?? '')) === '') {
+                            continue;
+                        }
+                        $url = trim((string)$redirect['url']);
+                        $label = trim((string)($redirect['label'] ?? ''));
+                        $items[] = [
+                            'label' => $label !== '' ? $label : $url,
+                            'weight' => max(0, (int)($redirect['weight'] ?? 0)),
+                            'step' => [
+                                'action' => 'redirect',
+                                'url' => $url,
+                                'type' => in_array($type, [301, 302, 303, 307], true) ? $type : 302,
+                            ],
+                        ];
+                    }
+                } elseif ($action === 'error') {
+                    $codes = is_array($step['errorcodes'] ?? null) && $step['errorcodes'] !== []
+                        ? $step['errorcodes']
+                        : [(int)($step['errorcode'] ?? 200)];
+                    foreach ($codes as $code) {
+                        $code = (int)$code;
+                        if ($code < 100 || $code > 599) {
+                            continue;
+                        }
+                        $items[] = [
+                            'label' => (string)$code,
+                            'weight' => 0,
+                            'step' => ['action' => 'error', 'errorcode' => $code],
+                        ];
+                    }
+                }
+            }
+            $stepItems[] = $items;
+        }
+
+        $combos = [['labels' => [], 'steps' => [], 'product' => 1]];
+        foreach ($stepItems as $items) {
+            if ($items === []) {
+                $combos = [];
+                break;
+            }
+            $total = array_sum(array_column($items, 'weight'));
+            $next = [];
+            foreach ($combos as $combo) {
+                foreach ($items as $item) {
+                    $next[] = [
+                        'labels' => array_merge($combo['labels'], [$item['label']]),
+                        'steps' => array_merge($combo['steps'], [$item['step']]),
+                        'product' => $combo['product'] * ($total > 0 ? $item['weight'] : 1),
+                    ];
+                }
+            }
+            $combos = $next;
+        }
+
+        $hasPositive = false;
+        foreach ($combos as $combo) {
+            if ($combo['product'] > 0) {
+                $hasPositive = true;
+                break;
+            }
+        }
+        if ($hasPositive) {
+            $combos = array_values(array_filter($combos, static fn(array $c): bool => $c['product'] > 0));
+        }
+        usort($combos, static fn(array $a, array $b): int => $b['product'] <=> $a['product']);
+
+        $map = [];
+        $paths = [];
+        $usedNames = [];
+        $dropped = 0;
+        foreach ($combos as $index => $combo) {
+            $base = implode(' → ', $combo['labels']);
+            if ($base === '') {
+                $base = 'Path ' . ($index + 1);
+            }
+            $name = $base;
+            $suffix = 2;
+            while (isset($usedNames[$name])) {
+                $name = $base . ' (' . $suffix . ')';
+                $suffix++;
+            }
+            $usedNames[$name] = true;
+            $map[json_encode($combo['labels'])] = $name;
+            if ($index < self::PATHS_MIGRATION_LIMIT) {
+                $paths[] = [
+                    'name' => $name,
+                    'weight' => $combo['product'],
+                    'active' => true,
+                    'steps' => $combo['steps'],
+                ];
+            } else {
+                $dropped++;
+            }
+        }
+        if ($dropped > 0) {
+            add_log(
+                'warning',
+                "Paths migration: flow '{$flow['name']}' had " . count($combos)
+                . ' combinations; kept ' . self::PATHS_MIGRATION_LIMIT . ", dropped {$dropped}."
+            );
+        }
+        normalize_item_weights($paths);
+        $flow['paths'] = $paths;
+        unset($flow['steps'], $flow['optimize_mode']);
+        return ['flow' => $flow, 'map' => $map];
+    }
+
+    private function ensure_paths_migration(): void
+    {
+        $rows = $this->exec_read_query('SELECT id, settings FROM campaigns ORDER BY id ASC', []);
+        $updates = [];
+        $clickMaps = [];
+        foreach ($rows as $row) {
+            $settings = json_decode((string)($row['settings'] ?? ''), true);
+            if (!is_array($settings)) {
+                throw new RuntimeException('Cannot migrate paths: invalid campaign settings JSON.');
+            }
+            $changed = false;
+            $maps = [];
+            foreach (($settings['flows'] ?? []) as $index => $flow) {
+                if (!is_array($flow)) {
+                    continue;
+                }
+                if (($flow['type'] ?? 'offer') === 'safe') {
+                    if (array_key_exists('optimize_mode', $flow)) {
+                        unset($settings['flows'][$index]['optimize_mode']);
+                        $changed = true;
+                    }
+                    continue;
+                }
+                if (!array_key_exists('paths', $flow)) {
+                    $expanded = self::expand_offer_flow_paths($flow);
+                    $settings['flows'][$index] = $expanded['flow'];
+                    $maps[(string)($flow['name'] ?? '')] = $expanded['map'];
+                    $changed = true;
+                } elseif (array_key_exists('steps', $flow) || array_key_exists('optimize_mode', $flow)) {
+                    unset($settings['flows'][$index]['steps'], $settings['flows'][$index]['optimize_mode']);
+                    $changed = true;
+                }
+            }
+            if ($changed) {
+                $updates[(int)$row['id']] = $settings;
+                $clickMaps[(int)$row['id']] = $maps;
+            }
+        }
+        if ($updates === []) {
+            return;
+        }
+        $this->immediate_transaction(function (SQLite3 $db) use ($updates, $clickMaps): bool {
+            $campaignStmt = $db->prepare('UPDATE campaigns SET settings = :settings WHERE id = :id');
+            foreach ($updates as $id => $settings) {
+                $campaignStmt->bindValue(':settings', json_encode($settings, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), SQLITE3_TEXT);
+                $campaignStmt->bindValue(':id', $id, SQLITE3_INTEGER);
+                if ($campaignStmt->execute() === false) {
+                    throw new RuntimeException('Cannot migrate campaign paths: ' . $db->lastErrorMsg());
+                }
+                $campaignStmt->reset();
+            }
+            $select = $db->prepare("SELECT id, flow, path FROM clicks WHERE campaign_id = :cid AND path LIKE '[%'");
+            $update = $db->prepare('UPDATE clicks SET path = :path WHERE id = :id');
+            foreach ($clickMaps as $cid => $maps) {
+                $select->bindValue(':cid', $cid, SQLITE3_INTEGER);
+                $result = $select->execute();
+                $legacyClicks = [];
+                while ($click = $result->fetchArray(SQLITE3_ASSOC)) {
+                    $legacyClicks[] = $click;
+                }
+                $select->reset();
+                foreach ($legacyClicks as $click) {
+                    $decoded = json_decode((string)$click['path'], true);
+                    if (!is_array($decoded)) {
+                        continue;
+                    }
+                    $key = json_encode(array_values($decoded));
+                    $flowMap = $maps[(string)$click['flow']] ?? [];
+                    $name = $flowMap[$key] ?? implode(' → ', array_map('strval', $decoded));
+                    $update->bindValue(':path', $name, SQLITE3_TEXT);
+                    $update->bindValue(':id', (int)$click['id'], SQLITE3_INTEGER);
+                    if ($update->execute() === false) {
+                        throw new RuntimeException('Cannot migrate click paths: ' . $db->lastErrorMsg());
+                    }
+                    $update->reset();
+                }
+            }
+            return true;
+        });
+        $this->rebuild_runtime_cache();
+    }
+
     private static function decode_click_row(array &$click): void
     {
         if (array_key_exists('unique_hash', $click) && is_string($click['unique_hash'])) {
             $click['unique_hash'] = bin2hex($click['unique_hash']);
         }
-        if (array_key_exists('path', $click) && is_string($click['path']) && $click['path'] !== '') {
-            $decodedPath = json_decode($click['path'], true);
-            $click['path'] = is_array($decodedPath) ? $decodedPath : [];
+        if (array_key_exists('path', $click) && !is_string($click['path'])) {
+            $click['path'] = '';
         }
 
         foreach (['params'] as $jsonField) {
@@ -755,7 +1030,6 @@ class Db
             'filters' => $filters,
             'distribution' => 'equal',
             'optimize_for' => 'Lead',
-            'optimize_mode' => 'funnels',
             'steps' => [self::legacy_safe_step($white)],
         ];
     }
@@ -820,30 +1094,16 @@ class Db
         ];
     }
 
-    private static function default_traffic_back_step(string $redirectUrl = ''): array
+    private static function default_traffic_back_path(string $redirectUrl = ''): array
     {
-        if (trim($redirectUrl) !== '') {
-            $host = (string)(parse_url($redirectUrl, PHP_URL_HOST) ?: 'trafficback');
-            return [
-                'action' => 'redirect',
-                'folders' => [],
-                'redirect' => [
-                    'urls' => [[
-                        'url' => $redirectUrl,
-                        'label' => preg_replace('/^www\./', '', $host),
-                        'weight' => 100,
-                    ]],
-                    'type' => 302,
-                ],
-                'errorcode' => 200,
-            ];
-        }
-
+        $step = trim($redirectUrl) !== ''
+            ? ['action' => 'redirect', 'url' => $redirectUrl, 'type' => 302]
+            : ['action' => 'error', 'errorcode' => 200];
         return [
-            'action' => 'error',
-            'folders' => [],
-            'redirect' => ['urls' => [], 'type' => 302],
-            'errorcode' => 200,
+            'name' => 'Default',
+            'weight' => 100,
+            'active' => true,
+            'steps' => [$step],
         ];
     }
 
@@ -854,8 +1114,7 @@ class Db
             'type' => 'offer',
             'distribution' => 'equal',
             'optimize_for' => 'Lead',
-            'optimize_mode' => 'funnels',
-            'steps' => [self::default_traffic_back_step($redirectUrl)],
+            'paths' => [self::default_traffic_back_path($redirectUrl)],
             'system' => self::TRAFFIC_BACK_DEFAULT_FLOW,
         ];
     }
@@ -884,8 +1143,10 @@ class Db
         $defaultFlow['type'] = 'offer';
         $defaultFlow['filters'] = [];
         $defaultFlow['system'] = self::TRAFFIC_BACK_DEFAULT_FLOW;
-        if (!is_array($defaultFlow['steps'] ?? null) || $defaultFlow['steps'] === []) {
-            $defaultFlow['steps'] = [self::default_traffic_back_step()];
+        $hasPaths = is_array($defaultFlow['paths'] ?? null) && $defaultFlow['paths'] !== [];
+        $hasSteps = is_array($defaultFlow['steps'] ?? null) && $defaultFlow['steps'] !== [];
+        if (!$hasPaths && !$hasSteps) {
+            $defaultFlow['paths'] = [self::default_traffic_back_path()];
         }
         $flows[] = $defaultFlow;
         $settings['flows'] = $flows;
@@ -1650,7 +1911,7 @@ class Db
             SELECT b.id, b.campaign_id, b.country, b.lang, b.os, b.osver, b.brand, b.model, b.device,
                    b.isp, b.client, b.clientver, NULL AS referer, b.flow, 0 AS step, b.variant AS landing,
                    '{}' AS mvt_data,
-                   '[]' AS path, NULL AS status, b.params, NULL AS unique_flags, '' AS clickid, 0 AS attribution_step,
+                   '' AS path, NULL AS status, b.params, NULL AS unique_flags, '' AS clickid, 0 AS attribution_step,
                    b.time AS stat_time,
                    0 AS is_click, 1 AS is_safe_click, 0 AS is_conversion, 0 AS is_initial,
                    0.0 AS click_cost, 0.0 AS conversion_payout,
@@ -1680,7 +1941,7 @@ class Db
             ? ' ORDER BY ' . implode(', ', $groupParts['order'])
             : '';
         $mvtWhere = $mvtScoped
-            ? ' AND flow = :mvtFlow AND step = :mvtStep AND landing = :mvtLanding'
+            ? ' AND flow = :mvtFlow AND path = :mvtPath AND step = :mvtStep AND landing = :mvtLanding'
             : '';
         $sqlQuery = sprintf($baseQuery, implode(', ', $selectParts))
             . $filterWhere . $mvtWhere . $groupByClause . $orderByClause;
@@ -1698,6 +1959,7 @@ class Db
         $stmt->bindValue(':endDate', $endDate, SQLITE3_INTEGER);
         if ($mvtScoped) {
             $stmt->bindValue(':mvtFlow', (string)$mvtGrouping['flow'], SQLITE3_TEXT);
+            $stmt->bindValue(':mvtPath', (string)($mvtGrouping['path'] ?? ''), SQLITE3_TEXT);
             $stmt->bindValue(':mvtStep', (int)$mvtGrouping['step'], SQLITE3_INTEGER);
             $stmt->bindValue(':mvtLanding', (string)$mvtGrouping['landing'], SQLITE3_TEXT);
         }
@@ -1762,7 +2024,7 @@ class Db
         );
         [$filterWhere, $filterBinds] = $this->buildFilterWhere($filters);
         if ($mvtGrouping !== []) {
-            $filterWhere .= ' AND flow = :mvtFlow AND step = :mvtStep AND landing = :mvtLanding';
+            $filterWhere .= ' AND flow = :mvtFlow AND path = :mvtPath AND step = :mvtStep AND landing = :mvtLanding';
         }
         $levelFieldsByDepth = [];
         for ($level = 0; $level <= count($groupParts['fields']); $level++) {
@@ -1858,6 +2120,7 @@ class Db
             $stmt->bindValue(':endDate', $endDate, SQLITE3_INTEGER);
             if ($mvtGrouping !== []) {
                 $stmt->bindValue(':mvtFlow', (string)$mvtGrouping['flow'], SQLITE3_TEXT);
+                $stmt->bindValue(':mvtPath', (string)($mvtGrouping['path'] ?? ''), SQLITE3_TEXT);
                 $stmt->bindValue(':mvtStep', (int)$mvtGrouping['step'], SQLITE3_INTEGER);
                 $stmt->bindValue(':mvtLanding', (string)$mvtGrouping['landing'], SQLITE3_TEXT);
             }
@@ -2350,13 +2613,13 @@ class Db
         return $this->add_click($query, $click);
     }
 
-    public function add_black_click(string $userid, string $clickid, $data, array $path, string $flow, int $campId): bool
+    public function add_black_click(string $userid, string $clickid, $data, string $pathName, string $flow, int $campId): bool
     {
         $click = $this->prepare_click_data($data, $campId);
         $click['userid'] = $userid;
         $click['clickid'] = $clickid;
         $click['flow'] = empty($flow) ? 'unknown' : $flow;
-        $click['path'] = json_encode($path);
+        $click['path'] = $pathName;
         $click['step'] = 0;
         $click['status'] = null;
 
@@ -2370,7 +2633,7 @@ class Db
         string $userid,
         string $clickid,
         array $click,
-        array $path,
+        string $pathName,
         string $flow,
         int $campId,
         ?string $uniqueHash,
@@ -2378,10 +2641,6 @@ class Db
         int $time
     ): void {
         $click['time'] = $time;
-        $pathJson = json_encode(array_values($path));
-        if ($pathJson === false) {
-            throw new RuntimeException('Failed to encode click path');
-        }
 
         $query = "INSERT INTO clicks (
                     campaign_id, time, ip, country, lang, os, osver, client, clientver,
@@ -2411,7 +2670,7 @@ class Db
         $stmt->bindValue(':unique_flags', $uniqueFlags, SQLITE3_INTEGER);
         $stmt->bindValue(':clickid', $clickid, SQLITE3_TEXT);
         $stmt->bindValue(':flow', $flow === '' ? 'unknown' : $flow, SQLITE3_TEXT);
-        $stmt->bindValue(':path', $pathJson, SQLITE3_TEXT);
+        $stmt->bindValue(':path', $pathName, SQLITE3_TEXT);
         $stmt->bindValue(':cpc', (float)($click['cpc'] ?? 0), SQLITE3_FLOAT);
         if (@$stmt->execute() === false) {
             throw new RuntimeException('Failed to insert atomic click: ' . $db->lastErrorMsg());
@@ -3200,30 +3459,10 @@ class Db
         return EventSettings::fromArray($campaignSettings['events'] ?? []);
     }
 
-    public function get_funnel_stats(int $campId, string $flowName, string $status): array
+    public function get_path_stats(int $campId, string $flowName, string $status): array
     {
-        $query = "SELECT path, COUNT(*) AS impressions, COUNT(CASE WHEN status = :status THEN 1 END) AS conversions FROM clicks WHERE campaign_id = :cid AND flow = :flow GROUP BY path";
+        $query = "SELECT path, COUNT(*) AS impressions, COUNT(CASE WHEN status = :status THEN 1 END) AS conversions FROM clicks WHERE campaign_id = :cid AND flow = :flow AND path <> '' GROUP BY path";
         return $this->exec_read_query($query, [[$status, SQLITE3_TEXT], [$campId, SQLITE3_INTEGER], [$flowName, SQLITE3_TEXT]]);
-    }
-
-    public function get_variant_stats(int $campId, string $flowName, int $stepIndex, string $status): array
-    {
-        $query = "
-            SELECT
-                cs.variant AS variant,
-                COUNT(*) AS impressions,
-                COUNT(CASE WHEN c.status = :status THEN 1 END) AS conversions
-            FROM click_steps cs
-            INNER JOIN clicks c ON c.clickid = cs.clickid
-            WHERE c.campaign_id = :cid AND c.flow = :flow AND cs.step = :step
-            GROUP BY cs.variant
-        ";
-        return $this->exec_read_query($query, [
-            [$status, SQLITE3_TEXT],
-            [$campId, SQLITE3_INTEGER],
-            [$flowName, SQLITE3_TEXT],
-            [$stepIndex, SQLITE3_INTEGER],
-        ]);
     }
 
     private function clickid_exists(string $clickid): bool
@@ -3558,7 +3797,7 @@ class Db
             FROM conversions cv INNER JOIN clicks c ON c.clickid = cv.clickid
             UNION ALL
             SELECT b.campaign_id, b.country, b.lang, b.os, b.osver, b.brand, b.model, b.device,
-                   b.isp, b.client, b.clientver, b.flow, 0 AS step, '[]' AS path, NULL AS status, b.params,
+                   b.isp, b.client, b.clientver, b.flow, 0 AS step, '' AS path, NULL AS status, b.params,
                    NULL AS unique_flags, '' AS clickid, b.time AS stat_time, 0 AS is_click, 1 AS is_safe_click, 0 AS is_conversion,
                    0 AS is_initial, 0.0 AS click_cost, 0.0 AS conversion_payout,
                    NULL AS metric_status, 0 AS status_occurrence, 0 AS current_status_event

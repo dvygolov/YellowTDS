@@ -42,7 +42,13 @@ if ($flow === null) {
     die('FLOW NOT FOUND!');
 }
 
-$steps = $flow->steps;
+$pathName = (string)($click['path'] ?? '');
+$path = $pathName !== '' ? $flow->findPath($pathName) : null;
+if ($path === null) {
+    die('PATH NOT FOUND!');
+}
+
+$steps = $path->steps;
 $maxReachedStep = (int)($click['step'] ?? 0);
 if ($currentStep > $maxReachedStep) {
     die('INVALID STEP CONTEXT!');
@@ -54,7 +60,7 @@ if ($nextStep >= count($steps)) {
 }
 
 $stepSettings = $steps[$nextStep];
-$validItems = $stepSettings->getItems();
+$expectedVariant = $stepSettings->label();
 
 if ($maxReachedStep >= $nextStep) {
     $chosenVariant = $db->get_click_step_variant($clickid, $nextStep);
@@ -62,20 +68,12 @@ if ($maxReachedStep >= $nextStep) {
         die('RECORDED STEP NOT FOUND!');
     }
 } else {
-    $plannedPath = $click['path'] ?? [];
-    if (!is_array($plannedPath) || empty($plannedPath)) {
-        die('EMPTY PLANNED PATH!');
+    if (!$stepSettings->isExecutable()) {
+        die('PLANNED STEP NO LONGER EXECUTABLE FOR STEP ' . $nextStep);
     }
-    if (!isset($plannedPath[$nextStep])) {
-        die('NO VARIANT PLANNED FOR STEP ' . $nextStep);
-    }
-
-    $chosenVariant = $plannedPath[$nextStep];
-    if (!in_array($chosenVariant, $validItems, true)) {
-        die('PLANNED VARIANT NO LONGER AVAILABLE FOR STEP ' . $nextStep);
-    }
+    $chosenVariant = $expectedVariant;
     $mvtAssignment = $stepSettings->isFolder()
-        ? select_mvt_assignment($c, $flow, $nextStep, $chosenVariant)
+        ? select_mvt_assignment($c, $flow, $path, $nextStep)
         : [];
     if (!$db->add_click_step($clickid, $nextStep, $chosenVariant, $mvtAssignment)) {
         die('FAILED TO RECORD STEP ENTRY!');
@@ -88,21 +86,25 @@ if ($maxReachedStep >= $nextStep) {
     }
 }
 
-if (!in_array($chosenVariant, $validItems, true)) {
-    die('RECORDED VARIANT NO LONGER AVAILABLE FOR STEP ' . $nextStep);
+if ($chosenVariant !== $expectedVariant) {
+    die('RECORDED STEP NO LONGER MATCHES PATH FOR STEP ' . $nextStep);
+}
+
+if ($stepSettings->isError()) {
+    http_response_code($stepSettings->errorCode);
+    return;
 }
 
 if ($stepSettings->isRedirect()) {
-    $url = $stepSettings->getRedirectUrlByLabel($chosenVariant);
     $mp = new MacrosProcessor($c, null, $clickid, $click['userid'] ?? null);
-    $url = $mp->replace_url_macros($url);
+    $url = $mp->replace_url_macros($stepSettings->url);
     redirect($url, $stepSettings->redirectType, false);
     return;
 }
 
-if ($stepSettings->isDirectLoad($chosenVariant)) {
+if ($stepSettings->isDirectLoad()) {
     redirect(get_directload_step_url($clickid, $nextStep), 302, false);
     return;
 }
 
-echo load_step($c, $flow, $nextStep, $chosenVariant, $clickid, false);
+echo load_step($c, $flow, $path, $nextStep, $clickid, false);

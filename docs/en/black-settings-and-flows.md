@@ -34,7 +34,7 @@ A flow contains:
 
 - name
 - filters
-- steps
+- paths (whole funnels)
 - distribution
 - optimization settings
 
@@ -95,20 +95,30 @@ Choose one of `<`, `<=`, `=`, `!=`, `>=`, or `>`, one or more campaign statuses,
 
 ![Conversion cap filter](../assets/screenshots/conversion-cap-filter.png)
 
-## Steps
+## Paths and steps
 
-Steps use the same handle to keep ordering consistent. A redirect is a terminal action, so its step remains locked in the last position.
+An offer flow rotates **paths** — explicit named funnels. Each path consists of any number of steps, and a step inside a path is one concrete action without variants:
 
-Each step can contain folders or redirect URLs. Weight is stored with the corresponding folder or URL. A folder also stores its load type and its own MVT settings.
+- local page from folder (with its load mode and own MVT)
+- external redirect (last step only)
+- HTTP response (last step only)
+
+In the paths list every path has a name, a weight (for weighted), an active toggle, and duplicate/delete buttons. Duplicating copies the whole funnel — the main workflow for testing "same funnel, different landing". Paths and steps are reordered by dragging the handle on the left; when the handle is focused, `↑` and `↓` keys work too. A terminal step (redirect or HTTP response) stays locked in the last position.
+
+Rotation applies to whole paths: a click receives one path and walks it to the end. Steps are not shown in the left menu — only paths are; the step chain is edited on the path page.
+
+![Path editor: step chain and MVT](../assets/screenshots/campaign-path-editor.png)
+
+When upgrading from the old model, steps with variants are automatically expanded into explicit paths: the cartesian product of variants, with weights multiplied and normalized to 100%. Click history is attached to the new path names; combinations beyond the limit of 64 paths per flow are dropped with a log entry.
 
 ## Landing MVT
 
-Every folder entry has an **MVT** section. The Copy button beside each Test name copies its placeholder, such as `#TEST1#`; put it into the landing HTML and add text or HTML Values to the Test. YellowTDS selects one Value independently and uniformly for every active TEST and performs a trusted string replacement. The same placeholder may occur more than once in the HTML.
+Every local-page step has an **MVT** section. The Copy button beside each Test name copies its placeholder, such as `#TEST1#`; put it into the landing HTML and add text or HTML Values to the Test. YellowTDS selects one Value independently and uniformly for every active TEST and performs a trusted string replacement. The same placeholder may occur more than once in the HTML.
 
 TEST numbers follow creation order. Values use A, B … Z, AA, and subsequent codes. A saved Value is read-only: archive it and append another Value when the content must change. Archived TESTs and Values stay in the configuration with their original number or code, so numbering never rolls back.
 
 ![MVT settings for a folder entry](../assets/screenshots/campaign-settings-mvt.png)
 
-One `clickid + step` always keeps the same landing and MVT combination. A new click first reuses the current PHP-session assignment. When **Save user path** is enabled, the existing `saved_paths` cookie provides a five-day fallback. Direct Load refreshes and Back navigation read the assignment already recorded for the reached step instead of selecting again.
+One `clickid + step` always keeps the same landing and MVT inside the selected path. A new click first reuses the path saved in the current PHP session. When **Save user path** is enabled, the existing `saved_paths` cookie provides a five-day fallback. Direct Load refreshes and Back navigation read the assignment already recorded for the reached step instead of selecting again.
 
 Only active TESTs and Values participate in new assignments. A previously assigned archived Value continues to render for an existing click, session, or Sticky path while MVT remains enabled. When MVT is disabled, YellowTDS does not replace placeholders and does not scan or repair the landing HTML.

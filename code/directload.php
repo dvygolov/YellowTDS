@@ -153,21 +153,22 @@ function dl_handle_black_step_route(string $reqPath, array $mimeTypes): bool
             break;
         }
     }
-    if ($flow === null || !isset($flow->steps[$stepIndex])) {
-        dl_not_found('Flow or step not found');
+    $pathName = (string)($click['path'] ?? '');
+    $path = $flow !== null && $pathName !== '' ? $flow->findPath($pathName) : null;
+    if ($path === null || !isset($path->steps[$stepIndex])) {
+        dl_not_found('Flow, path or step not found');
     }
 
-    $step = $flow->steps[$stepIndex];
+    $step = $path->steps[$stepIndex];
     $variant = $db->get_click_step_variant($clickid, $stepIndex);
     if ($variant === null) {
         dl_not_found('Recorded step not found');
     }
-    if (!in_array($variant, $step->getItems(), true)) {
-        dl_not_found('Recorded variant is no longer available');
+    if ($variant !== $step->label()) {
+        dl_not_found('Recorded step no longer matches path');
     }
     if ($step->isRedirect()) {
-        $url = $step->getRedirectUrlByLabel($variant);
-        redirect($url, $step->redirectType, true);
+        redirect($step->url, $step->redirectType, true);
         exit();
     }
     if (!$step->isFolder()) {
@@ -181,7 +182,7 @@ function dl_handle_black_step_route(string $reqPath, array $mimeTypes): bool
     }
 
     if ($innerPath === '') {
-        echo load_step($campaign, $flow, $stepIndex, $variant, $clickid, true);
+        echo load_step($campaign, $flow, $path, $stepIndex, $clickid, true);
         exit();
     }
 
@@ -191,7 +192,7 @@ function dl_handle_black_step_route(string $reqPath, array $mimeTypes): bool
     }
 
     if (is_dir($candidate)) {
-        echo load_step($campaign, $flow, $stepIndex, $variant, $clickid, true, $innerPath);
+        echo load_step($campaign, $flow, $path, $stepIndex, $clickid, true, $innerPath);
         exit();
     }
     if (!is_file($candidate)) {
@@ -200,7 +201,7 @@ function dl_handle_black_step_route(string $reqPath, array $mimeTypes): bool
 
     $ext = strtolower(pathinfo($candidate, PATHINFO_EXTENSION));
     if (in_array($ext, ['php', 'html', 'htm'], true)) {
-        echo load_step($campaign, $flow, $stepIndex, $variant, $clickid, true, $innerPath);
+        echo load_step($campaign, $flow, $path, $stepIndex, $clickid, true, $innerPath);
         exit();
     }
 

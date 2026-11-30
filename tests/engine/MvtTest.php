@@ -162,13 +162,14 @@ final class MvtTest extends TestCase
             'filters' => [],
             'distribution' => 'equal',
             'optimize_for' => 'Lead',
-            'optimize_mode' => 'funnels',
-            'steps' => [[
-                'action' => 'folder',
-                'folders' => [[
+            'paths' => [[
+                'name' => 'P1',
+                'weight' => 100,
+                'active' => true,
+                'steps' => [[
+                    'action' => 'folder',
                     'name' => 'landing',
                     'loadtype' => 'base',
-                    'weight' => 100,
                     'mvt' => [
                         'enabled' => true,
                         'tests' => [[
@@ -180,31 +181,30 @@ final class MvtTest extends TestCase
                         ]],
                     ],
                 ]],
-                'redirect' => ['urls' => [], 'type' => 302],
             ]],
         ]];
         $campaign = new Campaign(77, $settings);
         $flow = $campaign->flows[0];
 
         experiment_write_session_state([
-            '77' => ['MVT Flow' => ['mvt' => ['0' => ['landing' => ['1' => 'B']]]]],
+            '77' => ['MVT Flow' => ['mvt' => ['P1' => ['0' => ['landing' => ['1' => 'B']]]]]],
         ]);
         $GLOBALS['ytds_saved_paths_state'] = [
-            '77' => ['MVT Flow' => ['mvt' => ['0' => ['landing' => ['1' => 'A']]]]],
+            '77' => ['MVT Flow' => ['mvt' => ['P1' => ['0' => ['landing' => ['1' => 'A']]]]]],
         ];
 
         $this->assertSame(
             ['1' => 'B'],
-            select_mvt_assignment($campaign, $flow, 0, 'landing')
+            select_mvt_assignment($campaign, $flow, $flow->paths[0], 0)
         );
 
         experiment_write_session_state([]);
         $GLOBALS['ytds_saved_paths_state'] = [
-            '77' => ['MVT Flow' => ['mvt' => ['0' => ['landing' => ['1' => 'A']]]]],
+            '77' => ['MVT Flow' => ['mvt' => ['P1' => ['0' => ['landing' => ['1' => 'A']]]]]],
         ];
         $this->assertSame(
             ['1' => 'A'],
-            select_mvt_assignment($campaign, $flow, 0, 'landing')
+            select_mvt_assignment($campaign, $flow, $flow->paths[0], 0)
         );
     }
 }

@@ -14,25 +14,34 @@ class FlowsTest extends TestCase
         ];
     }
 
-    // ── FlowSettings::fromArray with steps ──
+    // ── FlowSettings::fromArray with paths ──
 
     public function testFlowSettingsFromArray(): void
     {
         $data = [
             'name' => 'Test Flow',
             'filters' => ['condition' => 'AND', 'rules' => []],
-            'steps' => [
-                ['action' => 'folder', 'folders' => [$this->folder('pre1')], 'redirect' => ['urls' => [], 'type' => 302]],
-                ['action' => 'folder', 'folders' => [$this->folder('land1', 100)], 'redirect' => ['urls' => [], 'type' => 302]]
+            'paths' => [
+                ['name' => 'P1', 'weight' => 60, 'active' => true, 'steps' => [
+                    ['action' => 'folder', 'name' => 'pre1', 'loadtype' => 'base'],
+                    ['action' => 'folder', 'name' => 'land1', 'loadtype' => 'direct'],
+                ]],
+                ['name' => 'P2', 'weight' => 40, 'active' => false, 'steps' => [
+                    ['action' => 'redirect', 'url' => 'https://a.com', 'type' => 301],
+                ]],
             ]
         ];
         $flow = FlowSettings::fromArray($data);
         $this->assertEquals('Test Flow', $flow->name);
-        $this->assertCount(2, $flow->steps);
-        $this->assertEquals('folder', $flow->steps[0]->action);
-        $this->assertEquals(['pre1'], $flow->steps[0]->getItems());
-        $this->assertEquals('folder', $flow->steps[1]->action);
-        $this->assertEquals([100], $flow->steps[1]->getWeights());
+        $this->assertCount(2, $flow->paths);
+        $this->assertCount(1, $flow->activePaths());
+        $this->assertEquals('P1', $flow->activePaths()[0]->name);
+        $this->assertEquals('folder', $flow->paths[0]->steps[0]->action);
+        $this->assertEquals('pre1', $flow->paths[0]->steps[0]->label());
+        $this->assertTrue($flow->paths[0]->steps[1]->isDirectLoad());
+        $this->assertEquals(301, $flow->paths[1]->steps[0]->redirectType);
+        $this->assertNull($flow->findPath('missing'));
+        $this->assertNotNull($flow->findPath('P2'));
     }
 
     public function testFlowSettingsDefaultName(): void
@@ -285,9 +294,14 @@ class FlowsTest extends TestCase
         $data = [
             'name' => 'RT',
             'filters' => ['condition' => 'OR', 'rules' => []],
-            'steps' => [
-                ['action' => 'folder', 'folders' => [$this->folder('p1', 60), $this->folder('p2', 40)], 'redirect' => ['urls' => [], 'type' => 302]],
-                ['action' => 'redirect', 'folders' => [], 'redirect' => ['urls' => [['url' => 'https://a.com', 'label' => 'a.com', 'weight' => 100]], 'type' => 301]]
+            'paths' => [
+                ['name' => 'P1', 'weight' => 60, 'active' => true, 'steps' => [
+                    ['action' => 'folder', 'name' => 'p1', 'loadtype' => 'base', 'mvt' => ['enabled' => false, 'tests' => []]],
+                    ['action' => 'folder', 'name' => 'p2', 'loadtype' => 'direct'],
+                ]],
+                ['name' => 'P2', 'weight' => 40, 'active' => true, 'steps' => [
+                    ['action' => 'redirect', 'url' => 'https://a.com', 'type' => 301],
+                ]],
             ]
         ];
         $flow = FlowSettings::fromArray($data);
@@ -295,9 +309,10 @@ class FlowsTest extends TestCase
         $decoded = json_decode($json, true);
         $flow2 = FlowSettings::fromArray($decoded);
         $this->assertEquals($flow->name, $flow2->name);
-        $this->assertCount(2, $flow2->steps);
-        $this->assertEquals($flow->steps[0]->getWeights(), $flow2->steps[0]->getWeights());
-        $this->assertEquals($flow->steps[1]->redirectUrls, $flow2->steps[1]->redirectUrls);
+        $this->assertCount(2, $flow2->paths);
+        $this->assertEquals($flow->paths[0]->weight, $flow2->paths[0]->weight);
+        $this->assertEquals($flow->paths[1]->steps[0]->url, $flow2->paths[1]->steps[0]->url);
+        $this->assertEquals($flow->paths[0]->steps[1]->loadType, $flow2->paths[0]->steps[1]->loadType);
     }
 
     // ── Weight normalization (campeditor.php function) ──
@@ -436,21 +451,21 @@ class FlowsTest extends TestCase
         );
     }
 
-    public function testFlowNormalizationRejectsDuplicateFolderInSameStep(): void
+    public function testFlowNormalizationRejectsDuplicatePathName(): void
     {
         require_once __DIR__ . '/../../code/admin/campeditor.php';
 
+        $path = [
+            'name' => 'P1',
+            'weight' => 50,
+            'active' => true,
+            'steps' => [['action' => 'folder', 'name' => 'landing', 'loadtype' => 'base']],
+        ];
         $input = [
             'flows' => [[
                 'name' => 'Flow',
-                'steps' => [[
-                    'action' => 'folder',
-                    'folders' => [
-                        $this->folder('landing'),
-                        $this->folder('landing'),
-                    ],
-                    'redirect' => ['urls' => [], 'type' => 302],
-                ]],
+                'type' => 'offer',
+                'paths' => [$path, $path],
             ]],
         ];
 
@@ -460,31 +475,85 @@ class FlowsTest extends TestCase
         );
     }
 
+    public function testFlowNormalizationRejectsNonLastTerminalStep(): void
+    {
+        require_once __DIR__ . '/../../code/admin/campeditor.php';
+
+        $input = [
+            'flows' => [[
+                'name' => 'Flow',
+                'type' => 'offer',
+                'paths' => [[
+                    'name' => 'P1',
+                    'weight' => 100,
+                    'active' => true,
+                    'steps' => [
+                        ['action' => 'redirect', 'url' => 'https://a.com', 'type' => 302],
+                        ['action' => 'folder', 'name' => 'landing', 'loadtype' => 'base'],
+                    ],
+                ]],
+            ]],
+        ];
+
+        $this->assertStringContainsString(
+            'Only the last step',
+            (string)normalize_flow_input($input, ['flows' => []])
+        );
+    }
+
+    public function testFlowNormalizationAcceptsPathsAndNormalizesWeights(): void
+    {
+        require_once __DIR__ . '/../../code/admin/campeditor.php';
+
+        $input = [
+            'flows' => [[
+                'name' => 'Flow',
+                'type' => 'offer',
+                'paths' => [
+                    ['name' => 'P1', 'weight' => 30, 'active' => true, 'steps' => [
+                        ['action' => 'folder', 'name' => 'pre', 'loadtype' => 'base'],
+                        ['action' => 'folder', 'name' => 'land', 'loadtype' => 'direct'],
+                    ]],
+                    ['name' => 'P2', 'weight' => 10, 'active' => false, 'steps' => [
+                        ['action' => 'error', 'errorcode' => 404],
+                    ]],
+                ],
+            ]],
+        ];
+
+        $this->assertNull(normalize_flow_input($input, ['flows' => []]));
+        $this->assertSame(75, $input['flows'][0]['paths'][0]['weight']);
+        $this->assertSame(25, $input['flows'][0]['paths'][1]['weight']);
+        $this->assertFalse($input['flows'][0]['paths'][1]['active']);
+        $this->assertArrayNotHasKey('steps', $input['flows'][0]);
+    }
+
     // ── FlowSettings Thompson defaults ──
 
     public function testFlowSettingsThompsonDefaults(): void
     {
         $data = [
-            'steps' => [['action' => 'folder', 'folders' => [$this->folder('l')], 'redirect' => ['urls' => [], 'type' => 302]]]
+            'paths' => [['name' => 'P1', 'weight' => 100, 'active' => true, 'steps' => [
+                ['action' => 'folder', 'name' => 'l', 'loadtype' => 'base'],
+            ]]]
         ];
         $flow = FlowSettings::fromArray($data);
         $this->assertEquals('equal', $flow->distribution);
         $this->assertEquals('Lead', $flow->optimize_for);
-        $this->assertEquals('funnels', $flow->optimize_mode);
     }
 
     public function testFlowSettingsThompsonExplicit(): void
     {
         $data = [
-            'steps' => [['action' => 'folder', 'folders' => [$this->folder('l')], 'redirect' => ['urls' => [], 'type' => 302]]],
+            'paths' => [['name' => 'P1', 'weight' => 100, 'active' => true, 'steps' => [
+                ['action' => 'folder', 'name' => 'l', 'loadtype' => 'base'],
+            ]]],
             'distribution' => 'thompson',
-            'optimize_for' => 'Purchase',
-            'optimize_mode' => 'separate'
+            'optimize_for' => 'Purchase'
         ];
         $flow = FlowSettings::fromArray($data);
         $this->assertEquals('thompson', $flow->distribution);
         $this->assertEquals('Purchase', $flow->optimize_for);
-        $this->assertEquals('separate', $flow->optimize_mode);
     }
 
     public function testMvtUsesAppendOnlyArrayPositionsForIdsAndCodes(): void

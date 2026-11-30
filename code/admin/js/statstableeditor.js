@@ -164,9 +164,16 @@ function initializeStatsTableEditor(availableColumns, selectedMetrics, available
 function mvtPlacementKey(placement) {
     return JSON.stringify([
         String(placement?.flow ?? ''),
+        String(placement?.path ?? ''),
         Number.parseInt(placement?.step ?? -1, 10),
         String(placement?.landing ?? ''),
     ]);
+}
+
+function mvtPlacementMatchesLegacy(placement, config) {
+    return String(placement?.flow ?? '') === String(config?.flow ?? '')
+        && Number.parseInt(placement?.step ?? -1, 10) === Number.parseInt(config?.step ?? -1, 10)
+        && String(placement?.landing ?? '') === String(config?.landing ?? '');
 }
 
 function initializeMvtGrouping(placements, existingMvt) {
@@ -183,6 +190,7 @@ function initializeMvtGrouping(placements, existingMvt) {
         if (!placement || !mvtGroupingDraft) return;
         mvtGroupingDraft = {
             flow: String(placement.flow),
+            path: String(placement.path ?? ''),
             step: Number.parseInt(placement.step, 10),
             landing: String(placement.landing),
             tests: [],
@@ -210,6 +218,7 @@ function initializeMvtGrouping(placements, existingMvt) {
 function collectMvtGrouping() {
     return mvtGroupingState ? {
         flow: mvtGroupingState.flow,
+        path: mvtGroupingState.path,
         step: mvtGroupingState.step,
         landing: mvtGroupingState.landing,
         tests: [...mvtGroupingState.tests],
@@ -218,9 +227,15 @@ function collectMvtGrouping() {
 
 function normalizeMvtGroupingConfig(config, placements) {
     if (!config || typeof config !== 'object') return null;
-    const placement = (Array.isArray(placements) ? placements : []).find((candidate) =>
+    const list = Array.isArray(placements) ? placements : [];
+    let placement = list.find((candidate) =>
         mvtPlacementKey(candidate) === mvtPlacementKey(config)
     );
+    if (!placement && !config.path) {
+        // Legacy tables saved before paths: adopt the path when unambiguous.
+        const legacyMatches = list.filter((candidate) => mvtPlacementMatchesLegacy(candidate, config));
+        if (legacyMatches.length === 1) placement = legacyMatches[0];
+    }
     if (!placement) return null;
 
     const rawTests = Array.isArray(config.tests)
@@ -233,6 +248,7 @@ function normalizeMvtGroupingConfig(config, placements) {
 
     return {
         flow: String(placement.flow),
+        path: String(placement.path ?? ''),
         step: Number.parseInt(placement.step, 10),
         landing: String(placement.landing),
         tests,
@@ -286,7 +302,7 @@ function renderMvtGroupingEditor() {
     mvtPlacementsState.forEach((placement, index) => {
         const option = document.createElement('option');
         option.value = String(index);
-        option.textContent = `${placement.flow} / Step ${Number(placement.step) + 1} / ${placement.landing}`;
+        option.textContent = `${placement.flow} / ${placement.path ?? ''} / Step ${Number(placement.step) + 1} / ${placement.landing}`;
         option.selected = mvtPlacementKey(placement) === selectedKey;
         placementSelect.appendChild(option);
     });

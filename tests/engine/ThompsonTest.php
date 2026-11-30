@@ -78,7 +78,7 @@ class ThompsonTest extends TestCase
 
         $counts = ['landA' => 0, 'landB' => 0];
         for ($i = 0; $i < 200; $i++) {
-            $result = $abtest->select_thompson_variant(['landA', 'landB'], 0, 'Flow 1', 'Lead');
+            $result = $abtest->select_thompson_path(['landA', 'landB'], 'Flow 1', 'Lead');
             $counts[$result]++;
         }
 
@@ -95,10 +95,10 @@ class ThompsonTest extends TestCase
         // landB: 100 impressions, 5 conversions (5% CR)
         $clicks = [];
         for ($i = 0; $i < 100; $i++) {
-            $clicks[] = ['subid' => 'a' . $i, 'path' => '["landA"]', 'step' => 0, 'flow' => 'Flow 1', 'status' => $i < 50 ? 'Lead' : null];
+            $clicks[] = ['subid' => 'a' . $i, 'path' => 'landA', 'step' => 0, 'flow' => 'Flow 1', 'status' => $i < 50 ? 'Lead' : null];
         }
         for ($i = 0; $i < 100; $i++) {
-            $clicks[] = ['subid' => 'b' . $i, 'path' => '["landB"]', 'step' => 0, 'flow' => 'Flow 1', 'status' => $i < 5 ? 'Lead' : null];
+            $clicks[] = ['subid' => 'b' . $i, 'path' => 'landB', 'step' => 0, 'flow' => 'Flow 1', 'status' => $i < 5 ? 'Lead' : null];
         }
         $this->db->seedClicks($clicks);
 
@@ -107,7 +107,7 @@ class ThompsonTest extends TestCase
 
         $counts = ['landA' => 0, 'landB' => 0];
         for ($i = 0; $i < 200; $i++) {
-            $result = $abtest->select_thompson_variant(['landA', 'landB'], 0, 'Flow 1', 'Lead');
+            $result = $abtest->select_thompson_path(['landA', 'landB'], 'Flow 1', 'Lead');
             $counts[$result]++;
         }
 
@@ -124,10 +124,10 @@ class ThompsonTest extends TestCase
         // landB: 50 impressions, 25 Leads, 0 Purchases
         $clicks = [];
         for ($i = 0; $i < 50; $i++) {
-            $clicks[] = ['subid' => 'a' . $i, 'path' => '["landA"]', 'step' => 0, 'flow' => 'Flow 1', 'status' => $i < 25 ? 'Purchase' : null];
+            $clicks[] = ['subid' => 'a' . $i, 'path' => 'landA', 'step' => 0, 'flow' => 'Flow 1', 'status' => $i < 25 ? 'Purchase' : null];
         }
         for ($i = 0; $i < 50; $i++) {
-            $clicks[] = ['subid' => 'b' . $i, 'path' => '["landB"]', 'step' => 0, 'flow' => 'Flow 1', 'status' => $i < 25 ? 'Lead' : null];
+            $clicks[] = ['subid' => 'b' . $i, 'path' => 'landB', 'step' => 0, 'flow' => 'Flow 1', 'status' => $i < 25 ? 'Lead' : null];
         }
         $this->db->seedClicks($clicks);
 
@@ -136,7 +136,7 @@ class ThompsonTest extends TestCase
 
         $counts = ['landA' => 0, 'landB' => 0];
         for ($i = 0; $i < 200; $i++) {
-            $result = $abtest->select_thompson_variant(['landA', 'landB'], 0, 'Flow 1', 'Lead');
+            $result = $abtest->select_thompson_path(['landA', 'landB'], 'Flow 1', 'Lead');
             $counts[$result]++;
         }
 
@@ -144,9 +144,9 @@ class ThompsonTest extends TestCase
         $this->assertGreaterThan($counts['landA'], $counts['landB'], 'Lead-optimized should prefer landB');
     }
 
-    // ── Funnel mode picks best combo (multi-step) ──
+    // ── Thompson picks best whole funnel (multi-step path) ──
 
-    public function testFunnelModePicksBestCombo(): void
+    public function testThompsonPicksBestPath(): void
     {
         // ["pre1","landA"]: 100 imp, 40 conv (40% CR) — best combo
         // ["pre1","landB"]: 100 imp, 5 conv (5% CR)
@@ -154,80 +154,57 @@ class ThompsonTest extends TestCase
         // ["pre2","landB"]: 100 imp, 5 conv (5% CR)
         $clicks = [];
         for ($i = 0; $i < 100; $i++) {
-            $clicks[] = ['subid' => 'p1a' . $i, 'path' => '["pre1","landA"]', 'step' => 0, 'flow' => 'Flow 1', 'status' => $i < 40 ? 'Lead' : null];
+            $clicks[] = ['subid' => 'p1a' . $i, 'path' => 'pre1 + landA', 'step' => 0, 'flow' => 'Flow 1', 'status' => $i < 40 ? 'Lead' : null];
         }
         for ($i = 0; $i < 100; $i++) {
-            $clicks[] = ['subid' => 'p1b' . $i, 'path' => '["pre1","landB"]', 'step' => 0, 'flow' => 'Flow 1', 'status' => $i < 5 ? 'Lead' : null];
+            $clicks[] = ['subid' => 'p1b' . $i, 'path' => 'pre1 + landB', 'step' => 0, 'flow' => 'Flow 1', 'status' => $i < 5 ? 'Lead' : null];
         }
         for ($i = 0; $i < 100; $i++) {
-            $clicks[] = ['subid' => 'p2a' . $i, 'path' => '["pre2","landA"]', 'step' => 0, 'flow' => 'Flow 1', 'status' => $i < 5 ? 'Lead' : null];
+            $clicks[] = ['subid' => 'p2a' . $i, 'path' => 'pre2 + landA', 'step' => 0, 'flow' => 'Flow 1', 'status' => $i < 5 ? 'Lead' : null];
         }
         for ($i = 0; $i < 100; $i++) {
-            $clicks[] = ['subid' => 'p2b' . $i, 'path' => '["pre2","landB"]', 'step' => 0, 'flow' => 'Flow 1', 'status' => $i < 5 ? 'Lead' : null];
+            $clicks[] = ['subid' => 'p2b' . $i, 'path' => 'pre2 + landB', 'step' => 0, 'flow' => 'Flow 1', 'status' => $i < 5 ? 'Lead' : null];
         }
         $this->db->seedClicks($clicks);
 
         $c = $this->makeCampaign();
         $abtest = new AbTest($c);
 
-        $comboCounts = [];
+        $names = ['pre1 + landA', 'pre1 + landB', 'pre2 + landA', 'pre2 + landB'];
+        $pathCounts = [];
         for ($i = 0; $i < 200; $i++) {
-            $result = $abtest->select_thompson_funnel_multi([['pre1', 'pre2'], ['landA', 'landB']], 'Flow 1', 'Lead');
-            $key = implode('|', $result);
-            $comboCounts[$key] = ($comboCounts[$key] ?? 0) + 1;
+            $result = $abtest->select_thompson_path($names, 'Flow 1', 'Lead');
+            $pathCounts[$result] = ($pathCounts[$result] ?? 0) + 1;
         }
 
         // pre1+landA (40% CR) should dominate
-        $bestCombo = $comboCounts['pre1|landA'] ?? 0;
-        $this->assertGreaterThan(100, $bestCombo, 'Best funnel combo should be picked most often');
+        $bestPath = $pathCounts['pre1 + landA'] ?? 0;
+        $this->assertGreaterThan(100, $bestPath, 'Best funnel path should be picked most often');
     }
 
-    // ── get_funnel_stats returns correct aggregates ──
+    // ── get_path_stats returns correct aggregates ──
 
-    public function testGetFunnelStats(): void
+    public function testGetPathStats(): void
     {
         $this->db->seedClicks([
-            ['subid' => 'a1', 'path' => '["pre1","land1"]', 'step' => 0, 'flow' => 'F1', 'status' => 'Lead'],
-            ['subid' => 'a2', 'path' => '["pre1","land1"]', 'step' => 0, 'flow' => 'F1', 'status' => null],
-            ['subid' => 'a3', 'path' => '["pre1","land2"]', 'step' => 0, 'flow' => 'F1', 'status' => 'Lead'],
-            ['subid' => 'a4', 'path' => '["pre2","land1"]', 'step' => 0, 'flow' => 'F1', 'status' => null],
+            ['subid' => 'a1', 'path' => 'pre1 + land1', 'step' => 0, 'flow' => 'F1', 'status' => 'Lead'],
+            ['subid' => 'a2', 'path' => 'pre1 + land1', 'step' => 0, 'flow' => 'F1', 'status' => null],
+            ['subid' => 'a3', 'path' => 'pre1 + land2', 'step' => 0, 'flow' => 'F1', 'status' => 'Lead'],
+            ['subid' => 'a4', 'path' => 'pre2 + land1', 'step' => 0, 'flow' => 'F1', 'status' => null],
         ]);
 
-        $stats = $this->db->get_funnel_stats(1, 'F1', 'Lead');
+        $stats = $this->db->get_path_stats(1, 'F1', 'Lead');
         $map = [];
         foreach ($stats as $row) {
             $map[$row['path']] = $row;
         }
 
-        $this->assertEquals(2, $map['["pre1","land1"]']['impressions']);
-        $this->assertEquals(1, $map['["pre1","land1"]']['conversions']);
-        $this->assertEquals(1, $map['["pre1","land2"]']['impressions']);
-        $this->assertEquals(1, $map['["pre1","land2"]']['conversions']);
-        $this->assertEquals(1, $map['["pre2","land1"]']['impressions']);
-        $this->assertEquals(0, $map['["pre2","land1"]']['conversions']);
-    }
-
-    // ── get_variant_stats returns correct aggregates ──
-
-    public function testGetVariantStats(): void
-    {
-        $this->db->seedClicks([
-            ['subid' => 'a1', 'path' => '["land1"]', 'step' => 0, 'flow' => 'F1', 'status' => 'Lead'],
-            ['subid' => 'a2', 'path' => '["land1"]', 'step' => 0, 'flow' => 'F1', 'status' => null],
-            ['subid' => 'a3', 'path' => '["land2"]', 'step' => 0, 'flow' => 'F1', 'status' => 'Lead'],
-            ['subid' => 'a4', 'path' => '["land2"]', 'step' => 0, 'flow' => 'F1', 'status' => 'Lead'],
-        ]);
-
-        $stats = $this->db->get_variant_stats(1, 'F1', 0, 'Lead');
-        $map = [];
-        foreach ($stats as $row) {
-            $map[$row['variant']] = $row;
-        }
-
-        $this->assertEquals(2, $map['land1']['impressions']);
-        $this->assertEquals(1, $map['land1']['conversions']);
-        $this->assertEquals(2, $map['land2']['impressions']);
-        $this->assertEquals(2, $map['land2']['conversions']);
+        $this->assertEquals(2, $map['pre1 + land1']['impressions']);
+        $this->assertEquals(1, $map['pre1 + land1']['conversions']);
+        $this->assertEquals(1, $map['pre1 + land2']['impressions']);
+        $this->assertEquals(1, $map['pre1 + land2']['conversions']);
+        $this->assertEquals(1, $map['pre2 + land1']['impressions']);
+        $this->assertEquals(0, $map['pre2 + land1']['conversions']);
     }
 
     // ── FlowSettings new fields default correctly ──
@@ -237,15 +214,15 @@ class ThompsonTest extends TestCase
         $data = [
             'name' => 'Test',
             'filters' => [],
-            'steps' => [['action' => 'folder', 'folders' => [[
-                'name' => 'l', 'loadtype' => 'base', 'weight' => 100,
-                'mvt' => ['enabled' => false, 'tests' => []],
-            ]], 'redirect' => ['urls' => [], 'type' => 302]]]
+            'paths' => [['name' => 'P1', 'weight' => 100, 'active' => true, 'steps' => [
+                ['action' => 'folder', 'name' => 'l', 'loadtype' => 'base'],
+            ]]]
         ];
         $flow = FlowSettings::fromArray($data);
         $this->assertEquals('equal', $flow->distribution);
         $this->assertEquals('Lead', $flow->optimize_for);
-        $this->assertEquals('funnels', $flow->optimize_mode);
+        $this->assertCount(1, $flow->paths);
+        $this->assertTrue($flow->paths[0]->isExecutable());
     }
 
     public function testFlowSettingsThompsonExplicit(): void
@@ -255,22 +232,22 @@ class ThompsonTest extends TestCase
             'filters' => [],
             'distribution' => 'thompson',
             'optimize_for' => 'Purchase',
-            'optimize_mode' => 'separate',
-            'steps' => [
-                ['action' => 'folder', 'folders' => [[
-                    'name' => 'p1', 'loadtype' => 'base', 'weight' => 100,
-                    'mvt' => ['enabled' => false, 'tests' => []],
-                ]], 'redirect' => ['urls' => [], 'type' => 302]],
-                ['action' => 'folder', 'folders' => [[
-                    'name' => 'l1', 'loadtype' => 'base', 'weight' => 100,
-                    'mvt' => ['enabled' => false, 'tests' => []],
-                ]], 'redirect' => ['urls' => [], 'type' => 302]]
+            'paths' => [
+                ['name' => 'P1', 'weight' => 50, 'active' => true, 'steps' => [
+                    ['action' => 'folder', 'name' => 'p1', 'loadtype' => 'base'],
+                    ['action' => 'folder', 'name' => 'l1', 'loadtype' => 'base'],
+                ]],
+                ['name' => 'P2', 'weight' => 50, 'active' => true, 'steps' => [
+                    ['action' => 'folder', 'name' => 'p2', 'loadtype' => 'base'],
+                    ['action' => 'redirect', 'url' => 'https://example.com', 'type' => 302],
+                ]],
             ]
         ];
         $flow = FlowSettings::fromArray($data);
         $this->assertEquals('thompson', $flow->distribution);
         $this->assertEquals('Purchase', $flow->optimize_for);
-        $this->assertEquals('separate', $flow->optimize_mode);
+        $this->assertCount(2, $flow->activePaths());
+        $this->assertEquals(2, $flow->maxPathLength());
     }
 
     // ── compute_win_probabilities tests ──

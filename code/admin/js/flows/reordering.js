@@ -1,7 +1,8 @@
-import { renumberSteps } from 'flows/templates';
+import { renumberSteps, renumberPaths, getStepSection } from 'flows/templates';
 
 var flowSortable = null;
 var stepSortables = new Map();
+var pathSortables = new Map();
 var keyboardListenerBound = false;
 
 function getPointerOptions() {
@@ -13,50 +14,57 @@ function getPointerOptions() {
     };
 }
 
-function getStepSection(row) {
+function rowStepSection(row) {
+    if (row.dataset.pathIndex !== undefined) {
+        return getStepSection(row.dataset.flowIndex, row.dataset.pathIndex, row.dataset.stepIndex);
+    }
     return document.getElementById('sec-step-' + row.dataset.flowIndex + '-' + row.dataset.stepIndex);
 }
 
 function isTerminalRow(row) {
-    var section = getStepSection(row);
+    var section = rowStepSection(row);
     var action = section ? section.querySelector('.flow-step-action:checked') : null;
     return !!action && action.value !== 'folder';
 }
 
-function getStepBoundary(flowSection, fi) {
-    var boundary = flowSection ? flowSection.nextElementSibling : null;
-    while (boundary && boundary.classList.contains('step-section') && boundary.dataset.flowIndex === String(fi)) {
-        boundary = boundary.nextElementSibling;
-    }
-    return boundary;
+export function syncStepOrder(fi, pi) {
+    var list = document.getElementById('steps-list-' + fi + '-' + pi);
+    var pathSec = document.getElementById('sec-path-' + fi + '-' + pi);
+    if (!list || !pathSec) return;
+    var container = pathSec.querySelector('.path-steps-container');
+    if (!container) return;
+    Array.from(list.querySelectorAll('.step-list-row')).forEach(function (row) {
+        var section = rowStepSection(row);
+        if (section) container.appendChild(section);
+    });
+    renumberSteps(fi, pi);
 }
 
-export function syncStepOrder(fi) {
-    var list = document.getElementById('steps-list-' + fi);
-    var flowSection = document.getElementById('sec-flow-' + fi);
-    if (!list || !flowSection) return;
-
-    var rows = Array.from(list.querySelectorAll('.step-list-row'));
-    var boundary = getStepBoundary(flowSection, fi);
-    var parent = flowSection.parentNode;
+export function syncPathOrder(fi) {
+    var list = document.getElementById('paths-list-' + fi);
+    var flowSec = document.getElementById('sec-flow-' + fi);
+    if (!list || !flowSec) return;
+    var boundary = flowSec.nextElementSibling;
+    while (boundary && boundary.classList.contains('path-section') && boundary.dataset.flowIndex === String(fi)) {
+        boundary = boundary.nextElementSibling;
+    }
+    var rows = Array.from(list.querySelectorAll('.path-list-row'));
     rows.forEach(function (row) {
-        var section = getStepSection(row);
-        if (section) parent.insertBefore(section, boundary);
+        var sec = document.getElementById('sec-path-' + fi + '-' + row.dataset.pathIndex);
+        if (sec) flowSec.parentNode.insertBefore(sec, boundary);
     });
-
     var flowNav = document.querySelector('.flow-nav-item[data-flow-index="' + fi + '"]');
     if (flowNav) {
         var navBoundary = flowNav.nextElementSibling;
-        while (navBoundary && navBoundary.classList.contains('step-nav-item') && navBoundary.dataset.flowIndex === String(fi)) {
+        while (navBoundary && navBoundary.classList.contains('path-nav-item') && navBoundary.dataset.flowIndex === String(fi)) {
             navBoundary = navBoundary.nextElementSibling;
         }
         rows.forEach(function (row) {
-            var nav = document.querySelector('.step-nav-item[data-flow-index="' + fi + '"][data-step-index="' + row.dataset.stepIndex + '"]');
+            var nav = document.querySelector('.path-nav-item[data-flow-index="' + fi + '"][data-path-index="' + row.dataset.pathIndex + '"]');
             if (nav) flowNav.parentNode.insertBefore(nav, navBoundary);
         });
     }
-
-    renumberSteps(fi);
+    renumberPaths(fi);
 }
 
 export function syncFlowOrder() {
@@ -76,7 +84,10 @@ export function syncFlowOrder() {
             }
             var flowSection = document.getElementById('sec-flow-' + fi);
             if (flowSection) scriptsSection.parentNode.insertBefore(flowSection, scriptsSection);
-            if (row.dataset.flowType === 'offer') document.querySelectorAll('.step-section[data-flow-index="' + fi + '"]').forEach(function (section) {
+            document.querySelectorAll('.path-section[data-flow-index="' + fi + '"]').forEach(function (section) {
+                scriptsSection.parentNode.insertBefore(section, scriptsSection);
+            });
+            document.querySelectorAll('.step-section[data-flow-index="' + fi + '"][data-flow-type="safe"]').forEach(function (section) {
                 scriptsSection.parentNode.insertBefore(section, scriptsSection);
             });
         });
@@ -95,8 +106,8 @@ export function syncFlowOrder() {
             }
             var flowNav = document.querySelector('.flow-nav-item[data-flow-index="' + fi + '"]');
             if (flowNav) navBoundary.parentNode.insertBefore(flowNav, navBoundary);
-            document.querySelectorAll('.step-nav-item[data-flow-index="' + fi + '"]').forEach(function (stepNav) {
-                navBoundary.parentNode.insertBefore(stepNav, navBoundary);
+            document.querySelectorAll('.path-nav-item[data-flow-index="' + fi + '"]').forEach(function (pathNav) {
+                navBoundary.parentNode.insertBefore(pathNav, navBoundary);
             });
         });
     }
@@ -117,9 +128,10 @@ function canMoveStep(evt) {
     return true;
 }
 
-export function initializeStepSortable(fi) {
-    var list = document.getElementById('steps-list-' + fi);
-    if (!list || typeof Sortable === 'undefined' || stepSortables.has(String(fi))) return;
+export function initializeStepSortable(fi, pi) {
+    var key = String(fi) + '-' + String(pi);
+    var list = document.getElementById('steps-list-' + fi + '-' + pi);
+    if (!list || typeof Sortable === 'undefined' || stepSortables.has(key)) return;
 
     var sortable = new Sortable(list, Object.assign(getPointerOptions(), {
         animation: 160,
@@ -134,17 +146,39 @@ export function initializeStepSortable(fi) {
         },
         onEnd: function (evt) {
             evt.item.querySelector('.step-drag-handle')?.removeAttribute('aria-grabbed');
-            if (evt.oldIndex !== evt.newIndex) syncStepOrder(fi);
+            if (evt.oldIndex !== evt.newIndex) syncStepOrder(fi, pi);
         }
     }));
-    stepSortables.set(String(fi), sortable);
+    stepSortables.set(key, sortable);
+}
+
+export function initializePathSortable(fi) {
+    var list = document.getElementById('paths-list-' + fi);
+    if (!list || typeof Sortable === 'undefined' || pathSortables.has(String(fi))) return;
+
+    var sortable = new Sortable(list, Object.assign(getPointerOptions(), {
+        animation: 160,
+        draggable: '.path-list-row',
+        handle: '.path-drag-handle:not(.is-disabled)',
+        ghostClass: 'flow-order-ghost',
+        chosenClass: 'flow-order-chosen',
+        dragClass: 'flow-order-drag',
+        onStart: function (evt) {
+            evt.item.querySelector('.path-drag-handle')?.setAttribute('aria-grabbed', 'true');
+        },
+        onEnd: function (evt) {
+            evt.item.querySelector('.path-drag-handle')?.removeAttribute('aria-grabbed');
+            if (evt.oldIndex !== evt.newIndex) syncPathOrder(fi);
+        }
+    }));
+    pathSortables.set(String(fi), sortable);
 }
 
 function moveRowByKeyboard(handle, direction) {
     if (handle.classList.contains('is-disabled')) return;
-    var stepRow = handle.closest('.step-list-row');
+
+    var stepRow = handle.closest('.step-list-row:not(.path-list-row)');
     if (stepRow) {
-        if (handle.classList.contains('is-disabled')) return;
         var targetStep = direction < 0 ? stepRow.previousElementSibling : stepRow.nextElementSibling;
         if (!targetStep || !targetStep.classList.contains('step-list-row')) return;
         if (direction > 0 && isTerminalRow(targetStep)) return;
@@ -153,7 +187,21 @@ function moveRowByKeyboard(handle, direction) {
         } else {
             stepRow.parentNode.insertBefore(targetStep, stepRow);
         }
-        syncStepOrder(stepRow.dataset.flowIndex);
+        syncStepOrder(stepRow.dataset.flowIndex, stepRow.dataset.pathIndex);
+        handle.focus();
+        return;
+    }
+
+    var pathRow = handle.closest('.path-list-row');
+    if (pathRow) {
+        var targetPath = direction < 0 ? pathRow.previousElementSibling : pathRow.nextElementSibling;
+        if (!targetPath || !targetPath.classList.contains('path-list-row')) return;
+        if (direction < 0) {
+            pathRow.parentNode.insertBefore(pathRow, targetPath);
+        } else {
+            pathRow.parentNode.insertBefore(targetPath, pathRow);
+        }
+        syncPathOrder(pathRow.dataset.flowIndex);
         handle.focus();
         return;
     }
@@ -201,8 +249,14 @@ export function initializeFlowReordering() {
         }));
     }
 
-    document.querySelectorAll('.steps-list').forEach(function (stepList) {
-        initializeStepSortable(stepList.id.replace('steps-list-', ''));
+    document.querySelectorAll('.paths-list').forEach(function (pathList) {
+        initializePathSortable(pathList.id.replace('paths-list-', ''));
+    });
+    document.querySelectorAll('.steps-list:not(.paths-list)').forEach(function (stepList) {
+        var parts = stepList.id.replace('steps-list-', '').split('-');
+        if (parts.length === 2) {
+            initializeStepSortable(parts[0], parts[1]);
+        }
     });
     if (!keyboardListenerBound) {
         document.addEventListener('keydown', handleReorderKeydown);

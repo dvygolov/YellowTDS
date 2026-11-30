@@ -12,19 +12,17 @@ $curTableIndex = $_GET['table']?? 0;
 $ss = $c->statistics;
 $mvtPlacements = [];
 foreach ($c->offerFlows() as $flow) {
-    foreach ($flow->steps as $stepIndex => $step) {
-        if (!$step->isFolder()) {
-            continue;
-        }
-        foreach ($step->folders as $folder) {
-            if ($folder->mvt->tests === []) {
+    foreach ($flow->paths as $path) {
+        foreach ($path->steps as $stepIndex => $step) {
+            if (!$step->isFolder() || $step->mvt->tests === []) {
                 continue;
             }
             $mvtPlacements[] = [
                 'flow' => $flow->name,
+                'path' => $path->name,
                 'step' => $stepIndex,
-                'landing' => $folder->name,
-                'tests' => $folder->mvt->tests,
+                'landing' => $step->folderName,
+                'tests' => $step->mvt->tests,
             ];
         }
     }
@@ -36,6 +34,7 @@ function normalize_stats_mvt_grouping(array $requested, array $placements): arra
         : ((int)($requested['test'] ?? 0) > 0 ? [$requested['test']] : []);
     $requested = [
         'flow' => (string)($requested['flow'] ?? ''),
+        'path' => (string)($requested['path'] ?? ''),
         'step' => isset($requested['step']) ? (int)$requested['step'] : -1,
         'landing' => (string)($requested['landing'] ?? ''),
         'tests' => array_values(array_unique(array_filter(array_map(
@@ -43,21 +42,33 @@ function normalize_stats_mvt_grouping(array $requested, array $placements): arra
             $requestedTests
         ), static fn(int $test): bool => $test > 0))),
     ];
+    $matches = [];
     foreach ($placements as $placement) {
         if (
             $placement['flow'] === $requested['flow']
             && $placement['step'] === $requested['step']
             && $placement['landing'] === $requested['landing']
+            && ($requested['path'] === '' || $placement['path'] === $requested['path'])
             && array_reduce(
                 $requested['tests'],
                 static fn(bool $valid, int $test): bool => $valid && isset($placement['tests'][$test - 1]),
                 true
             )
         ) {
-            return $requested;
+            $matches[] = $placement;
         }
     }
-    return [];
+    if ($matches === []) {
+        return [];
+    }
+    // Legacy tables saved before paths: adopt the path when unambiguous.
+    if ($requested['path'] === '') {
+        if (count($matches) !== 1) {
+            return [];
+        }
+        $requested['path'] = (string)$matches[0]['path'];
+    }
+    return $requested;
 }
 
 $allCampaigns = $db->get_campaigns_list();

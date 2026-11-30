@@ -87,15 +87,18 @@ function get_tds_relative_path(): string
     return $path;
 }
 
-function load_step(Campaign $c, FlowSettings $flow, int $stepIndex, string $folderName, string $clickid, bool $directLoad = false, string $relativePath = ''): string
+function load_step(Campaign $c, FlowSettings $flow, PathSettings $path, int $stepIndex, string $clickid, bool $directLoad = false, string $relativePath = ''): string
 {
-    if (!isset($flow->steps[$stepIndex])) {
+    if (!isset($path->steps[$stepIndex])) {
         return '';
     }
 
-    $steps = $flow->steps;
-    $step = $steps[$stepIndex];
-    $isLastStep = $stepIndex === (count($steps) - 1);
+    $step = $path->steps[$stepIndex];
+    if (!$step->isFolder()) {
+        return '';
+    }
+    $folderName = $step->folderName;
+    $isLastStep = $stepIndex === (count($path->steps) - 1);
 
     $basePath = get_landing_path($folderName);
     $relativePath = ltrim($relativePath, '/');
@@ -118,7 +121,7 @@ function load_step(Campaign $c, FlowSettings $flow, int $stepIndex, string $fold
     $click = $db->get_click_by_clickid($clickid);
     $userid = $click['userid'] ?? null;
     $mp = new MacrosProcessor($c, null, $clickid, $userid);
-    $mvtSettings = $step->getMvt($folderName);
+    $mvtSettings = $step->getMvt();
     $mvtAssignment = $db->get_click_step_mvt($clickid, $stepIndex);
     if (
         $mvtSettings !== null
@@ -134,6 +137,7 @@ function load_step(Campaign $c, FlowSettings $flow, int $stepIndex, string $fold
         experiment_save_mvt_assignment(
             $c,
             $flow,
+            $path->name,
             $stepIndex,
             $folderName,
             $mvtAssignment
@@ -196,7 +200,7 @@ function load_step(Campaign $c, FlowSettings $flow, int $stepIndex, string $fold
     $html = $mp->replace_html_macros($html);
     $html = fix_phone_and_name($html);
 
-    if ($isLastStep && !$flow->hasMultipleSteps() && $c->scripts->backfix) {
+    if ($isLastStep && count($path->steps) === 1 && $c->scripts->backfix) {
         $urls = array_map(fn($u) => $mp->replace_url_macros($u), $c->scripts->backfixUrls);
         $html = add_backfix($html, $urls);
     }

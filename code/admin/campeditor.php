@@ -77,13 +77,13 @@ switch ($action) {
                     continue;
                 }
                 $flowName = (string)($flow['name'] ?? 'Flow #' . ($flowIndex + 1));
-                if (!is_array($flow['steps'] ?? null) || $flow['steps'] === []) {
-                    return send_camp_result("Flow '{$flowName}' must contain at least one step.", true);
+                if (!is_array($flow['paths'] ?? null) || $flow['paths'] === []) {
+                    return send_camp_result("Flow '{$flowName}' must contain at least one path.", true);
                 }
-                foreach ($flow['steps'] as $stepIndex => $step) {
-                    if (StepSettings::fromArray($step)->getItems() === []) {
+                foreach ($flow['paths'] as $pathIndex => $path) {
+                    if (!PathSettings::fromArray($path)->isExecutable()) {
                         return send_camp_result(
-                            "Flow '{$flowName}', Step #" . ($stepIndex + 1) . ' must contain an executable variant.',
+                            "Flow '{$flowName}', Path #" . ($pathIndex + 1) . ' must contain executable steps.',
                             true
                         );
                     }
@@ -126,53 +126,6 @@ function send_camp_result($msg,$error=false): void
     echo $json;
 }
 
-function normalize_item_weights(array &$items): void {
-    if ($items === []) {
-        return;
-    }
-    $weights = array_map(
-        static fn(array $item): int => max(0, (int)($item['weight'] ?? 0)),
-        $items
-    );
-    $total = array_sum($weights);
-    $count = count($weights);
-    if ($total <= 0) {
-        $base = intdiv(100, $count);
-        $remainder = 100 - $base * $count;
-        $result = array_fill(0, $count, $base);
-        for ($i = 0; $i < $remainder; $i++) $result[$i]++;
-        foreach ($items as $index => &$item) {
-            $item['weight'] = $result[$index];
-        }
-        unset($item);
-        return;
-    }
-    if ($total === 100) {
-        foreach ($items as $index => &$item) {
-            $item['weight'] = $weights[$index];
-        }
-        unset($item);
-        return;
-    }
-    $exact = array_map(fn($w) => $w / $total * 100, $weights);
-    $floored = array_map('floor', $exact);
-    $remainders = [];
-    for ($i = 0; $i < $count; $i++) {
-        $remainders[$i] = $exact[$i] - $floored[$i];
-    }
-    $diff = 100 - (int)array_sum($floored);
-    arsort($remainders);
-    foreach (array_keys($remainders) as $idx) {
-        if ($diff <= 0) break;
-        $floored[$idx]++;
-        $diff--;
-    }
-    foreach ($items as $index => &$item) {
-        $item['weight'] = (int)$floored[$index];
-    }
-    unset($item);
-}
-
 function normalize_flow_input(array &$input, array $current): ?string
 {
     if (!array_key_exists('flows', $input)) {
@@ -195,6 +148,13 @@ function normalize_flow_input(array &$input, array $current): ?string
         $flow['type'] = $type;
         if ($type === 'safe' && safe_flow_runtime_filter_error($flow['filters'] ?? []) !== null) {
             return safe_flow_runtime_filter_error($flow['filters'] ?? []);
+        }
+        if ($type === 'offer') {
+            $pathsError = normalize_offer_paths($flow, $flowIndex, $currentFlows);
+            if ($pathsError !== null) {
+                return $pathsError;
+            }
+            continue;
         }
         $steps = &$flow['steps'];
         if (!is_array($steps) || !array_is_list($steps)) {
@@ -352,6 +312,119 @@ function normalize_flow_input(array &$input, array $current): ?string
         unset($step);
     }
     unset($flow);
+    return null;
+}
+
+function normalize_offer_paths(array &$flow, int $flowIndex, array $currentFlows): ?string
+{
+    $paths = &$flow['paths'];
+    if (!is_array($paths) || !array_is_list($paths)) {
+        return 'Flow #' . ($flowIndex + 1) . ' paths must be a list.';
+    }
+    if ($paths === []) {
+        return "Flow '{$flow['name']}' must contain at least one path.";
+    }
+    $currentPaths = is_array($currentFlows[$flowIndex]['paths'] ?? null)
+        ? $currentFlows[$flowIndex]['paths']
+        : [];
+    $seenNames = [];
+    foreach ($paths as $pathIndex => &$path) {
+        if (!is_array($path)) {
+            return 'Path #' . ($pathIndex + 1) . ' must be an object.';
+        }
+        $pathName = trim((string)($path['name'] ?? ''));
+        if ($pathName === '') {
+            return 'Path name cannot be empty.';
+        }
+        if (isset($seenNames[$pathName])) {
+            return "Path '{$pathName}' cannot be added twice to the same Flow.";
+        }
+        $seenNames[$pathName] = true;
+        $path['name'] = $pathName;
+        $path['weight'] = max(0, (int)($path['weight'] ?? 0));
+        $path['active'] = filter_var($path['active'] ?? true, FILTER_VALIDATE_BOOLEAN);
+        $steps = &$path['steps'];
+        if (!is_array($steps) || !array_is_list($steps) || $steps === []) {
+            return "Path '{$pathName}' must contain at least one step.";
+        }
+        $currentPath = null;
+        foreach ($currentPaths as $candidate) {
+            if (is_array($candidate) && ($candidate['name'] ?? '') === $pathName) {
+                $currentPath = $candidate;
+                break;
+            }
+        }
+        if ($currentPath === null && is_array($currentPaths[$pathIndex] ?? null)) {
+            $currentPath = $currentPaths[$pathIndex];
+        }
+        $currentSteps = is_array($currentPath['steps'] ?? null) ? $currentPath['steps'] : [];
+        foreach ($steps as $stepIndex => &$step) {
+            if (!is_array($step)) {
+                return 'Step #' . ($stepIndex + 1) . " in path '{$pathName}' must be an object.";
+            }
+            $action = (string)($step['action'] ?? 'folder');
+            if (!in_array($action, ['folder', 'redirect', 'error'], true)) {
+                return 'Invalid action in Step #' . ($stepIndex + 1) . " of path '{$pathName}'.";
+            }
+            $isLast = $stepIndex === count($steps) - 1;
+            if ($action !== 'folder' && !$isLast) {
+                return "Only the last step of path '{$pathName}' can use a redirect or HTTP response.";
+            }
+            if ($action === 'folder') {
+                $name = trim((string)($step['name'] ?? ''));
+                if ($name === '') {
+                    return "Local page in Step #" . ($stepIndex + 1) . " of path '{$pathName}' cannot be empty.";
+                }
+                $loadType = (string)($step['loadtype'] ?? 'base');
+                $currentFolder = null;
+                foreach ($currentSteps as $candidateStep) {
+                    if (is_array($candidateStep) && ($candidateStep['action'] ?? '') === 'folder' && ($candidateStep['name'] ?? '') === $name) {
+                        $currentFolder = $candidateStep;
+                        break;
+                    }
+                }
+                $mvtError = normalize_mvt_input(
+                    $step['mvt'],
+                    is_array($currentFolder['mvt'] ?? null) ? $currentFolder['mvt'] : [],
+                    $name
+                );
+                if ($mvtError !== null) {
+                    return $mvtError;
+                }
+                $step = [
+                    'action' => 'folder',
+                    'name' => $name,
+                    'loadtype' => in_array($loadType, ['base', 'direct'], true) ? $loadType : 'base',
+                    'mvt' => $step['mvt'],
+                ];
+            } elseif ($action === 'redirect') {
+                $url = trim((string)($step['url'] ?? ''));
+                if (filter_var($url, FILTER_VALIDATE_URL) === false) {
+                    return "Redirect URL in Step #" . ($stepIndex + 1) . " of path '{$pathName}' must be a valid URL.";
+                }
+                $redirectType = (int)($step['type'] ?? 302);
+                $step = [
+                    'action' => 'redirect',
+                    'url' => $url,
+                    'type' => in_array($redirectType, [301, 302, 303, 307], true) ? $redirectType : 302,
+                ];
+            } else {
+                $errorCode = filter_var(
+                    $step['errorcode'] ?? 200,
+                    FILTER_VALIDATE_INT,
+                    ['options' => ['min_range' => 100, 'max_range' => 599]]
+                );
+                if ($errorCode === false) {
+                    return 'HTTP code in Step #' . ($stepIndex + 1) . " of path '{$pathName}' must be between 100 and 599.";
+                }
+                $step = ['action' => 'error', 'errorcode' => $errorCode];
+            }
+        }
+        unset($step);
+    }
+    unset($path);
+    normalize_item_weights($paths);
+    unset($flow['steps'], $flow['optimize_mode']);
     return null;
 }
 

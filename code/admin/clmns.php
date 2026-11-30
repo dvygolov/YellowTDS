@@ -315,10 +315,10 @@ class TableColumns
             "path"=>[
                 "title" => "Path",
                 "field" => "path",
-                "headerTooltip" => "Funnel path (selected variants)",
+                "headerTooltip" => "Funnel path name",
                 "editor" => false,
                 "headerFilter" => false,
-                "formatter" => "FSTARTfunction(cell){var v=cell.getValue();if(!v||!Array.isArray(v))return '';return v.join(' → ');}FEND",
+                "formatter" => "FSTARTfunction(cell){var v=cell.getValue();return v?String(v):'';}FEND",
             ],
             "step"=>[
                 "title" => "Step",

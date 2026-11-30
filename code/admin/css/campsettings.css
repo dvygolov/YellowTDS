@@ -2079,3 +2079,32 @@
         gap: 1px;
     }
 }
+
+/* ── Paths (offer flows): whole-funnel rotation ── */
+.path-list-name {
+    color: #e0e0e0;
+    text-decoration: none;
+    font-weight: 600;
+}
+.path-list-name:hover {
+    text-decoration: underline;
+}
+.path-weight-wrap {
+    color: #64748b;
+    font-size: 12px;
+    white-space: nowrap;
+}
+.path-steps-container {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.step-card {
+    border: 1px solid #2a3f6a;
+    border-radius: 8px;
+    padding: 12px 12px 4px;
+    background: rgba(15, 23, 42, 0.35);
+}
+.step-card .flow-group {
+    margin-bottom: 8px;
+}

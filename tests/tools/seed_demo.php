@@ -68,6 +68,12 @@ $settings['flows'] = [array_values(array_filter($settings['flows'], static fn(ar
     ]
 ];
 
+// Legacy steps[] fixtures are expanded into explicit paths before saving.
+foreach ($settings['flows'] as $flowIndex => $flow) {
+    if (($flow['type'] ?? 'offer') === 'offer' && !array_key_exists('paths', $flow)) {
+        $settings['flows'][$flowIndex] = Db::expand_offer_flow_paths($flow)['flow'];
+    }
+}
 if (!$db->save_campaign_settings($campId, $settings)) {
     die("Failed to save campaign settings\n");
 }

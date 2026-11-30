@@ -16,4 +16,6 @@ Safe Flows handle unwanted traffic before the JS gate and offer flows. They are 
 
 ## Black Branch
 
-The black branch is used for allowed traffic and is built around flows and funnel steps.
+The black branch is used for allowed traffic and is built around flows. An offer flow contains paths — explicit funnels made of a sequence of steps. A path step is one concrete action: a local page from folder (with load mode and MVT), an external redirect, or an HTTP response; terminal actions are allowed only as the last step.
+
+Distribution (equal / weighted / thompson) rotates whole paths: a click receives one path and walks it to the end. Thompson optimizes each path as a single funnel for the selected optimize_for status.

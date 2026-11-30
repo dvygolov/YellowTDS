@@ -38,8 +38,8 @@ final class TrafficBackCampaignTest extends TestCase
         $default = $settings['flows'][0];
         $this->assertSame(Db::TRAFFIC_BACK_DEFAULT_FLOW, $default['system']);
         $this->assertSame([], $default['filters']);
-        $this->assertSame('error', $default['steps'][0]['action']);
-        $this->assertSame(200, $default['steps'][0]['errorcode']);
+        $this->assertSame('error', $default['paths'][0]['steps'][0]['action']);
+        $this->assertSame(200, $default['paths'][0]['steps'][0]['errorcode']);
 
         $settings['domains'] = ['must-not-route.example'];
         $settings['flows'] = [];
@@ -48,7 +48,7 @@ final class TrafficBackCampaignTest extends TestCase
         $this->assertSame([], $saved['domains']);
         $this->assertSame('offer', $saved['flows'][0]['type']);
         $this->assertSame(Db::TRAFFIC_BACK_DEFAULT_FLOW, $saved['flows'][0]['system']);
-        $this->assertSame(200, $saved['flows'][0]['steps'][0]['errorcode']);
+        $this->assertSame(200, $saved['flows'][0]['paths'][0]['steps'][0]['errorcode']);
 
         $this->assertFalse($this->db->delete_campaign(Db::TRAFFIC_BACK_CAMPAIGN_ID));
         $this->assertFalse($this->db->rename_campaign(Db::TRAFFIC_BACK_CAMPAIGN_ID, 'Renamed'));
@@ -79,7 +79,7 @@ final class TrafficBackCampaignTest extends TestCase
         $this->assertSame('Traffic Back (campaign 1)', $this->db->get_campaign_name(1));
         $settings = $this->db->get_campaign_settings(Db::TRAFFIC_BACK_CAMPAIGN_ID);
         $flow = $settings['flows'][0];
-        $this->assertSame($legacyUrl, $flow['steps'][0]['redirect']['urls'][0]['url']);
+        $this->assertSame($legacyUrl, $flow['paths'][0]['steps'][0]['url']);
         $this->assertSame($columns, $settings['statistics']['allowed']);
         $this->assertSame($filters, $settings['statistics']['allowedFilters']);
         $this->assertSame('UTC', $settings['statistics']['timezone']);

@@ -57,51 +57,55 @@ function experiment_get_flow_path(
     array $state,
     int $campaignId,
     string $flowName,
-    array $steps
-): array {
-    $path = $state[(string)$campaignId][$flowName]['path'] ?? [];
-    if (!is_array($path) || !is_valid_planned_path($path, $steps)) {
-        return [];
+    FlowSettings $flow
+): string {
+    $name = $state[(string)$campaignId][$flowName]['path'] ?? '';
+    if (!is_string($name) || $name === '') {
+        return '';
     }
-    return array_values($path);
+    $path = $flow->findPath($name);
+    if ($path === null || !$path->active || !$path->isExecutable()) {
+        return '';
+    }
+    return $name;
 }
 
-function experiment_session_flow_path(int $campaignId, string $flowName, array $steps): array
+function experiment_session_flow_path(int $campaignId, string $flowName, FlowSettings $flow): string
 {
     return experiment_get_flow_path(
         experiment_session_state(),
         $campaignId,
         $flowName,
-        $steps
+        $flow
     );
 }
 
-function experiment_sticky_flow_path(int $campaignId, string $flowName, array $steps): array
+function experiment_sticky_flow_path(int $campaignId, string $flowName, FlowSettings $flow): string
 {
     return experiment_get_flow_path(
         experiment_sticky_state(),
         $campaignId,
         $flowName,
-        $steps
+        $flow
     );
 }
 
 function experiment_save_flow_path(
     int $campaignId,
     string $flowName,
-    array $path,
+    string $pathName,
     bool $sticky
 ): void {
     $campaignKey = (string)$campaignId;
     $sessionState = experiment_session_state();
-    $sessionState[$campaignKey][$flowName]['path'] = array_values($path);
+    $sessionState[$campaignKey][$flowName]['path'] = $pathName;
     experiment_write_session_state($sessionState);
 
     if (!$sticky) {
         return;
     }
     $stickyState = experiment_sticky_state();
-    $stickyState[$campaignKey][$flowName]['path'] = array_values($path);
+    $stickyState[$campaignKey][$flowName]['path'] = $pathName;
     experiment_write_sticky_state($stickyState);
 }
 
@@ -109,10 +113,11 @@ function experiment_assignment_from_state(
     array $state,
     int $campaignId,
     string $flowName,
+    string $pathName,
     int $stepIndex,
     string $folderName
 ): ?array {
-    $assignment = $state[(string)$campaignId][$flowName]['mvt'][(string)$stepIndex][$folderName]
+    $assignment = $state[(string)$campaignId][$flowName]['mvt'][$pathName][(string)$stepIndex][$folderName]
         ?? null;
     return is_array($assignment) ? $assignment : null;
 }
@@ -200,6 +205,7 @@ function mvt_complete_saved_assignment(
 function experiment_save_mvt_assignment(
     Campaign $campaign,
     FlowSettings $flow,
+    string $pathName,
     int $stepIndex,
     string $folderName,
     array $assignment
@@ -208,24 +214,26 @@ function experiment_save_mvt_assignment(
     $stepKey = (string)$stepIndex;
 
     $sessionState = experiment_session_state();
-    $sessionState[$campaignKey][$flow->name]['mvt'][$stepKey][$folderName] = $assignment;
+    $sessionState[$campaignKey][$flow->name]['mvt'][$pathName][$stepKey][$folderName] = $assignment;
     experiment_write_session_state($sessionState);
 
     if (!$campaign->saveUserFlow) {
         return;
     }
     $stickyState = experiment_sticky_state();
-    $stickyState[$campaignKey][$flow->name]['mvt'][$stepKey][$folderName] = $assignment;
+    $stickyState[$campaignKey][$flow->name]['mvt'][$pathName][$stepKey][$folderName] = $assignment;
     experiment_write_sticky_state($stickyState);
 }
 
 function select_mvt_assignment(
     Campaign $campaign,
     FlowSettings $flow,
-    int $stepIndex,
-    string $folderName
+    PathSettings $path,
+    int $stepIndex
 ): array {
-    $settings = $flow->steps[$stepIndex]->getMvt($folderName) ?? null;
+    $step = $path->steps[$stepIndex] ?? null;
+    $folderName = $step !== null ? $step->folderName : '';
+    $settings = $step !== null ? $step->getMvt() : null;
     if ($settings === null || !$settings->enabled) {
         return [];
     }
@@ -242,6 +250,7 @@ function select_mvt_assignment(
             $state,
             $campaign->campaignId,
             $flow->name,
+            $path->name,
             $stepIndex,
             $folderName
         );
@@ -260,6 +269,7 @@ function select_mvt_assignment(
         experiment_save_mvt_assignment(
             $campaign,
             $flow,
+            $path->name,
             $stepIndex,
             $folderName,
             $completed
@@ -271,6 +281,7 @@ function select_mvt_assignment(
     experiment_save_mvt_assignment(
         $campaign,
         $flow,
+        $path->name,
         $stepIndex,
         $folderName,
         $assignment

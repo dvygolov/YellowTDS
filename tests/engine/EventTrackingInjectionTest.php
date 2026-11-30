@@ -266,30 +266,32 @@ final class EventTrackingInjectionTest extends TestCase
             $campaign = new Campaign(1, $settings);
             $flow = FlowSettings::fromArray([
                 'name' => 'Events flow',
-                'steps' => [[
-                    'action' => 'folder',
-                    'folders' => [[
+                'paths' => [[
+                    'name' => 'P1',
+                    'weight' => 100,
+                    'active' => true,
+                    'steps' => [[
+                        'action' => 'folder',
                         'name' => 'landing-events',
                         'loadtype' => 'base',
-                        'weight' => 100,
                         'mvt' => ['enabled' => false, 'tests' => []],
                     ]],
-                    'redirect' => ['urls' => [], 'type' => 302],
                 ]],
             ]);
+            $path = $flow->paths[0];
 
             $root = load_step(
                 $campaign,
                 $flow,
+                $path,
                 0,
-                'landing-events',
                 'click-root'
             );
             $nestedHtml = load_step(
                 $campaign,
                 $flow,
+                $path,
                 0,
-                'landing-events',
                 'click-nested-html',
                 false,
                 'internal/page.html'
@@ -297,8 +299,8 @@ final class EventTrackingInjectionTest extends TestCase
             $nestedPhp = load_step(
                 $campaign,
                 $flow,
+                $path,
                 0,
-                'landing-events',
                 'click-nested-php',
                 false,
                 'internal/page.php'

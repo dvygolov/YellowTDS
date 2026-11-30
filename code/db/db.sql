@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS clicks (
 	unique_flags INTEGER NULL CHECK (unique_flags IS NULL OR unique_flags BETWEEN 0 AND 3),
 	clickid TEXT NOT NULL,
 	flow TEXT,
-	path TEXT DEFAULT '[]',
+	path TEXT DEFAULT '',
 	step INTEGER DEFAULT 0,
 	params TEXT,
 	leaddata TEXT,

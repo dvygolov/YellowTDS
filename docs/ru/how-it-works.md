@@ -23,22 +23,19 @@ Safe Flows необязательны. Для маршрутизации по д
 
 ## Black branch
 
-Black-ветка используется для разрешённого трафика. Она состоит из flows, а flow состоит из шагов funnel.
+Black-ветка используется для разрешённого трафика. Она состоит из flows; offer flow содержит paths — явные воронки из последовательности шагов. Шаг пути — одно конкретное действие:
 
-Для каждого шага можно настроить:
-
-- folders
-- redirect URLs
-- weights
-- load mode
+- local page from folder (load mode и MVT)
+- external redirect (только последний шаг)
+- HTTP response (только последний шаг)
 
 ## Distribution modes
 
-Поддерживаются:
+Ротация выбирает путь целиком. Поддерживаются:
 
-- equal
-- weighted
-- thompson
+- equal — равномерный выбор пути
+- weighted — выбор пути по весам
+- thompson — байесовская оптимизация путей по optimize_for (Lead / Purchase)
 
 ## Логирование и данные
 

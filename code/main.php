@@ -94,37 +94,60 @@ function black(Campaign $c, FlowSettings $flow, array $clickparams): TdsAction
     $clickid = generate_clickid();
     set_clickid($clickid);
 
-    $steps = $flow->steps;
-
-    if (empty($steps)) {
-        return new TdsAction('black', 'die', "No steps defined in flow: " . $flow->name);
-    }
-
-    $plannedPath = build_black_path($c, $flow);
-
-    if (!is_valid_planned_path($plannedPath, $steps)) {
-        return new TdsAction('black', 'die', "Invalid planned path for flow: " . $flow->name);
+    $path = pick_path($c, $flow);
+    if ($path === null) {
+        return new TdsAction('black', 'die', "No executable path in flow: " . $flow->name);
     }
 
     experiment_save_flow_path(
         $c->campaignId,
         $flow->name,
-        $plannedPath,
+        $path->name,
         $c->saveUserFlow
     );
-    $step0Mvt = $steps[0]->isFolder()
-        ? select_mvt_assignment($c, $flow, 0, $plannedPath[0])
+    $step0 = $path->steps[0];
+    $step0Mvt = $step0->isFolder()
+        ? select_mvt_assignment($c, $flow, $path, 0)
         : [];
 
     // Record one click per full pass and first entered step.
-    if (!$db->add_black_click($userid, $clickid, $clickparams, $plannedPath, $flow->name, $c->campaignId)) {
+    if (!$db->add_black_click($userid, $clickid, $clickparams, $path->name, $flow->name, $c->campaignId)) {
         return new TdsAction('black', 'die', 'Failed to record click');
     }
-    if (!$db->add_click_step($clickid, 0, $plannedPath[0], $step0Mvt)) {
+    if (!$db->add_click_step($clickid, 0, $step0->label(), $step0Mvt)) {
         return new TdsAction('black', 'die', 'Failed to record step entry');
     }
 
-    return render_black_action($c, $flow, $clickparams, $plannedPath, $clickid, $userid);
+    return render_black_action($c, $flow, $path, $clickparams, $clickid, $userid);
+}
+
+/**
+ * Rotate whole funnels: sticky assignment first, then equal/weighted/Thompson.
+ */
+function pick_path(Campaign $c, FlowSettings $flow): ?PathSettings
+{
+    $paths = $flow->activePaths();
+    if ($paths === []) {
+        return null;
+    }
+
+    $savedName = experiment_session_flow_path($c->campaignId, $flow->name, $flow);
+    if ($savedName === '' && $c->saveUserFlow) {
+        $savedName = experiment_sticky_flow_path($c->campaignId, $flow->name, $flow);
+    }
+    if ($savedName !== '') {
+        return $flow->findPath($savedName);
+    }
+
+    $names = array_map(static fn(PathSettings $p): string => $p->name, $paths);
+    $abtest = new AbTest($c);
+    if ($flow->distribution === 'thompson') {
+        $chosen = $abtest->select_thompson_path($names, $flow->name, $flow->optimize_for);
+    } else {
+        $weights = array_map(static fn(PathSettings $p): int => $p->weight, $paths);
+        $chosen = $abtest->select_distribution($names, $flow->distribution, $weights);
+    }
+    return $flow->findPath($chosen) ?? $paths[0];
 }
 
 final class NoMatchingFlowException extends RuntimeException
@@ -166,9 +189,9 @@ function black_unique(Campaign $c, FiltrationCore $clkr): ?TdsAction
             $preselectedFlow = $offerFlows[$preselectedFlowIndex];
             $flowName = $preselectedFlow->name;
             $stage = 'path';
-            $preselectedPath = build_black_path($c, $preselectedFlow);
-            if (!is_valid_planned_path($preselectedPath, $preselectedFlow->steps)) {
-                throw new RuntimeException('Invalid planned path for flow: ' . $preselectedFlow->name);
+            $preselectedPath = pick_path($c, $preselectedFlow);
+            if ($preselectedPath === null) {
+                throw new RuntimeException('No executable path in flow: ' . $preselectedFlow->name);
             }
         }
 
@@ -270,9 +293,9 @@ function black_unique(Campaign $c, FiltrationCore $clkr): ?TdsAction
 
             if ($filtersNeedUniqueness) {
                 $stage = 'path';
-                $plannedPath = build_black_path($c, $flow);
-                if (!is_valid_planned_path($plannedPath, $flow->steps)) {
-                    throw new RuntimeException('Invalid planned path for flow: ' . $flow->name);
+                $plannedPath = pick_path($c, $flow);
+                if ($plannedPath === null) {
+                    throw new RuntimeException('No executable path in flow: ' . $flow->name);
                 }
             }
 
@@ -284,7 +307,7 @@ function black_unique(Campaign $c, FiltrationCore $clkr): ?TdsAction
                 $identity->userid,
                 $clickid,
                 $preparedClick,
-                $plannedPath,
+                $plannedPath->name,
                 $flow->name,
                 $c->campaignId,
                 $identity->hash,
@@ -293,21 +316,22 @@ function black_unique(Campaign $c, FiltrationCore $clkr): ?TdsAction
             );
 
             $stage = 'click_step_insert';
-            $step0Mvt = $flow->steps[0]->isFolder()
-                ? select_mvt_assignment($c, $flow, 0, $plannedPath[0])
+            $step0 = $plannedPath->steps[0];
+            $step0Mvt = $step0->isFolder()
+                ? select_mvt_assignment($c, $flow, $plannedPath, 0)
                 : [];
             $db->insert_click_step_in_transaction(
                 $connection,
                 $clickid,
                 0,
-                $plannedPath[0],
+                $step0->label(),
                 $now,
                 $step0Mvt
             );
 
             return [
                 'flow_index' => $selectedFlowIndex,
-                'path' => $plannedPath,
+                'path' => $plannedPath->name,
                 'clickid' => $clickid,
             ];
         });
@@ -336,7 +360,10 @@ function black_unique(Campaign $c, FiltrationCore $clkr): ?TdsAction
 
     $flow = $offerFlows[$result['flow_index']];
     $clickid = $result['clickid'];
-    $plannedPath = $result['path'];
+    $path = $flow->findPath($result['path']);
+    if ($path === null) {
+        return new TdsAction('black', 'die', 'Selected path disappeared from flow: ' . $flow->name);
+    }
     set_clickid($clickid);
     if ($settings->usesCookie()) {
         set_userid_cookie($identity->userid);
@@ -344,15 +371,15 @@ function black_unique(Campaign $c, FiltrationCore $clkr): ?TdsAction
     experiment_save_flow_path(
         $c->campaignId,
         $flow->name,
-        $plannedPath,
+        $path->name,
         $c->saveUserFlow
     );
 
     return render_black_action(
         $c,
         $flow,
+        $path,
         $clkr->click_params,
-        $plannedPath,
         $clickid,
         $identity->userid
     );
@@ -384,117 +411,31 @@ function rules_use_uniqueness_filter(mixed $node): bool
     return false;
 }
 
-function build_black_path(Campaign $c, FlowSettings $flow): array
-{
-    $steps = $flow->steps;
-    if (empty($steps)) {
-        return [];
-    }
-
-    $abtest = new AbTest($c);
-    $isThompson = $flow->distribution === 'thompson';
-    $plannedPath = experiment_session_flow_path(
-        $c->campaignId,
-        $flow->name,
-        $steps
-    );
-    if ($plannedPath === [] && $c->saveUserFlow) {
-        $plannedPath = experiment_sticky_flow_path(
-            $c->campaignId,
-            $flow->name,
-            $steps
-        );
-    }
-
-    if (!empty($plannedPath)) {
-        return $plannedPath;
-    }
-
-    if ($isThompson && $flow->optimize_mode === 'funnels') {
-        $allStepItems = [];
-        foreach ($steps as $step) {
-            $allStepItems[] = $step->getItems();
-        }
-        return $abtest->select_thompson_funnel_multi($allStepItems, $flow->name, $flow->optimize_for);
-    }
-
-    foreach ($steps as $stepIndex => $step) {
-        $items = $step->getItems();
-        if (empty($items)) {
-            return [];
-        }
-
-        if ($isThompson) {
-            $chosen = $abtest->select_thompson_variant(
-                $items,
-                $stepIndex,
-                $flow->name,
-                $flow->optimize_for
-            );
-        } else {
-            $result = $abtest->select_distributed(
-                $items,
-                "step_$stepIndex",
-                $step->isFolder(),
-                $flow->distribution,
-                $step->getWeights()
-            );
-            $chosen = $result[0];
-        }
-        $plannedPath[] = $chosen;
-    }
-    return $plannedPath;
-}
-
 function render_black_action(
     Campaign $c,
     FlowSettings $flow,
+    PathSettings $path,
     array $clickparams,
-    array $plannedPath,
     string $clickid,
     string $userid
 ): TdsAction {
-    $steps = $flow->steps;
-    $step0 = $steps[0];
-    $chosenVariant = $plannedPath[0];
+    $step0 = $path->steps[0];
 
     if ($step0->isRedirect()) {
-        $url = $step0->getRedirectUrlByLabel($chosenVariant);
         $mp = new MacrosProcessor($c, $clickparams, $clickid, $userid);
-        $url = $mp->replace_url_macros($url);
+        $url = $mp->replace_url_macros($step0->url);
         return new TdsAction('black', 'redirect', $url, $step0->redirectType);
     }
 
     if ($step0->isError()) {
-        return new TdsAction('black', 'error', $chosenVariant);
+        return new TdsAction('black', 'error', (string)$step0->errorCode);
     }
 
-    if ($step0->isDirectLoad($chosenVariant)) {
+    if ($step0->isDirectLoad()) {
         $dlUrl = get_directload_step_url($clickid, 0);
         return new TdsAction('black', 'redirect', $dlUrl, 302);
     }
 
-    $html = load_step($c, $flow, 0, $chosenVariant, $clickid, false);
+    $html = load_step($c, $flow, $path, 0, $clickid, false);
     return new TdsAction('black', 'html', $html);
-}
-
-function is_valid_planned_path(array $path, array $steps): bool
-{
-    if (count($path) !== count($steps)) {
-        return false;
-    }
-
-    foreach ($steps as $idx => $step) {
-        $variant = $path[$idx] ?? null;
-        if (!is_string($variant) || $variant === '') {
-            return false;
-        }
-
-        $items = $step->getItems();
-        if (!in_array($variant, $items, true)) {
-            return false;
-        }
-    }
-
-    return true;
 }

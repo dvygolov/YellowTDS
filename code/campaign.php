@@ -100,11 +100,12 @@ class FlowSettings implements JsonSerializable
     public string $name;
     public string $type;
     public array $filters;
-    /** @var StepSettings[] */
+    /** @var StepSettings[] Safe Flows only: one terminal action with variants. */
     public array $steps;
+    /** @var PathSettings[] Offer Flows only: explicit funnels rotated as a whole. */
+    public array $paths;
     public string $distribution;
     public string $optimize_for;
-    public string $optimize_mode;
     public bool $isTrafficBackDefault;
 
     public static function fromArray($arr): FlowSettings
@@ -119,9 +120,14 @@ class FlowSettings implements JsonSerializable
         foreach (($arr['steps'] ?? []) as $s) {
             $fs->steps[] = StepSettings::fromArray($s);
         }
+        $fs->paths = [];
+        foreach (($arr['paths'] ?? []) as $p) {
+            if (is_array($p)) {
+                $fs->paths[] = PathSettings::fromArray($p);
+            }
+        }
         $fs->distribution = $arr['distribution'] ?? 'equal';
         $fs->optimize_for = $arr['optimize_for'] ?? 'Lead';
-        $fs->optimize_mode = $arr['optimize_mode'] ?? 'funnels';
         $fs->isTrafficBackDefault = ($arr['system'] ?? null) === Db::TRAFFIC_BACK_DEFAULT_FLOW;
         return $fs;
     }
@@ -137,22 +143,200 @@ class FlowSettings implements JsonSerializable
             "name" => $this->name,
             "type" => $this->type,
             "filters" => $this->filters,
-            "steps" => $this->steps,
             "distribution" => $this->distribution,
-            "optimize_for" => $this->optimize_for,
-            "optimize_mode" => $this->optimize_mode
+            "optimize_for" => $this->optimize_for
         ];
+        if ($this->isSafe()) {
+            $settings['steps'] = $this->steps;
+        } else {
+            $settings['paths'] = $this->paths;
+        }
         if ($this->isTrafficBackDefault) {
             $settings['system'] = Db::TRAFFIC_BACK_DEFAULT_FLOW;
         }
         return $settings;
     }
 
-    public function hasMultipleSteps(): bool
+    /** @return PathSettings[] */
+    public function activePaths(): array
     {
-        return count($this->steps) > 1;
+        return array_values(array_filter(
+            $this->paths,
+            static fn(PathSettings $path): bool => $path->active && $path->isExecutable()
+        ));
+    }
+
+    public function findPath(string $name): ?PathSettings
+    {
+        foreach ($this->paths as $path) {
+            if ($path->name === $name) {
+                return $path;
+            }
+        }
+        return null;
+    }
+
+    public function maxPathLength(): int
+    {
+        $max = 0;
+        foreach ($this->paths as $path) {
+            $max = max($max, count($path->steps));
+        }
+        return $max;
     }
 }
+
+final class PathSettings implements JsonSerializable
+{
+    public string $name;
+    public int $weight;
+    public bool $active;
+    /** @var PathStepSettings[] */
+    public array $steps;
+
+    public static function fromArray(array $arr): self
+    {
+        $path = new self();
+        $path->name = trim((string)($arr['name'] ?? ''));
+        $path->weight = max(0, (int)($arr['weight'] ?? 0));
+        $path->active = (bool)($arr['active'] ?? true);
+        $path->steps = [];
+        foreach (($arr['steps'] ?? []) as $step) {
+            if (is_array($step)) {
+                $path->steps[] = PathStepSettings::fromArray($step);
+            }
+        }
+        return $path;
+    }
+
+    public function isExecutable(): bool
+    {
+        if ($this->steps === []) {
+            return false;
+        }
+        foreach ($this->steps as $index => $step) {
+            if (!$step->isExecutable()) {
+                return false;
+            }
+            if ($step->isTerminal() && $index !== count($this->steps) - 1) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public function jsonSerialize(): array
+    {
+        return [
+            'name' => $this->name,
+            'weight' => $this->weight,
+            'active' => $this->active,
+            'steps' => $this->steps,
+        ];
+    }
+}
+
+final class PathStepSettings implements JsonSerializable
+{
+    public string $action;
+    public string $folderName;
+    public string $loadType;
+    public MvtSettings $mvt;
+    public string $url;
+    public int $redirectType;
+    public int $errorCode;
+
+    public static function fromArray(array $arr): self
+    {
+        $step = new self();
+        $action = (string)($arr['action'] ?? 'folder');
+        $step->action = in_array($action, ['folder', 'redirect', 'error'], true) ? $action : 'folder';
+        $step->folderName = trim((string)($arr['name'] ?? ''));
+        $loadType = (string)($arr['loadtype'] ?? 'base');
+        $step->loadType = in_array($loadType, ['base', 'direct'], true) ? $loadType : 'base';
+        $step->mvt = MvtSettings::fromArray(is_array($arr['mvt'] ?? null) ? $arr['mvt'] : []);
+        $step->url = trim((string)($arr['url'] ?? ''));
+        $redirectType = (int)($arr['type'] ?? 302);
+        $step->redirectType = in_array($redirectType, [301, 302, 303, 307], true) ? $redirectType : 302;
+        $code = (int)($arr['errorcode'] ?? 200);
+        $step->errorCode = ($code >= 100 && $code <= 599) ? $code : 200;
+        return $step;
+    }
+
+    public function isFolder(): bool
+    {
+        return $this->action === 'folder';
+    }
+
+    public function isRedirect(): bool
+    {
+        return $this->action === 'redirect';
+    }
+
+    public function isError(): bool
+    {
+        return $this->action === 'error';
+    }
+
+    public function isTerminal(): bool
+    {
+        return $this->isRedirect() || $this->isError();
+    }
+
+    public function isExecutable(): bool
+    {
+        return match ($this->action) {
+            'folder' => $this->folderName !== '',
+            'redirect' => $this->url !== '',
+            'error' => true,
+            default => false,
+        };
+    }
+
+    /** Identity recorded in click_steps.variant. */
+    public function label(): string
+    {
+        return match ($this->action) {
+            'folder' => $this->folderName,
+            'redirect' => $this->url,
+            'error' => (string)$this->errorCode,
+            default => '',
+        };
+    }
+
+    public function isDirectLoad(): bool
+    {
+        return $this->isFolder() && $this->loadType === 'direct';
+    }
+
+    public function getMvt(): ?MvtSettings
+    {
+        return $this->isFolder() ? $this->mvt : null;
+    }
+
+    public function jsonSerialize(): array
+    {
+        return match ($this->action) {
+            'folder' => [
+                'action' => 'folder',
+                'name' => $this->folderName,
+                'loadtype' => $this->loadType,
+                'mvt' => $this->mvt,
+            ],
+            'redirect' => [
+                'action' => 'redirect',
+                'url' => $this->url,
+                'type' => $this->redirectType,
+            ],
+            'error' => [
+                'action' => 'error',
+                'errorcode' => $this->errorCode,
+            ],
+            default => ['action' => $this->action],
+        };
+    }
+}
+
 
 final class MvtValueSettings implements JsonSerializable
 {

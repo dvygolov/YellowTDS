@@ -235,7 +235,6 @@ final class UniquenessTest extends TestCase
         $campaign = $this->campaign('ip', [
             $this->flow('Flow 1', [], [
                 $this->redirectStep('https://example.com/one'),
-                $this->redirectStep('https://example.com/two'),
             ]),
         ]);
 
@@ -251,7 +250,8 @@ final class UniquenessTest extends TestCase
             $rows[] = $row;
         }
         $this->assertSame([3, 0], array_map('intval', array_column($rows, 'unique_flags')));
-        $this->assertCount(2, json_decode($rows[0]['path'], true));
+        $this->assertSame('Path 1', $rows[0]['path']);
+        $this->assertSame($rows[0]['path'], $rows[1]['path']);
         $this->assertNotSame($rows[0]['clickid'], $rows[1]['clickid']);
 
         $steps = $connection->querySingle('SELECT COUNT(*) FROM click_steps');
@@ -455,8 +455,12 @@ final class UniquenessTest extends TestCase
             'filters' => $filters,
             'distribution' => 'equal',
             'optimize_for' => 'Lead',
-            'optimize_mode' => 'funnels',
-            'steps' => $steps ?? [$this->redirectStep('https://example.com')],
+            'paths' => [[
+                'name' => 'Path 1',
+                'weight' => 100,
+                'active' => true,
+                'steps' => $steps ?? [$this->redirectStep('https://example.com')],
+            ]],
         ];
     }
 
@@ -464,15 +468,8 @@ final class UniquenessTest extends TestCase
     {
         return [
             'action' => 'redirect',
-            'folders' => [],
-            'redirect' => [
-                'urls' => [[
-                    'url' => $url,
-                    'label' => parse_url($url, PHP_URL_HOST),
-                    'weight' => 100,
-                ]],
-                'type' => 302,
-            ],
+            'url' => $url,
+            'type' => 302,
         ];
     }
 }

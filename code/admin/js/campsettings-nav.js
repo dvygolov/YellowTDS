@@ -28,7 +28,7 @@ function getFlowKey(flowItem) {
 }
 
 function getFlowSteps(flowItem) {
-    return Array.from(sidebar.querySelectorAll('.step-nav-item[data-flow-index="' + flowItem.dataset.flowIndex + '"]'));
+    return Array.from(sidebar.querySelectorAll('.path-nav-item[data-flow-index="' + flowItem.dataset.flowIndex + '"], .step-nav-item[data-flow-index="' + flowItem.dataset.flowIndex + '"]'));
 }
 
 function updateToggle(toggle, expanded, hasChildren, label) {
@@ -58,7 +58,7 @@ function applyTreeState() {
         var steps = getFlowSteps(flowItem);
         var flowExpanded = !treeState.collapsedFlows.includes(flowKey);
         flowItem.hidden = !rootExpanded;
-        updateToggle(flowItem.querySelector('[data-tree-toggle="steps"]'), flowExpanded, steps.length > 0, 'steps for ' + flowKey);
+        updateToggle(flowItem.querySelector('[data-tree-toggle="paths"]') || flowItem.querySelector('[data-tree-toggle="steps"]'), flowExpanded, steps.length > 0, 'paths for ' + flowKey);
         steps.forEach(function (stepItem) {
             stepItem.hidden = !rootExpanded || !flowExpanded;
         });
@@ -67,11 +67,13 @@ function applyTreeState() {
 
 function expandTargetPath(targetId) {
     if (!sidebar) return;
-    if (!/^sec-(flow-|step-|js-bot-detection)/.test(targetId)) return;
+    if (!/^sec-(flow-|path-|step-|js-bot-detection)/.test(targetId)) return;
     treeState.flowsCollapsed = false;
-    var stepMatch = targetId.match(/^sec-step-(.+)-(\d+)$/);
-    if (stepMatch) {
-        var flowItem = sidebar.querySelector('.flow-nav-item[data-flow-index="' + stepMatch[1] + '"]');
+    var stepMatch = targetId.match(/^sec-step-(.+)-(\d+)-(\d+)$/) || targetId.match(/^sec-step-(.+)-(\d+)$/);
+    var pathMatch = targetId.match(/^sec-path-(.+)-(\d+)$/);
+    var flowIndex = stepMatch ? stepMatch[1] : (pathMatch ? pathMatch[1] : null);
+    if (flowIndex !== null) {
+        var flowItem = sidebar.querySelector('.flow-nav-item[data-flow-index="' + flowIndex + '"]');
         if (flowItem) {
             var flowKey = getFlowKey(flowItem);
             treeState.collapsedFlows = treeState.collapsedFlows.filter(function (key) { return key !== flowKey; });

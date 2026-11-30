@@ -87,28 +87,33 @@ class StatisticsTest extends TestCase
         $this->db->seedClicks([
             [
                 'clickid' => 'm1',
-                'path' => ['landing-a'],
+                'path' => 'P-A',
+                'steps' => ['landing-a'],
                 'step_mvt' => [['1' => 'A', '2' => 'A']],
                 'status' => 'Purchase',
             ],
             [
                 'clickid' => 'm2',
-                'path' => ['landing-a'],
+                'path' => 'P-A',
+                'steps' => ['landing-a'],
                 'step_mvt' => [['1' => 'A', '2' => 'B']],
             ],
             [
                 'clickid' => 'm3',
-                'path' => ['landing-a'],
+                'path' => 'P-A',
+                'steps' => ['landing-a'],
                 'step_mvt' => [['1' => 'B', '2' => 'A']],
             ],
             [
                 'clickid' => 'm4',
-                'path' => ['landing-b'],
+                'path' => 'P-B',
+                'steps' => ['landing-b'],
                 'step_mvt' => [['1' => 'A', '2' => 'A']],
             ],
         ]);
         $placement = [
             'flow' => 'Flow 1',
+            'path' => 'P-A',
             'step' => 0,
             'landing' => 'landing-a',
             'test' => 0,
@@ -134,12 +139,13 @@ class StatisticsTest extends TestCase
     public function testMvtSelectedTestsCreateNestedGroupsInTheConfiguredOrder(): void
     {
         $this->db->seedClicks([
-            ['clickid' => 'm1', 'path' => ['landing-a'], 'step_mvt' => [['1' => 'A', '2' => 'A']]],
-            ['clickid' => 'm2', 'path' => ['landing-a'], 'step_mvt' => [['1' => 'A', '2' => 'B']]],
-            ['clickid' => 'm3', 'path' => ['landing-a'], 'step_mvt' => [['1' => 'B', '2' => 'A']]],
+            ['clickid' => 'm1', 'path' => 'P-A', 'steps' => ['landing-a'], 'step_mvt' => [['1' => 'A', '2' => 'A']]],
+            ['clickid' => 'm2', 'path' => 'P-A', 'steps' => ['landing-a'], 'step_mvt' => [['1' => 'A', '2' => 'B']]],
+            ['clickid' => 'm3', 'path' => 'P-A', 'steps' => ['landing-a'], 'step_mvt' => [['1' => 'B', '2' => 'A']]],
         ]);
         $placement = [
             'flow' => 'Flow 1',
+            'path' => 'P-A',
             'step' => 0,
             'landing' => 'landing-a',
             'tests' => [1, 2],
@@ -158,7 +164,8 @@ class StatisticsTest extends TestCase
         $this->db->seedClicks([
             [
                 'clickid' => 'funnel-mvt',
-                'path' => ['preland', 'landing-a'],
+                'path' => 'P-F',
+                'steps' => ['preland', 'landing-a'],
                 'step' => 1,
                 'step_mvt' => [[], ['1' => 'A']],
             ],
@@ -176,6 +183,7 @@ class StatisticsTest extends TestCase
             'UTC',
             [
                 'flow' => 'Flow 1',
+                'path' => 'P-F',
                 'step' => 1,
                 'landing' => 'landing-a',
                 'test' => 0,

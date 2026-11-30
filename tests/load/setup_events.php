@@ -137,6 +137,12 @@ $settings['statistics']['tables'] = [[
     'filters' => [],
     'orderby' => [],
 ]];
+// Legacy steps[] fixtures are expanded into explicit paths before saving.
+foreach ($settings['flows'] as $flowIndex => $flow) {
+    if (($flow['type'] ?? 'offer') === 'offer' && !array_key_exists('paths', $flow)) {
+        $settings['flows'][$flowIndex] = Db::expand_offer_flow_paths($flow)['flow'];
+    }
+}
 if (!$db->save_campaign_settings($campaignId, $settings, false, false)) {
     $db->delete_campaign($campaignId, false);
     fwrite(STDERR, "Failed to configure Events on campaign {$campaignId}.\n");

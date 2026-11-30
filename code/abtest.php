@@ -77,82 +77,51 @@ class AbTest
     }
 
     /**
-     * Thompson Sampling: pick best combination across all steps (funnel mode).
-     * @param array $allStepItems [stepIndex => [item1, item2, ...], ...]
-     * @return array planned path [chosenItem0, chosenItem1, ...]
+     * Pick one item by equal/weighted distribution without sticky cookies.
+     * Sticky path assignment is handled by experiments.php.
      */
-    public function select_thompson_funnel_multi(array $allStepItems, string $flowName, string $status): array
+    public function select_distribution(array $items, string $distribution, array $weights): string
     {
-        global $db;
-        $stats = $db->get_funnel_stats($this->campaign->campaignId, $flowName, $status);
-
-        // Build statsMap keyed by path JSON string
-        $statsMap = [];
-        foreach ($stats as $row) {
-            $key = $row['path'];
-            $statsMap[$key] = ['imp' => (int)$row['impressions'], 'conv' => (int)$row['conversions']];
+        if ($items === []) {
+            return '';
         }
-
-        // Generate all combinations using cartesian product
-        $combos = [[]];
-        foreach ($allStepItems as $stepItems) {
-            $newCombos = [];
-            foreach ($combos as $combo) {
-                foreach ($stepItems as $item) {
-                    $newCombos[] = array_merge($combo, [$item]);
-                }
-            }
-            $combos = $newCombos;
-        }
-
-        $bestScore = -1;
-        $bestCombo = $combos[0] ?? [];
-
-        foreach ($combos as $combo) {
-            $key = json_encode($combo);
-            $imp = $statsMap[$key]['imp'] ?? 0;
-            $conv = $statsMap[$key]['conv'] ?? 0;
-            $score = self::random_beta($conv + 1, $imp - $conv + 1);
-            if ($score > $bestScore) {
-                $bestScore = $score;
-                $bestCombo = $combo;
-            }
-        }
-
-        return $bestCombo;
+        return ($distribution === 'weighted' && !empty($weights))
+            ? $this->get_weighted_item($items, $weights)
+            : $this->get_random_item($items);
     }
 
     /**
-     * Thompson Sampling: pick best single variant (separate mode).
-     * @param int $stepIndex step index
-     * @return string winning variant name
+     * Thompson Sampling: each arm is a whole funnel (path).
+     * @param string[] $pathNames
      */
-    public function select_thompson_variant(array $items, int $stepIndex, string $flowName, string $status): string
+    public function select_thompson_path(array $pathNames, string $flowName, string $status): string
     {
-        if (empty($items)) return '';
+        if ($pathNames === []) {
+            return '';
+        }
 
         global $db;
-        $stats = $db->get_variant_stats($this->campaign->campaignId, $flowName, $stepIndex, $status);
+        $stats = $db->get_path_stats($this->campaign->campaignId, $flowName, $status);
 
         $statsMap = [];
         foreach ($stats as $row) {
-            $statsMap[$row['variant']] = ['imp' => (int)$row['impressions'], 'conv' => (int)$row['conversions']];
+            $statsMap[$row['path']] = ['imp' => (int)$row['impressions'], 'conv' => (int)$row['conversions']];
         }
 
         $bestScore = -1;
-        $bestItem = $items[0];
+        $bestPath = $pathNames[0];
 
-        foreach ($items as $item) {
-            $imp = $statsMap[$item]['imp'] ?? 0;
-            $conv = $statsMap[$item]['conv'] ?? 0;
+        foreach ($pathNames as $name) {
+            $imp = $statsMap[$name]['imp'] ?? 0;
+            $conv = $statsMap[$name]['conv'] ?? 0;
             $score = self::random_beta($conv + 1, $imp - $conv + 1);
             if ($score > $bestScore) {
                 $bestScore = $score;
-                $bestItem = $item;
+                $bestPath = $name;
             }
         }
 
-        return $bestItem;
+        return $bestPath;
     }
 
     /**

@@ -33,8 +33,11 @@ class TestDb extends Db
     {
         $db = new SQLite3($this->testDbPath, SQLITE3_OPEN_READWRITE);
         foreach ($clicks as $c) {
-            $pathRaw = $c['path'] ?? '[]';
-            $path = is_array($pathRaw) ? $pathRaw : (json_decode((string)$pathRaw, true) ?: []);
+            $pathRaw = $c['path'] ?? '';
+            // Legacy fixtures may pass a variant chain array; new fixtures pass
+            // a path name string plus an explicit 'steps' variant list.
+            $path = is_array($pathRaw) ? $pathRaw : [];
+            $pathSql = is_array($pathRaw) ? json_encode($pathRaw) : (string)$pathRaw;
             $step = (int)($c['step'] ?? 0);
 
             $stmt = $db->prepare(
@@ -80,7 +83,7 @@ class TestDb extends Db
             $clickid = $c['clickid'] ?? $c['subid'] ?? 'c1';
             $stmt->bindValue(':clickid', $clickid, SQLITE3_TEXT);
             $stmt->bindValue(':flow', $flow, SQLITE3_TEXT);
-            $stmt->bindValue(':path', json_encode($path), SQLITE3_TEXT);
+            $stmt->bindValue(':path', $pathSql, SQLITE3_TEXT);
             $stmt->bindValue(':step', $step, SQLITE3_INTEGER);
             $stmt->bindValue(':params', $c['params'] ?? '{}', SQLITE3_TEXT);
             $stmt->bindValue(':cost', $c['cost'] ?? 0, SQLITE3_FLOAT);
@@ -105,9 +108,10 @@ class TestDb extends Db
                 $conversionStmt->execute();
             }
 
-            $maxStep = min($step, max(0, count($path) - 1));
+            $stepVariants = is_array($c['steps'] ?? null) ? $c['steps'] : $path;
+            $maxStep = min($step, max(0, count($stepVariants) - 1));
             for ($si = 0; $si <= $maxStep; $si++) {
-                $variant = $path[$si] ?? '';
+                $variant = $stepVariants[$si] ?? '';
                 if (!is_string($variant) || $variant === '') {
                     continue;
                 }
