@@ -114,7 +114,7 @@
     position: absolute;
     top: 50%;
     z-index: 2;
-    width: 24px;
+    width: 18px;
     height: 30px;
     padding: 0;
     border: 0;
@@ -137,17 +137,18 @@
     box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.55);
 }
 
+/* Toggle protrudes to the left; icon and text stay aligned with plain items */
 .flows-nav-root.has-tree-children > .campaign-nav-toggle {
-    left: 14px;
+    left: 2px;
 }
 
 .flows-nav-root.has-tree-children > a {
-    padding-left: 46px !important;
+    padding-left: 20px !important;
 }
 
 
 .flow-nav-item > .campaign-nav-toggle {
-    left: 32px;
+    left: 40px;
 }
 
 .flow-nav-item > a {
