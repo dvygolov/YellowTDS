@@ -23,10 +23,14 @@ class BotDetector {
       TIMEZONE: 'timezone',
       AUDIOCONTEXT: 'audiocontext',
       BROWSERSCREEN: 'browserscreen',
-      WEBDRIVER: 'webdriver'
+      WEBDRIVER: 'webdriver',
+      CDPLEAK: 'cdpleak',
+      STEALTH: 'stealth',
+      GLOBALS: 'globals',
+      MOBILEEMULATION: 'mobileemulation'
     };
 
-    this.nonInteractiveTests = [this.Tests.TIMEZONE, this.Tests.AUDIOCONTEXT, this.Tests.BROWSERSCREEN, this.Tests.WEBDRIVER];
+    this.nonInteractiveTests = [this.Tests.TIMEZONE, this.Tests.AUDIOCONTEXT, this.Tests.BROWSERSCREEN, this.Tests.WEBDRIVER, this.Tests.CDPLEAK, this.Tests.STEALTH, this.Tests.GLOBALS, this.Tests.MOBILEEMULATION];
     this.interactiveTestNames = [this.Tests.KEYDOWN, this.Tests.POINTERDOWN, this.Tests.DEVICEMOTION, this.Tests.DEVICEORIENTATION];
   }
 
@@ -38,40 +42,31 @@ class BotDetector {
 
   runNonInteractiveTests() {
     this.log('Running non-interactive tests...');
-    
-    if (this.selectedTests.includes(this.Tests.TIMEZONE)) {
-      this.log('Checking timezone...');
-      if (!this.checkTimeZone()) {
-        this.failTest('timezone');
+
+    const checks = {
+      [this.Tests.TIMEZONE]: () => this.checkTimeZone(),
+      [this.Tests.AUDIOCONTEXT]: () => this.checkAudioContext(),
+      [this.Tests.BROWSERSCREEN]: () => this.checkBrowserScreen(),
+      [this.Tests.WEBDRIVER]: () => this.checkWebDriver(),
+      [this.Tests.CDPLEAK]: () => this.checkCdpLeak(),
+      [this.Tests.STEALTH]: () => this.checkStealth(),
+      [this.Tests.GLOBALS]: () => this.checkAutomationGlobals(),
+      [this.Tests.MOBILEEMULATION]: () => this.checkMobileEmulation()
+    };
+
+    for (const test of this.selectedTests) {
+      const check = checks[test];
+      if (!check) {
+        continue;
+      }
+      this.log(`Checking ${test}...`);
+      if (!check()) {
+        this.failTest(test);
         return false;
       }
     }
 
-    if (this.selectedTests.includes(this.Tests.AUDIOCONTEXT)) {
-      this.log('Checking audio context...');
-      if (!this.checkAudioContext()) {
-        this.failTest('audiocontext');
-        return false;
-      }
-    }
-
-    if (this.selectedTests.includes(this.Tests.BROWSERSCREEN)) {
-      this.log('Checking browser screen...');
-      if (!this.checkBrowserScreen()) {
-        this.failTest('browserscreen');
-        return false;
-      }
-    }
-
-    if (this.selectedTests.includes(this.Tests.WEBDRIVER)) {
-      this.log('Checking webdriver flag...');
-      if (!this.checkWebDriver()) {
-        this.failTest('webdriver');
-        return false;
-      }
-    }
-
-    return true; 
+    return true;
   }
 
   initializeInteractiveTests() {
@@ -177,7 +172,6 @@ class BotDetector {
       return false;
     }
   }
-
   checkBrowserScreen() {
     try {
       if (window.outerWidth === 0 || window.outerHeight === 0) {
@@ -215,6 +209,292 @@ class BotDetector {
     } catch (e) {
       this.log('Webdriver check failed: ' + e);
       return false;
+    }
+  }
+
+  // The checks below are additive heuristics, so a probe that cannot run at all is not treated as
+  // evidence of automation: internal errors are reported as "pass" and only a positive signal fails.
+
+  // Puppeteer, Playwright and other CDP clients call Runtime.enable, after which Chrome serializes every
+  // console argument for Runtime.consoleAPICalled. Serialization formats the stack (Error.prepareStackTrace)
+  // and reads error.name one extra time, and on Chrome 136 and older it also runs a getter on error.stack.
+  checkCdpLeak() {
+    try {
+      const rounds = 3;
+      const counters = { stack: 0, prepare: 0, name: 0 };
+
+      const error = new Error();
+      Object.defineProperty(error, 'stack', {
+        configurable: false,
+        enumerable: false,
+        get() {
+          counters.stack += 1;
+          return '';
+        }
+      });
+      console.debug(error);
+
+      const prepareDescriptor = Object.getOwnPropertyDescriptor(Error, 'prepareStackTrace');
+      if (!prepareDescriptor || prepareDescriptor.configurable) {
+        const originalPrepare = Error.prepareStackTrace;
+        let probe;
+        Object.defineProperty(Error, 'prepareStackTrace', {
+          configurable: true,
+          writable: true,
+          value: (target, frames) => {
+            if (target === probe) {
+              counters.prepare += 1;
+            }
+            return originalPrepare ? originalPrepare(target, frames) : String(target);
+          }
+        });
+        try {
+          probe = new Error('cdpleak');
+          console.debug(probe);
+        } finally {
+          if (prepareDescriptor) {
+            Object.defineProperty(Error, 'prepareStackTrace', prepareDescriptor);
+          } else {
+            delete Error.prepareStackTrace;
+          }
+        }
+      } else {
+        this.log('Error.prepareStackTrace is not configurable, stack probe skipped');
+      }
+
+      class CdpLeakProbe extends Error {}
+      const nameProbe = new CdpLeakProbe('cdpleak');
+      Object.defineProperty(nameProbe, 'name', {
+        configurable: true,
+        get() {
+          counters.name += 1;
+          return 'CdpLeakProbe';
+        }
+      });
+      for (let round = 0; round < rounds; round++) {
+        console.debug(nameProbe);
+      }
+
+      if (counters.stack > 0) {
+        this.log('Console error stack was read, CDP Runtime.enable or open devtools!');
+        return false;
+      }
+      if (counters.prepare > 0) {
+        this.log('Error.prepareStackTrace ran on a logged error, CDP Runtime.enable!');
+        return false;
+      }
+      // a browser without a console client reads the name once per call, CDP serialization reads it twice
+      const isChromium = window.chrome !== undefined || navigator.vendor === 'Google Inc.';
+      if (isChromium && counters.name > rounds) {
+        this.log(`Console error name read ${counters.name} times in ${rounds} calls, CDP Runtime.enable!`);
+        return false;
+      }
+      return true;
+    } catch (e) {
+      this.log('CDP leak check could not run: ' + e);
+      return true;
+    }
+  }
+
+  isNativeFunction(fn) {
+    try {
+      return typeof fn === 'function' && /function[^(]*\([^)]*\)\s*\{\s*\[native code\]\s*\}/.test(Function.prototype.toString.call(fn));
+    } catch (e) {
+      return true;
+    }
+  }
+
+  // Stealth plugins and fingerprint spoofers rewrite native getters, add own properties to navigator,
+  // hand the parent window back for iframes, or wrap natives in a Proxy.
+  checkStealth() {
+    try {
+      const isNative = (fn) => this.isNativeFunction(fn);
+      const getter = (proto, prop) => {
+        try {
+          const descriptor = proto ? Object.getOwnPropertyDescriptor(proto, prop) : undefined;
+          return descriptor ? descriptor.get : undefined;
+        } catch (e) {
+          return undefined;
+        }
+      };
+      const method = (proto, prop) => {
+        try {
+          return proto ? proto[prop] : undefined;
+        } catch (e) {
+          return undefined;
+        }
+      };
+      // a real function rejects a cyclic [[Prototype]], a Proxy around a function does not
+      const isProxy = (fn) => {
+        const proto = Object.getPrototypeOf(fn);
+        try {
+          Object.setPrototypeOf(fn, Object.create(fn));
+        } catch (e) {
+          return false;
+        }
+        try {
+          Object.setPrototypeOf(fn, proto);
+        } catch (e) {
+          this.log('Failed to restore prototype of a wrapped native: ' + e);
+        }
+        return true;
+      };
+
+      const targets = [
+        ['Navigator.webdriver', getter(Navigator.prototype, 'webdriver')],
+        ['Navigator.userAgent', getter(Navigator.prototype, 'userAgent')],
+        ['Navigator.platform', getter(Navigator.prototype, 'platform')],
+        ['Navigator.languages', getter(Navigator.prototype, 'languages')],
+        ['Navigator.plugins', getter(Navigator.prototype, 'plugins')],
+        ['Navigator.hardwareConcurrency', getter(Navigator.prototype, 'hardwareConcurrency')],
+        ['Navigator.deviceMemory', getter(Navigator.prototype, 'deviceMemory')],
+        ['Navigator.vendor', getter(Navigator.prototype, 'vendor')],
+        ['Navigator.maxTouchPoints', getter(Navigator.prototype, 'maxTouchPoints')],
+        ['Screen.width', getter(Screen.prototype, 'width')],
+        ['Screen.height', getter(Screen.prototype, 'height')],
+        ['Notification.permission', getter(Notification.prototype, 'permission')],
+        ['HTMLIFrameElement.contentWindow', getter(HTMLIFrameElement.prototype, 'contentWindow')],
+        ['Permissions.query', method(window.Permissions && Permissions.prototype, 'query')],
+        ['WebGLRenderingContext.getParameter', method(window.WebGLRenderingContext && WebGLRenderingContext.prototype, 'getParameter')],
+        ['WebGL2RenderingContext.getParameter', method(window.WebGL2RenderingContext && WebGL2RenderingContext.prototype, 'getParameter')],
+        ['HTMLCanvasElement.toDataURL', method(HTMLCanvasElement.prototype, 'toDataURL')],
+        ['HTMLCanvasElement.getContext', method(HTMLCanvasElement.prototype, 'getContext')],
+        ['Function.toString', method(Function.prototype, 'toString')],
+        ['Date.getTimezoneOffset', method(Date.prototype, 'getTimezoneOffset')],
+        ['Intl.DateTimeFormat.resolvedOptions', method(Intl.DateTimeFormat.prototype, 'resolvedOptions')]
+      ];
+
+      for (const [name, fn] of targets) {
+        if (typeof fn !== 'function') {
+          continue;
+        }
+        if (!isNative(fn)) {
+          this.log(`${name} is not native code, stealth patch detected!`);
+          return false;
+        }
+        if (isProxy(fn)) {
+          this.log(`${name} is wrapped in a Proxy, stealth patch detected!`);
+          return false;
+        }
+      }
+
+      const ownProperties = Object.getOwnPropertyNames(navigator);
+      if (ownProperties.length > 0) {
+        this.log(`navigator has own properties (${ownProperties.join(', ')}), stealth patch detected!`);
+        return false;
+      }
+
+      return this.checkIframeRealm();
+    } catch (e) {
+      this.log('Stealth check could not run: ' + e);
+      return true;
+    }
+  }
+
+  // Stealth patches usually touch only the top frame: a fresh same-origin iframe gets a clean realm.
+  checkIframeRealm() {
+    const parent = document.body || document.documentElement;
+    if (!parent) {
+      this.log('No document body yet, iframe realm check skipped');
+      return true;
+    }
+    const frame = document.createElement('iframe');
+    frame.style.display = 'none';
+    parent.appendChild(frame);
+    try {
+      const frameWindow = frame.contentWindow;
+      if (!frameWindow || !frameWindow.navigator) {
+        return true;
+      }
+      if (frameWindow.navigator.webdriver) {
+        this.log('navigator.webdriver is set in a fresh iframe, automated browser!');
+        return false;
+      }
+      const descriptor = Object.getOwnPropertyDescriptor(frameWindow.Navigator.prototype, 'webdriver');
+      if (descriptor && descriptor.get && !this.isNativeFunction(descriptor.get)) {
+        this.log('webdriver getter is patched in a fresh iframe, stealth automation!');
+        return false;
+      }
+      return true;
+    } finally {
+      frame.remove();
+    }
+  }
+
+  // Globals that automation tools leave behind in the page world.
+  checkAutomationGlobals() {
+    try {
+      const windowNames = [
+        '__nightmare', '_phantom', 'callPhantom', '_selenium', '_Selenium_IDE_Recorder',
+        '__webdriverFunc', '__pwInitScripts', '__playwright__binding__', '__puppeteer_evaluation_script__',
+        'domAutomation', 'domAutomationController', 'CefSharp', 'awesomium', 'wdioElectron',
+        '_WEBDRIVER_ELEM_CACHE', '__lastWatirAlert', '__lastWatirConfirm', '__lastWatirPrompt',
+        '$chrome_asyncScriptInfo', '__$webdriverAsyncExecutor'
+      ];
+      const documentNames = [
+        '__webdriver_script_fn', '__webdriver_evaluate', '__webdriver_unwrapped',
+        '__webdriver_script_func', '__webdriver_script_function',
+        '__selenium_evaluate', 'selenium-evaluate', '__selenium_unwrapped',
+        '__driver_evaluate', '__driver_unwrapped', '__fxdriver_evaluate', '__fxdriver_unwrapped',
+        '$chrome_asyncScriptInfo', '__$webdriverAsyncExecutor'
+      ];
+      // ChromeDriver uses a random suffix, Selenium names its helpers <abc>_<something>_Array
+      const patterns = [/^\$?cdc_/i, /^\$wdc_/i, /^[a-z]{3}_.*_(Array|Promise|Symbol)$/];
+
+      const scan = (scope, names) => {
+        for (const name of names) {
+          if (name in scope) {
+            return name;
+          }
+        }
+        for (const key of Object.keys(scope)) {
+          if (patterns.some((pattern) => pattern.test(key))) {
+            return key;
+          }
+        }
+        return null;
+      };
+
+      const found = scan(window, windowNames) || scan(document, documentNames);
+      if (found) {
+        this.log(`Automation global ${found} found, automated browser!`);
+        return false;
+      }
+      return true;
+    } catch (e) {
+      this.log('Automation globals check could not run: ' + e);
+      return true;
+    }
+  }
+
+  // Mobile traffic spoofed on a desktop engine: touch support, engine and CPU never match the user agent.
+  checkMobileEmulation() {
+    try {
+      const ua = navigator.userAgent || '';
+      if (!/android|iphone|ipad|ipod|iemobile|mobile/i.test(ua)) {
+        this.log('Desktop user agent, mobile emulation check skipped');
+        return true;
+      }
+      const isIOS = /iphone|ipad|ipod/i.test(ua);
+      const isAndroid = /android/i.test(ua);
+      this.log(`Mobile user agent, maxTouchPoints: ${navigator.maxTouchPoints}`);
+
+      if (!(navigator.maxTouchPoints > 1)) {
+        this.log('Mobile user agent without multi-touch support, emulated device!');
+        return false;
+      }
+      if (isIOS && (navigator.userAgentData !== undefined || navigator.vendor === 'Google Inc.')) {
+        this.log('iOS user agent with a Chromium engine, impossible device!');
+        return false;
+      }
+      if (isAndroid && /x86|i686|amd64|x64/i.test(navigator.platform || '')) {
+        this.log(`Android user agent with a desktop CPU (${navigator.platform}), emulated device!`);
+        return false;
+      }
+      return true;
+    } catch (e) {
+      this.log('Mobile emulation check could not run: ' + e);
+      return true;
     }
   }
 

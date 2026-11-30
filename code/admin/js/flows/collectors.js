@@ -101,8 +101,8 @@ function collectDistributionData(sec) {
     if (flowDistSel) flowDist = flowDistSel.value;
 
     var optimizeFor = 'Lead';
-    var ofRadio = sec.querySelector('.flow-optimize-for:checked');
-    if (ofRadio) optimizeFor = ofRadio.value;
+    var ofSelect = sec.querySelector('select.flow-optimize-for');
+    if (ofSelect && ofSelect.value) optimizeFor = ofSelect.value;
 
     return {
         distribution: flowDist,

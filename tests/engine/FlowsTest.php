@@ -556,6 +556,34 @@ class FlowsTest extends TestCase
         $this->assertEquals('Purchase', $flow->optimize_for);
     }
 
+    public function testFlowNormalizationOptimizeForUsesStatusCatalog(): void
+    {
+        require_once __DIR__ . '/../../code/admin/campeditor.php';
+
+        $current = ['conversions' => ['statuses' => [
+            ['name' => 'Lead', 'aliases' => []],
+            ['name' => 'Purchase', 'aliases' => []],
+            ['name' => 'FTD', 'aliases' => []],
+        ]]];
+        $input = ['flows' => [[
+            'name' => 'F',
+            'type' => 'offer',
+            'distribution' => 'thompson',
+            'optimize_for' => 'FTD',
+            'paths' => [[
+                'name' => 'P', 'weight' => 100, 'active' => true,
+                'steps' => [['action' => 'folder', 'name' => 'l', 'loadtype' => 'base']],
+            ]],
+        ]]];
+
+        $this->assertNull(normalize_flow_input($input, $current));
+        $input['flows'][0]['optimize_for'] = 'Unknown';
+        $this->assertStringContainsString(
+            'not in the conversion status catalog',
+            (string)normalize_flow_input($input, $current)
+        );
+    }
+
     public function testFlowNormalizationRejectsHttpResponseOutsideTrafficBack(): void
     {
         require_once __DIR__ . '/../../code/admin/campeditor.php';

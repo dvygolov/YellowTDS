@@ -510,6 +510,17 @@ export function handleAddFlow(flowType = 'offer') {
         document.querySelector('.camp-content').appendChild(sectionFrag);
     }
 
+    var ofSelect = document.querySelector('#sec-flow-' + fi + ' select.flow-optimize-for');
+    if (ofSelect) {
+        (window.campaignConversionStatuses || ['Lead', 'Purchase']).forEach(function (name) {
+            var opt = document.createElement('option');
+            opt.value = name;
+            opt.textContent = name;
+            ofSelect.appendChild(opt);
+        });
+        ofSelect.value = 'Lead';
+    }
+
     if (flowType === 'safe') {
         var stepFrag = buildStepSection(fi, 0, flowName, 'safe');
         document.getElementById('sec-flow-' + fi).appendChild(stepFrag);

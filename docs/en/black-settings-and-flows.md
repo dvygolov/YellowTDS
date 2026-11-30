@@ -27,6 +27,10 @@ Tests come in two kinds:
 | **Time zone** (`timezone`) | Non-interactive | The browser's timezone offset must fall within the **Minimum/Maximum allowed timezone** range. Catches bots whose server timezone does not match the campaign GEO. The range fields are shown only while this test is enabled. |
 | **Browser screen** (`browserscreen`) | Non-interactive | Screen presence and size consistency. Failure means: zero browser window size (`outerWidth`/`outerHeight` — a typical sign of headless without window emulation), zero `screen.width`/`screen.height`, or a viewport wider than the physical screen. |
 | **WebDriver automation** (`webdriver`) | Non-interactive | The `navigator.webdriver` flag, which the browser sets when driven via CDP/WebDriver (Puppeteer, Playwright, Selenium without stealth). Also verifies that the flag getter is not rewritten by a JS wrapper — this catches bots that suppressed the flag with a stealth plugin. |
+| **CDP console leak** (`cdpleak`) | Non-interactive | Traces of the CDP method `Runtime.enable`, which Puppeteer, Playwright and other clients switch on: Chrome then serializes every `console.*` argument, which shows up as an extra `error.name` read and a call to `Error.prepareStackTrace`. Catches automation with a cleaned-up `navigator.webdriver` but a live CDP client. Also fires on open DevTools, which any anti-bot system treats as a red flag. Chromium only. |
+| **Stealth plugin tampering** (`stealth`) | Non-interactive | Native function rewriting. Verifies that popular native getters and methods (`navigator.userAgent`, `platform`, `plugins`, `Screen.width`, `Permissions.query`, `WebGL.getParameter`, `Canvas.toDataURL`, `Function.toString` and others) are still `[native code]` and not wrapped in a `Proxy`, that `navigator` has no own properties, and that a freshly created iframe has a clean `navigator.webdriver` and a native getter. A soft test: both anti-detect plugins and fingerprint-spoofing extensions fail it. |
+| **Automation globals** (`globals`) | Non-interactive | Global variables left behind by Selenium, ChromeDriver, Puppeteer, Playwright, PhantomJS and the like (`__pwInitScripts`, `$cdc_…`, `__webdriver_evaluate`, `domAutomation`, `_phantom` and others). Does not affect regular browsers. |
+| **Mobile emulation mismatch** (`mobileemulation`) | Non-interactive | A mobile User-Agent that disagrees with the real engine and hardware: mobile UA without multi-touch (`navigator.maxTouchPoints` ≤ 1 — what CDP device emulation looks like), an iOS UA on the Chromium engine, an Android UA on a desktop CPU in `navigator.platform`. Skipped for desktop traffic. |
 
 ## Flows
 
@@ -108,7 +112,7 @@ In the paths list every path has a name link (opens the path editor), and on the
 
 Steps are added and edited through a popup: **Add Step** opens a modal with the action and its value (a folder with load mode and MVT, or a redirect URL with its type), and the pencil button on a step row opens the same popup prefilled. While the last step of a path is a redirect, **Add Step** is disabled, and the redirect option is unavailable when editing a non-last step: a terminal action can only be the last step.
 
-Rotation applies to whole paths: a click receives one path and walks it to the end. Steps are not shown in the left menu — only paths are; the step chain is edited on the path page.
+Rotation applies to whole paths: a click receives one path and walks it to the end. For Thompson Sampling the **Optimize for** field offers every status from the Conversions catalog, including custom ones: optimization counts conversions by the selected status name. Steps are not shown in the left menu — only paths are; the step chain is edited on the path page.
 
 ![Path editor: step chain with edit buttons](../assets/screenshots/campaign-path-editor.png)
 

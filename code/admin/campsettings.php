@@ -197,10 +197,14 @@ $jsGateEnabled = !$isTrafficBack && $c->black->jsBotDetection->enabled;
             <div class="flow-thompson-opts" id="flow-thompson-opts-<?= $fi ?>" style="display:<?= $flow->distribution === 'thompson' ? 'block' : 'none' ?>">
                 <div class="form-group-inner">
                     <label class="login2 pull-left pull-left-pro">Optimize for:</label>
-                    <div class="ywb-radios">
-                        <label class="ywb-radio-label"><input type="radio" <?= $flow->optimize_for === 'Lead' ? 'checked' : '' ?> value="Lead" name="flow_<?= $fi ?>_optimize_for" class="flow-optimize-for" data-fi="<?= $fi ?>" /> Lead</label>
-                        <label class="ywb-radio-label"><input type="radio" <?= $flow->optimize_for === 'Purchase' ? 'checked' : '' ?> value="Purchase" name="flow_<?= $fi ?>_optimize_for" class="flow-optimize-for" data-fi="<?= $fi ?>" /> Purchase</label>
-                    </div>
+                    <select class="form-select flow-optimize-for" data-fi="<?= $fi ?>" style="max-width:320px">
+                        <?php foreach ($c->conversions->statusNames() as $statusName) { ?>
+                        <option value="<?= htmlspecialchars($statusName, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" <?= $flow->optimize_for === $statusName ? 'selected' : '' ?>><?= htmlspecialchars($statusName) ?></option>
+                        <?php } ?>
+                        <?php if (!in_array($flow->optimize_for, $c->conversions->statusNames(), true)) { ?>
+                        <option value="<?= htmlspecialchars($flow->optimize_for, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" selected><?= htmlspecialchars($flow->optimize_for) ?> (missing from catalog)</option>
+                        <?php } ?>
+                    </select>
                 </div>
                 <?php
                 // ── Win Probability per path ──
@@ -1500,10 +1504,7 @@ $jsGateEnabled = !$isTrafficBack && $c->black->jsBotDetection->enabled;
 
         <div class="flow-thompson-opts" id="flow-thompson-opts-__FI__" style="display:none">
             <div class="form-group-inner"><label class="login2 pull-left pull-left-pro">Optimize for:</label>
-            <div class="ywb-radios">
-                <label class="ywb-radio-label"><input type="radio" checked value="Lead" name="flow___FI___optimize_for" class="flow-optimize-for" data-fi="__FI__" /> Lead</label>
-                <label class="ywb-radio-label"><input type="radio" value="Purchase" name="flow___FI___optimize_for" class="flow-optimize-for" data-fi="__FI__" /> Purchase</label>
-            </div></div>
+            <select class="form-select flow-optimize-for" data-fi="__FI__" style="max-width:320px"></select></div>
             </div></div>
 
         <div class="flow-group flow-paths-group"><span class="flow-group-title">Paths</span>

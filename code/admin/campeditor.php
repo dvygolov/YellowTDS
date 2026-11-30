@@ -149,6 +149,19 @@ function normalize_flow_input(array &$input, array $current, bool $isTrafficBack
         if ($type === 'safe' && safe_flow_runtime_filter_error($flow['filters'] ?? []) !== null) {
             return safe_flow_runtime_filter_error($flow['filters'] ?? []);
         }
+        $catalog = $input['conversions']['statuses'] ?? $current['conversions']['statuses'] ?? [];
+        $statusNames = array_map(
+            static fn($status): string => (string)($status['name'] ?? ''),
+            is_array($catalog) ? $catalog : []
+        );
+        if ($statusNames === []) {
+            $statusNames = ConversionStatus::BUILT_INS;
+        }
+        $optimizeFor = (string)($flow['optimize_for'] ?? 'Lead');
+        if (!in_array($optimizeFor, $statusNames, true)) {
+            return "Flow '{$flow['name']}': optimize_for '{$optimizeFor}' is not in the conversion status catalog.";
+        }
+        $flow['optimize_for'] = $optimizeFor;
         if ($type === 'offer') {
             $pathsError = normalize_offer_paths($flow, $flowIndex, $currentFlows, $isTrafficBack);
             if ($pathsError !== null) {
