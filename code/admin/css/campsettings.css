@@ -148,11 +148,11 @@
 
 
 .flow-nav-item > .campaign-nav-toggle {
-    left: 40px;
+    left: 20px;
 }
 
 .flow-nav-item > a {
-    padding-left: 64px !important;
+    padding-left: 40px !important;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -810,7 +810,7 @@
 .path-nav-item a {
     font-size: 13px !important;
     color: #667a9b !important;
-    padding-left: 82px !important;
+    padding-left: 58px !important;
 }
 
 .path-nav-item a:hover {
@@ -2201,4 +2201,19 @@
 }
 .jquery-modal.modal {
     z-index: 1080;
+}
+
+/* Focus: blue ring instead of the theme red; dark fields keep light text */
+.camp-content .form-group-inner input.form-control:focus,
+.camp-content .form-group-inner textarea.form-control:focus {
+    border-color: #0d6efd;
+    box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.2);
+    outline: none;
+}
+.camp-content .step-modal-box input.form-control:focus,
+.camp-content .step-modal-box textarea.form-control:focus,
+.camp-content input.path-name-input:focus,
+.camp-content input.path-weight:focus {
+    color: #f8fbff;
+    caret-color: #f8fbff;
 }

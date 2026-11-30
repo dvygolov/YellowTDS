@@ -383,11 +383,8 @@ $jsGateEnabled = !$isTrafficBack && $c->black->jsBotDetection->enabled;
                 <?php foreach ($step->redirectUrls as $ri => $ru) { ?>
                     <div class="form-group-inner flow-path-item">
                         <div class="row">
-                            <div class="col-lg-3"><label class="login2 pull-left pull-left-pro">Redirect URL:</label></div>
-                            <div class="col-lg-4"><input type="text" class="form-control flow-step-redirect" value="<?= htmlspecialchars(is_array($ru) ? $ru['url'] : $ru) ?>" placeholder="https://..." /></div>
-                            <div class="col-lg-2 flow-weight-col" style="display:<?= $flow->distribution === 'weighted' ? 'block' : 'none' ?>">
-                                <input type="number" step="1" class="form-control flow-step-weight" value="<?= (int)($ru['weight'] ?? 0) ?>" placeholder="%" style="width:70px" />
-                            </div>
+                            <div class="col-lg-2"><label class="login2 pull-left pull-left-pro">Redirect URL:</label></div>
+                            <div class="col-lg-9"><input type="text" class="form-control flow-step-redirect" value="<?= htmlspecialchars(is_array($ru) ? $ru['url'] : $ru) ?>" placeholder="https://..." /></div>
                             <div class="col-lg-1"><a href="javascript:void(0)" class="btn btn-danger campaign-icon-btn flow-remove-step-item" title="Delete"><i class="bi bi-trash"></i></a></div>
                         </div>
                     </div>
@@ -1481,10 +1478,8 @@ $jsGateEnabled = !$isTrafficBack && $c->black->jsBotDetection->enabled;
 
     <template id="tpl-redirect-row">
         <div class="form-group-inner flow-path-item"><div class="row">
-            <div class="col-lg-3"><label class="login2 pull-left pull-left-pro">Redirect URL:</label></div>
-            <div class="col-lg-4"><input type="text" class="form-control flow-step-redirect" value="" placeholder="https://..." /></div>
-            <div class="col-lg-2 flow-weight-col" style="display:none">
-                <input type="number" step="1" class="form-control flow-step-weight" value="" placeholder="%" style="width:70px" /></div>
+            <div class="col-lg-2"><label class="login2 pull-left pull-left-pro">Redirect URL:</label></div>
+            <div class="col-lg-9"><input type="text" class="form-control flow-step-redirect" value="" placeholder="https://..." /></div>
             <div class="col-lg-1"><a href="javascript:void(0)" class="btn btn-danger campaign-icon-btn flow-remove-step-item" title="Delete"><i class="bi bi-trash"></i></a></div>
         </div></div>
     </template>
@@ -1579,7 +1574,7 @@ $jsGateEnabled = !$isTrafficBack && $c->black->jsBotDetection->enabled;
                 <div class="step-modal-redirect" hidden>
                     <div class="form-group-inner"><div class="row">
                         <div class="col-lg-2"><label class="login2 pull-left pull-left-pro">Redirect URL:</label></div>
-                        <div class="col-lg-8"><input type="text" class="form-control step-modal-url" placeholder="https://..." /></div>
+                        <div class="col-lg-10"><input type="text" class="form-control step-modal-url" placeholder="https://..." /></div>
                     </div></div>
                     <div class="form-group-inner"><div class="row">
                         <div class="col-lg-2"><label class="login2 pull-left pull-left-pro">Redirect type:</label></div>
