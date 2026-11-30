@@ -200,7 +200,6 @@ class BotDetector {
         return false;
       }
       const desc = Object.getOwnPropertyDescriptor(Navigator.prototype, 'webdriver');
-      // ponytail: stealth plugins can also patch Function.prototype.toString to fake "[native code]"; upgrade path is toString checks on several unrelated native functions
       if (desc && desc.get && !/\[native code\]/.test(Function.prototype.toString.call(desc.get))) {
         this.log('webdriver getter is patched, stealth automation!');
         return false;
@@ -262,8 +261,7 @@ class BotDetector {
         this.log('Error.prepareStackTrace is not configurable, stack probe skipped');
       }
 
-      class CdpLeakProbe extends Error {}
-      const nameProbe = new CdpLeakProbe('cdpleak');
+      const nameProbe = new Error('cdpleak');
       Object.defineProperty(nameProbe, 'name', {
         configurable: true,
         get() {
