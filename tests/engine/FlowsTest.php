@@ -515,7 +515,7 @@ class FlowsTest extends TestCase
                         ['action' => 'folder', 'name' => 'land', 'loadtype' => 'direct'],
                     ]],
                     ['name' => 'P2', 'weight' => 10, 'active' => false, 'steps' => [
-                        ['action' => 'error', 'errorcode' => 404],
+                        ['action' => 'redirect', 'url' => 'https://a.com', 'type' => 302],
                     ]],
                 ],
             ]],
@@ -554,6 +554,30 @@ class FlowsTest extends TestCase
         $flow = FlowSettings::fromArray($data);
         $this->assertEquals('thompson', $flow->distribution);
         $this->assertEquals('Purchase', $flow->optimize_for);
+    }
+
+    public function testFlowNormalizationRejectsHttpResponseOutsideTrafficBack(): void
+    {
+        require_once __DIR__ . '/../../code/admin/campeditor.php';
+
+        $input = [
+            'flows' => [[
+                'name' => 'Flow',
+                'type' => 'offer',
+                'paths' => [[
+                    'name' => 'P1',
+                    'weight' => 100,
+                    'active' => true,
+                    'steps' => [['action' => 'error', 'errorcode' => 404]],
+                ]],
+            ]],
+        ];
+
+        $this->assertStringContainsString(
+            'only in the Traffic Back',
+            (string)normalize_flow_input($input, ['flows' => []])
+        );
+        $this->assertNull(normalize_flow_input($input, ['flows' => []], true));
     }
 
     public function testMvtUsesAppendOnlyArrayPositionsForIdsAndCodes(): void

@@ -101,13 +101,18 @@ An offer flow rotates **paths** — explicit named funnels. Each path consists o
 
 - local page from folder (with its load mode and own MVT)
 - external redirect (last step only)
-- HTTP response (last step only)
 
-In the paths list every path has a name, a weight (for weighted), an active toggle, and duplicate/delete buttons. Duplicating copies the whole funnel — the main workflow for testing "same funnel, different landing". Paths and steps are reordered by dragging the handle on the left; when the handle is focused, `↑` and `↓` keys work too. A terminal step (redirect or HTTP response) stays locked in the last position.
+HTTP response as a path step is available only in the system Traffic Back campaign (its Default path returns code 200 on a fresh install). Offer funnels do not need response codes: blocking lives in Safe Flows.
+
+In the paths list every path has a name, an active toggle, a weight (for weighted), and a delete button; duplicating lives in the path editor header. Duplicating copies the whole funnel — the main workflow for testing "same funnel, different landing". Paths and steps are reordered by dragging the handle on the left; when the handle is focused, `↑` and `↓` keys work too. A terminal step (redirect) stays locked in the last position.
+
+Steps are added and edited through a popup: **Add Step** opens a modal with the action and its value (a folder with load mode and MVT, or a redirect URL with its type), and the pencil button on a step row opens the same popup prefilled. While the last step of a path is a redirect, **Add Step** is disabled, and the redirect option is unavailable when editing a non-last step: a terminal action can only be the last step.
 
 Rotation applies to whole paths: a click receives one path and walks it to the end. Steps are not shown in the left menu — only paths are; the step chain is edited on the path page.
 
-![Path editor: step chain and MVT](../assets/screenshots/campaign-path-editor.png)
+![Path editor: step chain with edit buttons](../assets/screenshots/campaign-path-editor.png)
+
+![Add step popup: action, folder, load mode and MVT](../assets/screenshots/campaign-step-popup.png)
 
 When upgrading from the old model, steps with variants are automatically expanded into explicit paths: the cartesian product of variants, with weights multiplied and normalized to 100%. Click history is attached to the new path names; combinations beyond the limit of 64 paths per flow are dropped with a log entry.
 

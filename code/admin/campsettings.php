@@ -245,7 +245,14 @@ $jsGateEnabled = !$isTrafficBack && $c->black->jsBotDetection->enabled;
                     <button type="button" class="reorder-handle path-drag-handle" title="Drag to reorder" aria-label="Reorder <?= htmlspecialchars($path->name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>. Drag or use the arrow keys."><i class="bi bi-grip-vertical" aria-hidden="true"></i></button>
                     <a class="step-list-label path-list-name" href="#sec-path-<?= $fi ?>-<?= $pi ?>"><?= htmlspecialchars($path->name) ?></a>
                     <span class="flow-weight-col path-weight-wrap" style="display:<?= $flow->distribution === 'weighted' ? 'inline-block' : 'none' ?>"><span class="path-weight-label"><?= $path->weight ?></span>%</span>
-                    <span class="path-active-badge flow-system-badge"<?= $path->active ? ' hidden' : '' ?>>Inactive</span>
+                    <label class="campaign-switch path-active-switch" for="path-active-<?= $fi ?>-<?= $pi ?>">
+                        <input type="checkbox" id="path-active-<?= $fi ?>-<?= $pi ?>" class="campaign-switch-input path-active" aria-label="Path active" <?= $path->active ? 'checked' : '' ?> />
+                        <span class="campaign-switch-track" aria-hidden="true">
+                            <span class="campaign-switch-option campaign-switch-option-off">Off</span>
+                            <span class="campaign-switch-option campaign-switch-option-on">On</span>
+                            <span class="campaign-switch-thumb"></span>
+                        </span>
+                    </label>
                     <a href="javascript:void(0)" class="btn btn-danger campaign-icon-btn path-delete" title="Delete"><i class="bi bi-trash"></i></a>
                 </div>
                 <?php } ?>
@@ -268,17 +275,7 @@ $jsGateEnabled = !$isTrafficBack && $c->black->jsBotDetection->enabled;
                     <label class="login2 pull-left pull-left-pro">Weight:</label>
                     <input type="number" step="1" min="0" class="form-control path-weight" value="<?= $path->weight ?>" placeholder="%" style="width:70px" />
                 </div>
-                <div class="col-lg-3">
-                    <label class="campaign-switch" for="path-active-<?= $fi ?>-<?= $pi ?>">
-                        <input type="checkbox" id="path-active-<?= $fi ?>-<?= $pi ?>" class="campaign-switch-input path-active" aria-label="Path active" <?= $path->active ? 'checked' : '' ?> />
-                        <span class="campaign-switch-track" aria-hidden="true">
-                            <span class="campaign-switch-option campaign-switch-option-off">Off</span>
-                            <span class="campaign-switch-option campaign-switch-option-on">On</span>
-                            <span class="campaign-switch-thumb"></span>
-                        </span>
-                    </label>
-                </div>
-                <div class="col-lg-2"><div class="btn-group campaign-icon-group">
+                <div class="col-lg-3"><div class="btn-group campaign-icon-group">
                     <a href="javascript:void(0)" class="btn btn-outline-light path-duplicate" title="Duplicate path"><i class="bi bi-copy"></i></a>
                     <a href="javascript:void(0)" class="btn btn-danger path-delete" title="Delete path"><i class="bi bi-trash"></i></a>
                 </div></div>
@@ -292,93 +289,18 @@ $jsGateEnabled = !$isTrafficBack && $c->black->jsBotDetection->enabled;
                         ? 'HTTP ' . $step->errorCode
                         : ($step->isRedirect() ? (preg_replace('/^www\./', '', (string)(parse_url($step->url, PHP_URL_HOST) ?: 'redirect')) ?: 'redirect') : ($step->folderName !== '' ? $step->folderName : 'empty'));
                 ?>
-                <div class="step-list-row" data-flow-index="<?= $fi ?>" data-path-index="<?= $pi ?>" data-step-index="<?= $si ?>">
+                <div class="step-list-row" data-flow-index="<?= $fi ?>" data-path-index="<?= $pi ?>" data-step-index="<?= $si ?>" data-step="<?= htmlspecialchars(json_encode($step->jsonSerialize(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
                     <button type="button" class="reorder-handle step-drag-handle<?= $step->isTerminal() ? ' is-disabled' : '' ?>" title="<?= $step->isTerminal() ? 'Terminal action must remain the last step' : 'Drag to reorder' ?>" aria-label="Reorder Step <?= $si + 1 ?>. Drag or use the arrow keys."<?= $step->isTerminal() ? ' aria-disabled="true"' : '' ?>><i class="bi bi-grip-vertical" aria-hidden="true"></i></button>
                     <span class="step-list-label">Step <?= $si + 1 ?></span>
                     <span class="step-list-info"><?= htmlspecialchars($stepInfo) ?></span>
+                    <a href="javascript:void(0)" class="btn btn-warning campaign-icon-btn flow-edit-step" title="Edit step"><i class="bi bi-pencil-square"></i></a>
                     <a href="javascript:void(0)" class="btn btn-danger campaign-icon-btn flow-remove-step" title="Delete"><i class="bi bi-trash"></i></a>
                 </div>
                 <?php } ?>
             </div>
             <div style="margin-top:10px;">
-                <a href="javascript:void(0)" class="btn btn-primary campaign-action-btn flow-add-step" data-fi="<?= $fi ?>" data-pi="<?= $pi ?>"><i class="bi bi-plus-circle"></i> Add Step</a>
+                <a href="javascript:void(0)" class="btn btn-primary campaign-action-btn flow-add-step" data-fi="<?= $fi ?>" data-pi="<?= $pi ?>"<?= ($path->steps !== [] && $path->steps[count($path->steps) - 1]->isTerminal()) ? ' style="pointer-events:none;opacity:0.5" aria-disabled="true"' : '' ?>><i class="bi bi-plus-circle"></i> Add Step</a>
             </div>
-            </div>
-            <div class="path-steps-container">
-                <?php foreach ($path->steps as $si => $step) { $isLast = ($si === count($path->steps) - 1); ?>
-                <div id="sec-step-<?= $fi ?>-<?= $pi ?>-<?= $si ?>" class="step-card step-section" data-flow-index="<?= $fi ?>" data-path-index="<?= $pi ?>" data-step-index="<?= $si ?>" data-flow-type="offer">
-                <div class="flow-group">
-                <span class="flow-group-title">Step <?= $si + 1 ?> action</span>
-                <div class="form-group-inner">
-                    <div class="ywb-radios">
-                        <label class="ywb-radio-label">
-                            <input type="radio" <?= ($step->action === 'folder' || !$isLast) ? 'checked' : '' ?> value="folder" name="flow_<?= $fi ?>_path_<?= $pi ?>_step_<?= $si ?>_action" class="flow-step-action" data-fi="<?= $fi ?>" data-pi="<?= $pi ?>" data-si="<?= $si ?>" <?= !$isLast ? 'disabled' : '' ?> /> Local page from folder
-                        </label>
-                        <label class="ywb-radio-label">
-                            <input type="radio" <?= ($step->action === 'redirect' && $isLast) ? 'checked' : '' ?> value="redirect" name="flow_<?= $fi ?>_path_<?= $pi ?>_step_<?= $si ?>_action" class="flow-step-action" data-fi="<?= $fi ?>" data-pi="<?= $pi ?>" data-si="<?= $si ?>" <?= !$isLast ? 'disabled' : '' ?> /> External redirect
-                        </label>
-                        <label class="ywb-radio-label">
-                            <input type="radio" <?= ($step->action === 'error' && $isLast) ? 'checked' : '' ?> value="error" name="flow_<?= $fi ?>_path_<?= $pi ?>_step_<?= $si ?>_action" class="flow-step-action" data-fi="<?= $fi ?>" data-pi="<?= $pi ?>" data-si="<?= $si ?>" <?= !$isLast ? 'disabled' : '' ?> /> HTTP response
-                        </label>
-                    </div>
-                    <?php if (!$isLast) { ?>
-                    <p class="step-action-hint" style="font-size:12px;margin-top:6px;">Only the last step can use a redirect or HTTP response.</p>
-                    <?php } ?>
-                </div>
-                </div>
-                <div class="flow-step-folders" style="display:<?= $step->action === 'folder' ? 'block' : 'none' ?>">
-                <div class="flow-group">
-                <span class="flow-group-title">Local page</span>
-                    <div class="flow-step-folder-items">
-                    <?php if ($step->action === 'folder') {
-                        $mvtJson = json_encode($step->mvt, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-                    ?>
-                        <div class="form-group-inner flow-path-item" data-mvt="<?= htmlspecialchars($mvtJson ?: '{}', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
-                            <div class="row">
-                                <div class="col-lg-3"><label class="login2 pull-left pull-left-pro">Folder:</label></div>
-                                <div class="col-lg-3"><input type="text" class="form-control folder-value-input flow-step-folder" value="<?= htmlspecialchars($step->folderName) ?>" placeholder="folder1" readonly tabindex="-1" /></div>
-                                <div class="col-lg-3"><div class="btn-group campaign-icon-group"><a href="javascript:void(0)" class="btn btn-outline-secondary load-mode-btn flow-step-mode" data-mode="<?= htmlspecialchars($step->loadType) ?>" data-modes="base,direct" title="Loading mode"><i class="bi <?= $step->loadType === 'direct' ? 'bi-hdd-network' : 'bi-house-door' ?>"></i></a><a href="javascript:void(0)" class="btn btn-warning flow-edit-folder" title="Edit files"><i class="bi bi-pencil-square"></i></a></div></div>
-                            </div>
-                            <div class="flow-mvt-panel"></div>
-                        </div>
-                    <?php } ?>
-                    </div>
-                    <a href="javascript:void(0)" class="btn btn-primary campaign-action-btn flow-step-add-existing" data-fi="<?= $fi ?>" data-pi="<?= $pi ?>" data-si="<?= $si ?>"><i class="bi bi-folder-symlink"></i> Choose page</a>
-                    <a href="javascript:void(0)" class="btn btn-info campaign-action-btn flow-step-upload-zip" data-fi="<?= $fi ?>" data-pi="<?= $pi ?>" data-si="<?= $si ?>" data-folder-type="landing"><i class="bi bi-upload"></i> Upload ZIP</a>
-                </div>
-                </div>
-                <div class="flow-step-redirects" style="display:<?= $step->action === 'redirect' ? 'block' : 'none' ?>">
-                <div class="flow-group">
-                <span class="flow-group-title">External redirect</span>
-                    <div class="flow-step-redirect-items">
-                        <div class="form-group-inner flow-path-item"><div class="row">
-                            <div class="col-lg-3"><label class="login2 pull-left pull-left-pro">Redirect URL:</label></div>
-                            <div class="col-lg-6"><input type="text" class="form-control flow-step-redirect" value="<?= htmlspecialchars($step->url) ?>" placeholder="https://..." /></div>
-                        </div></div>
-                    </div>
-                    <div class="form-group-inner" style="margin-top:10px"><div class="row">
-                        <div class="col-lg-3"><label class="login2 pull-left pull-left-pro">Redirect type:</label></div>
-                        <div class="col-lg-3">
-                            <select class="form-select flow-step-redirect-type" data-fi="<?= $fi ?>" data-pi="<?= $pi ?>" data-si="<?= $si ?>">
-                                <?php foreach ([301,302,303,307] as $rt) { ?>
-                                <option value="<?= $rt ?>" <?= $step->redirectType === $rt ? 'selected' : '' ?>><?= $rt ?></option>
-                                <?php } ?>
-                            </select>
-                        </div>
-                    </div></div>
-                </div>
-                </div>
-                <div class="flow-step-error" style="display:<?= $step->action === 'error' ? 'block' : 'none' ?>">
-                <div class="flow-group">
-                <span class="flow-group-title">HTTP response</span>
-                    <div class="form-group-inner"><div class="row">
-                        <div class="col-lg-3"><label class="login2 pull-left pull-left-pro">HTTP code:</label></div>
-                        <div class="col-lg-3"><input type="number" min="100" max="599" step="1" class="form-control flow-step-error-code" value="<?= $step->errorCode ?>" required /></div>
-                    </div></div>
-                </div>
-                </div>
-                </div>
-                <?php } ?>
             </div>
             </section>
             <?php } ?>
@@ -1615,17 +1537,7 @@ $jsGateEnabled = !$isTrafficBack && $c->black->jsBotDetection->enabled;
                 <label class="login2 pull-left pull-left-pro">Weight:</label>
                 <input type="number" step="1" min="0" class="form-control path-weight" value="100" placeholder="%" style="width:70px" />
             </div>
-            <div class="col-lg-3">
-                <label class="campaign-switch" for="path-active-__FI__-__PI__">
-                    <input type="checkbox" id="path-active-__FI__-__PI__" class="campaign-switch-input path-active" aria-label="Path active" checked />
-                    <span class="campaign-switch-track" aria-hidden="true">
-                        <span class="campaign-switch-option campaign-switch-option-off">Off</span>
-                        <span class="campaign-switch-option campaign-switch-option-on">On</span>
-                        <span class="campaign-switch-thumb"></span>
-                    </span>
-                </label>
-            </div>
-            <div class="col-lg-2"><div class="btn-group campaign-icon-group">
+            <div class="col-lg-3"><div class="btn-group campaign-icon-group">
                 <a href="javascript:void(0)" class="btn btn-outline-light path-duplicate" title="Duplicate path"><i class="bi bi-copy"></i></a>
                 <a href="javascript:void(0)" class="btn btn-danger path-delete" title="Delete path"><i class="bi bi-trash"></i></a>
             </div></div>
@@ -1637,49 +1549,53 @@ $jsGateEnabled = !$isTrafficBack && $c->black->jsBotDetection->enabled;
             <a href="javascript:void(0)" class="btn btn-primary campaign-action-btn flow-add-step" data-fi="__FI__" data-pi="__PI__"><i class="bi bi-plus-circle"></i> Add Step</a>
         </div>
         </div>
-        <div class="path-steps-container"></div>
         </section>
     </template>
 
-    <template id="tpl-offer-step-card">
-        <div id="sec-step-__FI__-__PI__-__SI__" class="step-card step-section" data-flow-index="__FI__" data-path-index="__PI__" data-step-index="__SI__" data-flow-type="offer">
-        <div class="flow-group"><span class="flow-group-title">Step __STEPNUM__ action</span>
-        <div class="form-group-inner">
-            <div class="ywb-radios">
-                <label class="ywb-radio-label"><input type="radio" checked value="folder" name="flow___FI___path___PI___step___SI___action" class="flow-step-action" data-fi="__FI__" data-pi="__PI__" data-si="__SI__" /> Local page from folder</label>
-                <label class="ywb-radio-label"><input type="radio" value="redirect" name="flow___FI___path___PI___step___SI___action" class="flow-step-action" data-fi="__FI__" data-pi="__PI__" data-si="__SI__" /> External redirect</label>
-                <label class="ywb-radio-label"><input type="radio" value="error" name="flow___FI___path___PI___step___SI___action" class="flow-step-action" data-fi="__FI__" data-pi="__PI__" data-si="__SI__" /> HTTP response</label>
+    <template id="tpl-step-modal">
+        <div class="step-modal-overlay" style="display:none">
+            <div class="step-modal-box">
+                <h4 class="step-modal-title">Step</h4>
+                <div class="flow-group"><span class="flow-group-title">Action</span>
+                    <div class="ywb-radios">
+                        <label class="ywb-radio-label"><input type="radio" value="folder" name="step-modal-action" class="step-modal-action" checked /> Local page from folder</label>
+                        <label class="ywb-radio-label"><input type="radio" value="redirect" name="step-modal-action" class="step-modal-action" /> External redirect</label>
+                        <label class="ywb-radio-label step-modal-error-option" hidden><input type="radio" value="error" name="step-modal-action" class="step-modal-action" /> HTTP response</label>
+                    </div>
+                    <p class="step-modal-hint" style="font-size:12px;margin-top:6px" hidden>Only the last step of a path can be a redirect.</p>
+                </div>
+                <div class="step-modal-folder">
+                    <div class="form-group-inner"><div class="row">
+                        <div class="col-lg-2"><label class="login2 pull-left pull-left-pro">Folder:</label></div>
+                        <div class="col-lg-5"><select class="form-select step-modal-folder-select"></select></div>
+                        <div class="col-lg-2"><a href="javascript:void(0)" class="btn btn-outline-secondary load-mode-btn step-modal-mode" data-mode="base" data-modes="base,direct" title="Loading mode"><i class="bi bi-house-door"></i></a></div>
+                        <div class="col-lg-3"><a href="javascript:void(0)" class="btn btn-info campaign-action-btn step-modal-upload"><i class="bi bi-upload"></i> Upload ZIP</a></div>
+                    </div></div>
+                    <div class="flow-mvt-panel step-modal-mvt"></div>
+                </div>
+                <div class="step-modal-redirect" hidden>
+                    <div class="form-group-inner"><div class="row">
+                        <div class="col-lg-2"><label class="login2 pull-left pull-left-pro">Redirect URL:</label></div>
+                        <div class="col-lg-8"><input type="text" class="form-control step-modal-url" placeholder="https://..." /></div>
+                    </div></div>
+                    <div class="form-group-inner"><div class="row">
+                        <div class="col-lg-2"><label class="login2 pull-left pull-left-pro">Redirect type:</label></div>
+                        <div class="col-lg-3"><select class="form-select step-modal-redirect-type">
+                            <option value="301">301</option><option value="302" selected>302</option><option value="303">303</option><option value="307">307</option>
+                        </select></div>
+                    </div></div>
+                </div>
+                <div class="step-modal-error" hidden>
+                    <div class="form-group-inner"><div class="row">
+                        <div class="col-lg-2"><label class="login2 pull-left pull-left-pro">HTTP code:</label></div>
+                        <div class="col-lg-3"><input type="number" min="100" max="599" step="1" class="form-control step-modal-code" value="200" /></div>
+                    </div></div>
+                </div>
+                <div class="step-modal-buttons">
+                    <a href="javascript:void(0)" class="btn btn-outline-light step-modal-cancel">Cancel</a>
+                    <a href="javascript:void(0)" class="btn btn-primary step-modal-save">Save step</a>
+                </div>
             </div>
-            <p class="step-action-hint" style="font-size:12px;margin-top:6px;display:none">Only the last step can use a redirect or HTTP response.</p>
-        </div></div>
-        <div class="flow-step-folders" style="display:block">
-        <div class="flow-group"><span class="flow-group-title">Local page</span>
-            <div class="flow-step-folder-items"></div>
-            <a href="javascript:void(0)" class="btn btn-primary campaign-action-btn flow-step-add-existing" data-fi="__FI__" data-pi="__PI__" data-si="__SI__"><i class="bi bi-folder-symlink"></i> Choose page</a>
-            <a href="javascript:void(0)" class="btn btn-info campaign-action-btn flow-step-upload-zip" data-fi="__FI__" data-pi="__PI__" data-si="__SI__" data-folder-type="landing"><i class="bi bi-upload"></i> Upload ZIP</a>
-        </div></div>
-        <div class="flow-step-redirects" style="display:none">
-        <div class="flow-group"><span class="flow-group-title">External redirect</span>
-            <div class="flow-step-redirect-items">
-                <div class="form-group-inner flow-path-item"><div class="row">
-                    <div class="col-lg-3"><label class="login2 pull-left pull-left-pro">Redirect URL:</label></div>
-                    <div class="col-lg-6"><input type="text" class="form-control flow-step-redirect" value="" placeholder="https://..." /></div>
-                </div></div>
-            </div>
-            <div class="form-group-inner" style="margin-top:10px"><div class="row">
-                <div class="col-lg-3"><label class="login2 pull-left pull-left-pro">Redirect type:</label></div>
-                <div class="col-lg-3"><select class="form-select flow-step-redirect-type" data-fi="__FI__" data-pi="__PI__" data-si="__SI__">
-                    <option value="301">301</option><option value="302" selected>302</option><option value="303">303</option><option value="307">307</option>
-                </select></div>
-            </div></div>
-        </div></div>
-        <div class="flow-step-error" style="display:none">
-        <div class="flow-group"><span class="flow-group-title">HTTP response</span>
-            <div class="form-group-inner"><div class="row">
-                <div class="col-lg-3"><label class="login2 pull-left pull-left-pro">HTTP code:</label></div>
-                <div class="col-lg-3"><input type="number" min="100" max="599" step="1" class="form-control flow-step-error-code" value="200" required /></div>
-            </div></div>
-        </div></div>
         </div>
     </template>
 

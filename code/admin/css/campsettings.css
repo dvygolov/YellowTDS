@@ -2123,3 +2123,38 @@
 .step-card .flow-group {
     margin-bottom: 8px;
 }
+
+/* ── Step editor modal (add/edit path step) ── */
+.step-modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(4, 10, 24, 0.72);
+    z-index: 1060;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.step-modal-box {
+    width: min(760px, 94vw);
+    max-height: 88vh;
+    overflow: auto;
+    background: #0d1830;
+    border: 1px solid #2a3f6a;
+    border-radius: 10px;
+    padding: 18px 20px;
+}
+.step-modal-title {
+    margin: 0 0 12px;
+    color: #f8fbff;
+}
+.step-modal-buttons {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    margin-top: 14px;
+}
+.path-active-switch {
+    margin: 0 8px;
+    transform: scale(0.85);
+    transform-origin: left center;
+}

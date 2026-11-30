@@ -2,18 +2,35 @@ import { getFlowDist, redistributeWeights, redistributeWeightsAfterDelete } from
 import {
     buildFolderRow, buildRedirectRow, buildCurlRow, buildErrorRow,
     buildFlowSection, buildStepSection, buildStepListRow, buildPathListRow, buildPathSection,
-    getPathSection, getStepSection, renumberSteps, renumberPaths,
+    getPathSection, renumberSteps, renumberPaths,
     updateStepListInfo, updateStepControls, updatePathListRow
 } from 'flows/templates';
 import { openFolderPicker } from 'flows/folder-picker';
 import { handleZipUpload } from 'flows/zip-upload';
 import { initializeStepSortable, initializePathSortable } from 'flows/reordering';
+import { openStepModal } from 'flows/step-modal';
 
 // ── State ──
 var flowCounter = 0;
 
 export function initFlowCounter() {
     flowCounter = document.querySelectorAll('.flow-list-row').length;
+}
+
+// ── Apply terminal rules to every rendered path on page load ──
+export function initPathControls() {
+    document.querySelectorAll('.path-section').forEach(function (sec) {
+        updateStepControls(sec.dataset.flowIndex, sec.dataset.pathIndex);
+        updateAllStepListInfoSafe(sec.dataset.flowIndex, sec.dataset.pathIndex);
+    });
+}
+
+function updateAllStepListInfoSafe(fi, pi) {
+    var list = document.getElementById('steps-list-' + fi + '-' + pi);
+    if (!list) return;
+    list.querySelectorAll('.step-list-row').forEach(function (row, idx) {
+        updateStepListInfo(fi, pi, idx);
+    });
 }
 
 function getFlowName(fi) {
@@ -37,10 +54,10 @@ function uniquePathName(fi, base) {
 // CHANGE handlers
 // ═══════════════════════════════════════════
 
-// ── Toggle step action blocks ──
+// ── Safe Flow action radios ──
 export function handleStepActionChange(e) {
     var sec = e.target.closest('.step-section');
-    if (!sec) return;
+    if (!sec || sec.dataset.flowType !== 'safe') return;
     var folders = sec.querySelector('.flow-step-folders');
     var redirects = sec.querySelector('.flow-step-redirects');
     var error = sec.querySelector('.flow-step-error');
@@ -49,10 +66,6 @@ export function handleStepActionChange(e) {
     if (redirects) redirects.style.display = e.target.value === 'redirect' ? 'block' : 'none';
     if (error) error.style.display = e.target.value === 'error' ? 'block' : 'none';
     if (curls) curls.style.display = e.target.value === 'curl' ? 'block' : 'none';
-    if (sec.dataset.flowType === 'offer') {
-        updateStepListInfo(sec.dataset.flowIndex, sec.dataset.pathIndex, sec.dataset.stepIndex);
-        updateStepControls(sec.dataset.flowIndex, sec.dataset.pathIndex);
-    }
 }
 
 // ── Toggle flow-level distribution (thompson opts + path weight cols) ──
@@ -72,7 +85,7 @@ export function handleDistChange(e) {
     });
 }
 
-// ── Path name / weight / active edits ──
+// ── Path name / weight edits ──
 export function handlePathNameInput(e) {
     var sec = e.target.closest('.path-section');
     if (!sec) return;
@@ -80,12 +93,6 @@ export function handlePathNameInput(e) {
 }
 
 export function handlePathWeightInput(e) {
-    var sec = e.target.closest('.path-section');
-    if (!sec) return;
-    updatePathListRow(sec.dataset.flowIndex, sec.dataset.pathIndex);
-}
-
-export function handlePathActiveChange(e) {
     var sec = e.target.closest('.path-section');
     if (!sec) return;
     updatePathListRow(sec.dataset.flowIndex, sec.dataset.pathIndex);
@@ -102,7 +109,7 @@ export function handleRemoveStepItem(e) {
     var item = removeBtn.closest('.flow-path-item');
     if (!item) return;
     var stepSec = item.closest('.step-section');
-    if (!stepSec || stepSec.dataset.flowType === 'offer') return;
+    if (!stepSec || stepSec.dataset.flowType !== 'safe') return;
     var landingInput = item.querySelector('.flow-step-folder');
     if (landingInput && !window.confirm('Delete landing "' + landingInput.value + '"?')) return;
     var fi = stepSec.dataset.flowIndex;
@@ -116,31 +123,24 @@ export function handleRemoveStepItem(e) {
     }
 }
 
-// ── Choose local page(s): offer = single page per step, safe = many ──
+// ── Choose local safe pages (Safe Flows) ──
 export function handleStepAddExisting(e) {
     var btn = e.target.closest('.flow-step-add-existing');
     if (!btn) return;
     var stepSec = btn.closest('.step-section');
-    if (!stepSec) return;
+    if (!stepSec || stepSec.dataset.flowType !== 'safe') return;
     var fi = stepSec.dataset.flowIndex;
     var container = stepSec.querySelector('.flow-step-folder-items');
-    var isOffer = stepSec.dataset.flowType === 'offer';
-    var showWeight = !isOffer && getFlowDist(fi) === 'weighted';
+    var showWeight = getFlowDist(fi) === 'weighted';
 
     btn.disabled = true;
-    fetch('listfolders.php' + (stepSec.dataset.flowType === 'safe' ? '?type=white' : '')).then(function (r) { return r.json(); }).then(function (data) {
+    fetch('listfolders.php?type=white').then(function (r) { return r.json(); }).then(function (data) {
         btn.disabled = false;
         if (data.error) { alert(data.result); return; }
         if (!data.folders.length) { alert('No folders found. Upload a ZIP first.'); return; }
 
         openFolderPicker(data.folders).then(function (choices) {
             if (!choices || !choices.length) return;
-            if (isOffer) {
-                container.innerHTML = '';
-                container.appendChild(buildFolderRow(choices[0], false, {}, 'offer'));
-                updateStepListInfo(fi, stepSec.dataset.pathIndex, stepSec.dataset.stepIndex);
-                return;
-            }
             choices.forEach(function (folder) {
                 container.appendChild(buildFolderRow(folder, showWeight, {}, 'safe'));
             });
@@ -151,10 +151,12 @@ export function handleStepAddExisting(e) {
     }).catch(function (err) { btn.disabled = false; alert('Error: ' + err); });
 }
 
-// ── Upload ZIP into a step ──
+// ── Upload ZIP into a Safe Flow action ──
 export function handleStepUploadZip(e) {
     var btn = e.target.closest('.flow-step-upload-zip');
     if (!btn) return;
+    var stepSec = btn.closest('.step-section');
+    if (!stepSec || stepSec.dataset.flowType !== 'safe') return;
     handleZipUpload(btn);
 }
 
@@ -163,20 +165,13 @@ export function handleStepAddRedirect(e) {
     var btn = e.target.closest('.flow-step-add-redirect');
     if (!btn) return;
     var stepSec = btn.closest('.step-section');
-    if (!stepSec || stepSec.dataset.flowType === 'offer') return;
+    if (!stepSec || stepSec.dataset.flowType !== 'safe') return;
     var container = stepSec.querySelector('.flow-step-redirect-items');
     var showWeight = getFlowDist(stepSec.dataset.flowIndex) === 'weighted';
     container.appendChild(buildRedirectRow(showWeight));
     if (showWeight) {
         redistributeWeights(container.querySelectorAll('.flow-step-weight'));
     }
-}
-
-// ── Update chain slug when a step value changes ──
-export function handleRedirectUrlChange(e) {
-    var stepSec = e.target.closest('.step-section');
-    if (!stepSec || stepSec.dataset.flowType !== 'offer') return;
-    updateStepListInfo(stepSec.dataset.flowIndex, stepSec.dataset.pathIndex, stepSec.dataset.stepIndex);
 }
 
 // ── Edit folder files ──
@@ -198,20 +193,20 @@ export function handleEditFolder(e) {
     }
 }
 
-// ── Add step to a path ──
+// ── Add step: popup with action + value ──
 export function handleAddStep(e) {
     var btn = e.target.closest('.flow-add-step');
     if (!btn) return;
-    var fi = btn.dataset.fi;
-    var pi = btn.dataset.pi;
-    var pathSec = getPathSection(fi, pi);
-    var listContainer = document.getElementById('steps-list-' + fi + '-' + pi);
-    if (!pathSec || !listContainer) return;
-    var si = listContainer.querySelectorAll('.step-list-row').length;
+    openStepModal(btn.dataset.fi, btn.dataset.pi, null);
+}
 
-    listContainer.appendChild(buildStepListRow(fi, pi, si));
-    pathSec.querySelector('.path-steps-container').appendChild(buildStepSection(fi, si, getFlowName(fi), 'offer', pi));
-    renumberSteps(fi, pi);
+// ── Edit step: same popup prefilled ──
+export function handleEditStep(e) {
+    var btn = e.target.closest('.flow-edit-step');
+    if (!btn) return;
+    var row = btn.closest('.step-list-row');
+    if (!row) return;
+    openStepModal(row.dataset.flowIndex, row.dataset.pathIndex, row.dataset.stepIndex);
 }
 
 // ── Remove step from a path ──
@@ -222,10 +217,6 @@ export function handleRemoveStep(e) {
     if (!listRow) return;
     var fi = listRow.dataset.flowIndex;
     var pi = listRow.dataset.pathIndex;
-    var si = listRow.dataset.stepIndex;
-
-    var stepSec = getStepSection(fi, pi, si);
-    if (stepSec) stepSec.remove();
     listRow.remove();
     renumberSteps(fi, pi);
 }
@@ -235,10 +226,10 @@ export function handleAddPath(e) {
     var btn = e.target.closest('.flow-add-path');
     if (!btn) return;
     var fi = btn.dataset.fi;
-    createPath(fi, uniquePathName(fi, 'Path ' + (document.querySelectorAll('.path-section[data-flow-index="' + fi + '"]').length + 1)));
+    createPath(fi, uniquePathName(fi, 'Path ' + (document.querySelectorAll('.path-section[data-flow-index="' + fi + '"]').length + 1)), null, true);
 }
 
-export function createPath(fi, pathName, sourceSec) {
+export function createPath(fi, pathName, sourceSec, openEditor) {
     var list = document.getElementById('paths-list-' + fi);
     var flowSec = document.getElementById('sec-flow-' + fi);
     if (!list || !flowSec) return null;
@@ -255,19 +246,12 @@ export function createPath(fi, pathName, sourceSec) {
     }
     sec.id = 'sec-path-' + fi + '-' + pi;
     sec.dataset.pathIndex = pi;
-    var active = sec.querySelector('.path-active');
-    if (active) {
-        active.id = 'path-active-' + fi + '-' + pi;
-        var label = active.closest('label');
-        if (label) label.setAttribute('for', active.id);
-    }
     var stepsList = sec.querySelector('.steps-list');
     if (stepsList) stepsList.id = 'steps-list-' + fi + '-' + pi;
     sec.querySelectorAll('[data-pi]').forEach(function (el) { el.dataset.pi = pi; });
     var title = sec.querySelector('.path-title-name');
     if (title) title.textContent = pathName;
 
-    // Insert section after the last path section of this flow.
     var boundary = flowSec.nextElementSibling;
     while (boundary && boundary.classList.contains('path-section') && boundary.dataset.flowIndex === String(fi)) {
         boundary = boundary.nextElementSibling;
@@ -276,7 +260,11 @@ export function createPath(fi, pathName, sourceSec) {
 
     var weightInp = sec.querySelector('.path-weight');
     var weight = weightInp ? (parseInt(weightInp.value, 10) || 0) : 0;
-    var isActive = active ? active.checked : true;
+    var sourceRow = sourceSec
+        ? document.querySelector('.path-list-row[data-flow-index="' + fi + '"][data-path-index="' + sourceSec.dataset.pathIndex + '"]')
+        : null;
+    var sourceActive = sourceRow ? sourceRow.querySelector('.path-active') : null;
+    var isActive = sourceActive ? sourceActive.checked : true;
     list.appendChild(buildPathListRow(fi, pi, pathName, weight, isActive, showWeight));
 
     var nav = document.createElement('li');
@@ -295,13 +283,10 @@ export function createPath(fi, pathName, sourceSec) {
         if (flowNav) flowNav.insertAdjacentElement('afterend', nav);
     }
 
-    if (!sourceSec) {
-        stepsList.appendChild(buildStepListRow(fi, pi, 0));
-        sec.querySelector('.path-steps-container').appendChild(buildStepSection(fi, 0, getFlowName(fi), 'offer', pi));
-    }
     renumberSteps(fi, pi);
     initializeStepSortable(fi, pi);
     if (window.refreshCampaignNavTree) window.refreshCampaignNavTree();
+    if (openEditor) openStepModal(fi, pi, null);
     return sec;
 }
 
@@ -314,7 +299,7 @@ export function handleDuplicatePath(e) {
     var fi = sec.dataset.flowIndex;
     var nameInp = sec.querySelector('.path-name-input');
     var base = nameInp ? nameInp.value : 'Path';
-    var copy = createPath(fi, uniquePathName(fi, base + ' copy'), sec);
+    var copy = createPath(fi, uniquePathName(fi, base + ' copy'), sec, false);
     if (copy && window.showSection) window.showSection(copy.id);
 }
 
@@ -368,7 +353,7 @@ export function handleStepAddCurl(e) {
     if (!btn) return;
     var stepSec = btn.closest('.step-section');
     var container = stepSec?.querySelector('.flow-step-curl-items');
-    if (!stepSec || !container || stepSec.dataset.flowType === 'offer') return;
+    if (!stepSec || !container || stepSec.dataset.flowType !== 'safe') return;
     container.appendChild(buildCurlRow());
 }
 
@@ -377,7 +362,7 @@ export function handleStepAddError(e) {
     if (!btn) return;
     var stepSec = btn.closest('.step-section');
     var container = stepSec?.querySelector('.flow-step-error-items');
-    if (!stepSec || !container || stepSec.dataset.flowType === 'offer') return;
+    if (!stepSec || !container || stepSec.dataset.flowType !== 'safe') return;
     container.appendChild(buildErrorRow());
 }
 
@@ -471,7 +456,7 @@ export function handleAddFlow(flowType = 'offer') {
         var stepFrag = buildStepSection(fi, 0, flowName, 'safe');
         document.getElementById('sec-flow-' + fi).appendChild(stepFrag);
     } else {
-        createPath(fi, 'Path 1');
+        createPath(fi, 'Path 1', null, false);
         initializePathSortable(fi);
     }
 

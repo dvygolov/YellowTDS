@@ -1,5 +1,3 @@
-import { collectMvt } from 'flows/mvt';
-
 // ── Safe Flow step: one terminal action with variants ──
 function collectSafeStepData(stepSec) {
     var action = 'folder';
@@ -71,36 +69,28 @@ function collectSafeStepData(stepSec) {
     };
 }
 
-// ── Offer path step: one concrete action, no variants ──
-function collectOfferStepData(stepSec) {
-    var action = 'folder';
-    var radio = stepSec.querySelector('input.flow-step-action:checked');
-    if (radio) action = radio.value;
-
-    if (action === 'folder') {
-        var inp = stepSec.querySelector('.flow-step-folder');
-        var item = inp ? inp.closest('.flow-path-item') : null;
-        var modeBtn = item ? item.querySelector('.flow-step-mode') : null;
+// ── Offer path step: stored as JSON in the chain row's data-step ──
+function collectOfferStepData(row) {
+    var step = {};
+    try { step = JSON.parse(row.dataset.step || '{}'); } catch (e) {}
+    if (step.action === 'folder') {
         return {
             action: 'folder',
-            name: inp ? inp.value.trim() : '',
-            loadtype: modeBtn ? modeBtn.dataset.mode || 'base' : 'base',
-            mvt: item ? collectMvt(item) : { enabled: false, tests: [] }
+            name: String(step.name || '').trim(),
+            loadtype: step.loadtype === 'direct' ? 'direct' : 'base',
+            mvt: step.mvt && typeof step.mvt === 'object' ? step.mvt : { enabled: false, tests: [] }
         };
     }
-    if (action === 'redirect') {
-        var urlInp = stepSec.querySelector('.flow-step-redirect');
-        var rtSel = stepSec.querySelector('select.flow-step-redirect-type');
+    if (step.action === 'redirect') {
         return {
             action: 'redirect',
-            url: urlInp ? urlInp.value.trim() : '',
-            type: rtSel ? parseInt(rtSel.value, 10) || 302 : 302
+            url: String(step.url || '').trim(),
+            type: parseInt(step.type, 10) || 302
         };
     }
-    var codeInp = stepSec.querySelector('.flow-step-error-code');
     return {
         action: 'error',
-        errorcode: codeInp ? parseInt(codeInp.value, 10) || 200 : 200
+        errorcode: parseInt(step.errorcode, 10) || 200
     };
 }
 
@@ -156,12 +146,14 @@ export function collectFlowsData() {
         } else {
             var paths = [];
             document.querySelectorAll('.path-section[data-flow-index="' + fi + '"]').forEach(function (pathSec) {
+                var pi = pathSec.dataset.pathIndex;
                 var pathSteps = [];
-                pathSec.querySelectorAll('.step-section').forEach(function (stepSec) {
-                    pathSteps.push(collectOfferStepData(stepSec));
+                pathSec.querySelectorAll('.steps-list .step-list-row').forEach(function (row) {
+                    pathSteps.push(collectOfferStepData(row));
                 });
                 var weightInp = pathSec.querySelector('.path-weight');
-                var activeInp = pathSec.querySelector('.path-active');
+                var listRow = document.querySelector('.path-list-row[data-flow-index="' + fi + '"][data-path-index="' + pi + '"]');
+                var activeInp = listRow ? listRow.querySelector('.path-active') : null;
                 paths.push({
                     name: (pathSec.querySelector('.path-name-input').value || '').trim(),
                     weight: parseInt(weightInp ? weightInp.value : 0, 10) || 0,

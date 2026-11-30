@@ -12,6 +12,7 @@ import {
     handleStepAddError,
     handleEditFolder,
     handleAddStep,
+    handleEditStep,
     handleRemoveStep,
     handleDeleteFlow,
     handleAddFlow,
@@ -20,8 +21,7 @@ import {
     handleRemovePath,
     handlePathNameInput,
     handlePathWeightInput,
-    handlePathActiveChange,
-    handleRedirectUrlChange
+    initPathControls
 } from 'flows/handlers';
 import { initializeFlowReordering } from 'flows/reordering';
 import { initializeJsGateToggle } from 'flows/gate';
@@ -41,6 +41,7 @@ var clickSelectors = [
     { sel: '.flow-step-add-redirect', fn: handleStepAddRedirect },
     { sel: '.flow-edit-folder', fn: handleEditFolder },
     { sel: '.flow-add-step', fn: handleAddStep },
+    { sel: '.flow-edit-step', fn: handleEditStep },
     { sel: '.flow-remove-step', fn: handleRemoveStep },
     { sel: '.flow-add-path', fn: handleAddPath },
     { sel: '.path-duplicate', fn: handleDuplicatePath },
@@ -50,8 +51,7 @@ var clickSelectors = [
 
 var changeSelectors = [
     { sel: '.flow-step-action', fn: handleStepActionChange },
-    { sel: '.flow-dist', fn: handleDistChange },
-    { sel: '.path-active', fn: handlePathActiveChange }
+    { sel: '.flow-dist', fn: handleDistChange }
 ];
 
 // ── Single delegated click listener ──
@@ -76,13 +76,8 @@ document.addEventListener('change', function (e) {
     }
 });
 
-// ── Delegated input listener (slugs and path metadata) ──
+// ── Delegated input listener (path metadata) ──
 document.addEventListener('input', function (e) {
-    if (e.target.classList.contains('flow-step-redirect')
-        || e.target.classList.contains('flow-step-error-code')) {
-        handleRedirectUrlChange(e);
-        return;
-    }
     if (e.target.classList.contains('path-name-input')) {
         handlePathNameInput(e);
         return;
@@ -97,6 +92,7 @@ initFlowCounter();
 initializeFlowReordering();
 initializeMvtPanels();
 initializeJsGateToggle();
+initPathControls();
 
 // ── Add Flow button ──
 var addFlowBtn = document.getElementById('add-flow-btn');

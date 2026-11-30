@@ -67,7 +67,7 @@ switch ($action) {
         if ($postbackError !== null) {
             return send_camp_result($postbackError, true);
         }
-        $flowError = normalize_flow_input($input, $s);
+        $flowError = normalize_flow_input($input, $s, (int)$campId === Db::TRAFFIC_BACK_CAMPAIGN_ID);
         if ($flowError !== null) {
             return send_camp_result($flowError, true);
         }
@@ -126,7 +126,7 @@ function send_camp_result($msg,$error=false): void
     echo $json;
 }
 
-function normalize_flow_input(array &$input, array $current): ?string
+function normalize_flow_input(array &$input, array $current, bool $isTrafficBack = false): ?string
 {
     if (!array_key_exists('flows', $input)) {
         return null;
@@ -150,7 +150,7 @@ function normalize_flow_input(array &$input, array $current): ?string
             return safe_flow_runtime_filter_error($flow['filters'] ?? []);
         }
         if ($type === 'offer') {
-            $pathsError = normalize_offer_paths($flow, $flowIndex, $currentFlows);
+            $pathsError = normalize_offer_paths($flow, $flowIndex, $currentFlows, $isTrafficBack);
             if ($pathsError !== null) {
                 return $pathsError;
             }
@@ -315,7 +315,7 @@ function normalize_flow_input(array &$input, array $current): ?string
     return null;
 }
 
-function normalize_offer_paths(array &$flow, int $flowIndex, array $currentFlows): ?string
+function normalize_offer_paths(array &$flow, int $flowIndex, array $currentFlows, bool $isTrafficBack = false): ?string
 {
     $paths = &$flow['paths'];
     if (!is_array($paths) || !array_is_list($paths)) {
@@ -365,6 +365,9 @@ function normalize_offer_paths(array &$flow, int $flowIndex, array $currentFlows
             $action = (string)($step['action'] ?? 'folder');
             if (!in_array($action, ['folder', 'redirect', 'error'], true)) {
                 return 'Invalid action in Step #' . ($stepIndex + 1) . " of path '{$pathName}'.";
+            }
+            if ($action === 'error' && !$isTrafficBack) {
+                return 'HTTP response steps are available only in the Traffic Back campaign.';
             }
             $isLast = $stepIndex === count($steps) - 1;
             if ($action !== 'folder' && !$isLast) {

@@ -1,4 +1,4 @@
-import { renumberSteps, renumberPaths, getStepSection } from 'flows/templates';
+import { renumberSteps, renumberPaths, readStep } from 'flows/templates';
 
 var flowSortable = null;
 var stepSortables = new Map();
@@ -14,29 +14,13 @@ function getPointerOptions() {
     };
 }
 
-function rowStepSection(row) {
-    if (row.dataset.pathIndex !== undefined) {
-        return getStepSection(row.dataset.flowIndex, row.dataset.pathIndex, row.dataset.stepIndex);
-    }
-    return document.getElementById('sec-step-' + row.dataset.flowIndex + '-' + row.dataset.stepIndex);
-}
-
 function isTerminalRow(row) {
-    var section = rowStepSection(row);
-    var action = section ? section.querySelector('.flow-step-action:checked') : null;
-    return !!action && action.value !== 'folder';
+    var step = readStep(row);
+    return step.action === 'redirect' || step.action === 'error';
 }
 
 export function syncStepOrder(fi, pi) {
-    var list = document.getElementById('steps-list-' + fi + '-' + pi);
-    var pathSec = document.getElementById('sec-path-' + fi + '-' + pi);
-    if (!list || !pathSec) return;
-    var container = pathSec.querySelector('.path-steps-container');
-    if (!container) return;
-    Array.from(list.querySelectorAll('.step-list-row')).forEach(function (row) {
-        var section = rowStepSection(row);
-        if (section) container.appendChild(section);
-    });
+    // Rows carry the whole step model, so DOM order of rows is the source of truth.
     renumberSteps(fi, pi);
 }
 

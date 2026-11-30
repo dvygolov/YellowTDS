@@ -1,5 +1,5 @@
 import { getFlowDist, redistributeWeights } from 'flows/weights';
-import { buildFolderRow, updateStepListInfo } from 'flows/templates';
+import { buildFolderRow } from 'flows/templates';
 
 // ── Upload ZIP: pick file, prompt folder name, upload, insert row ──
 export function handleZipUpload(btn) {
@@ -11,8 +11,7 @@ export function handleZipUpload(btn) {
     if (!stepSec) return;
     var container = stepSec.querySelector('.flow-step-folder-items');
     if (!container) return;
-    var isOffer = stepSec.dataset.flowType === 'offer';
-    var showWeight = !isOffer && getFlowDist(fi) === 'weighted';
+    var showWeight = getFlowDist(fi) === 'weighted';
 
     // Pick file first (preserves user gesture), then ask for folder name
     var fileInput = document.createElement('input');
@@ -47,10 +46,6 @@ export function handleZipUpload(btn) {
             .then(function (data) {
                 if (data.error) {
                     alert('Upload error: ' + data.result);
-                } else if (isOffer) {
-                    container.innerHTML = '';
-                    container.appendChild(buildFolderRow(data.folder, false, {}, 'offer'));
-                    updateStepListInfo(fi, stepSec.dataset.pathIndex, stepSec.dataset.stepIndex);
                 } else {
                     container.appendChild(buildFolderRow(data.folder, showWeight, {}, 'safe'));
                     if (showWeight) {
