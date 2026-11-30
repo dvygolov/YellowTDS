@@ -3482,10 +3482,10 @@ class Db
         if (!is_null($campId))
             $data["campaign_id"] = $campId;
 
-        $query = [];
-        if (!empty($_SERVER['QUERY_STRING'])) {
-            parse_str($_SERVER['QUERY_STRING'], $query);
-        }
+        // Visitor query params come from FiltrationCore (click_params['qs']),
+        // which is correct for direct, JS Connect and PHP Connect modes alike.
+        // $_SERVER['QUERY_STRING'] would capture the TDS endpoint query in prefill modes.
+        $query = is_array($data['qs'] ?? null) ? $data['qs'] : [];
 
         if (array_key_exists("cpc", $query)) {
             $data["cpc"] = $query["cpc"];

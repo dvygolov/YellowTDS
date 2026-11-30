@@ -136,6 +136,9 @@ class MacrosProcessor
             if (isset($this->clickParams['params']) && is_array($this->clickParams['params']) && array_key_exists($cmacro, $this->clickParams['params'])) {
                 return (string)$this->clickParams['params'][$cmacro];
             }
+            if (isset($this->clickParams['qs']) && is_array($this->clickParams['qs']) && array_key_exists($cmacro, $this->clickParams['qs'])) {
+                return (string)$this->clickParams['qs'][$cmacro];
+            }
         }
 
         if (empty($this->clickid)) {

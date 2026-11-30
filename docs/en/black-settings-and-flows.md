@@ -116,6 +116,36 @@ Rotation applies to whole paths: a click receives one path and walks it to the e
 
 When upgrading from the old model, steps with variants are automatically expanded into explicit paths: the cartesian product of variants, with weights multiplied and normalized to 100%. Click history is attached to the new path names; combinations beyond the limit of 64 paths per flow are dropped with a log entry.
 
+## Passing parameters to funnel steps
+
+YellowTDS does not forward the incoming link's query parameters to funnel pages automatically. To pass labels to the offer, add macros directly to the terminal step's **Redirect URL**:
+
+```
+https://offer.tld/lander?utm_source={c.utm_source}&utm_campaign={c.utm_campaign}&cid={clickid}
+```
+
+Substitution rules:
+
+- A macro must occupy the **entire value** of a query parameter: `?src={c.utm_source}` works, `?src=fb_{c.utm_source}` does not.
+- Macros in the path (`/lander/{clickid}/`) or inside string values are not substituted.
+- If a macro value is not found, the macro stays in the URL as is — check the parameter name spelling.
+
+Available macros:
+
+| Macro | Value |
+|---|---|
+| `{c.name}` | Visitor query parameter `name`, e.g. `{c.utm_source}`, `{c.sub1}` |
+| `{clickid}` | Click ID |
+| `{userid}` | Visitor ID (empty when the uniqueness method does not create a userid) |
+| `{domain}`, `{time}` | TDS domain and click unix time |
+| `{ip}`, `{country}`, `{lang}`, `{os}`, `{osver}`, `{client}`, `{clientver}`, `{device}`, `{brand}`, `{model}`, `{isp}`, `{ua}` | Visitor parameters |
+| `{hash:macro}` | MD5 of another macro's value, e.g. `{hash:c.sub1}` |
+| `{random:min-max}` | Random number from the range |
+
+Visitor parameters are stored with the click in every integration mode (direct, JS Connect, PHP Connect) and are visible in the params column in Clicks. The `cpc` parameter from the link is recorded as the click cost and is not included in params.
+
+Landing HTML supports the `{clickid}`, `{userid}`, and `{px}` macros. White pages and Safe Flow redirect URLs are served without macro processing.
+
 ## Landing MVT
 
 Every local-page step has an **MVT** section. The Copy button beside each Test name copies its placeholder, such as `#TEST1#`; put it into the landing HTML and add text or HTML Values to the Test. YellowTDS selects one Value independently and uniformly for every active TEST and performs a trusted string replacement. The same placeholder may occur more than once in the HTML.
