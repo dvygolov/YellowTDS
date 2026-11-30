@@ -56,6 +56,24 @@ class FlowsTest extends TestCase
         $this->assertEquals([], $flow->filters);
     }
 
+    // ── JsBotDetection events ──
+
+    public function testJsBotDetectionMergesLegacyAutomationEvents(): void
+    {
+        $settings = [
+            'enabled' => true,
+            'events' => ['audiocontext', 'webdriver', 'cdpleak', 'stealth', 'globals', 'mobileemulation', 'timezone'],
+            'timeout' => 40,
+            'timezone' => ['min' => -3, 'max' => 4],
+        ];
+        $jbd = JsBotDetection::fromArray($settings);
+
+        $this->assertEquals(['audiocontext', 'automation', 'timezone'], $jbd->events);
+        $this->assertEquals(['automation'], JsBotDetection::normalizeEvents(['automation', 'webdriver']));
+        $this->assertEquals(['browserscreen'], JsBotDetection::normalizeEvents(['browserscreen']));
+        $this->assertEquals([], JsBotDetection::normalizeEvents([]));
+    }
+
 
     // ── StepSettings defaults ──
 

@@ -102,7 +102,7 @@
                 "audiocontext",
                 "timezone",
                 "browserscreen",
-                "webdriver"
+                "automation"
             ],
             "timeout": "40000",
             "timezone": {

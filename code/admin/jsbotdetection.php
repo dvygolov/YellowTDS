@@ -15,7 +15,7 @@
             <div class="row">
                 <div class="col-lg-3"><label class="login2 pull-left pull-left-pro">Tests:</label></div>
                 <div class="col-lg-9"><div class="ywb-radios">
-                    <?php foreach (['pointerdown' => 'Mouse click / Touch start', 'keydown' => 'Text typing', 'devicemotion' => 'Device motion (Android only)', 'deviceorientation' => 'Device orientation (Android only)', 'audiocontext' => 'Audio engine existence', 'timezone' => 'Time zone', 'browserscreen' => 'Browser screen', 'webdriver' => 'WebDriver automation', 'cdpleak' => 'CDP console leak (Runtime.enable)', 'stealth' => 'Stealth plugin tampering', 'globals' => 'Automation globals', 'mobileemulation' => 'Mobile emulation mismatch'] as $ev => $evLabel) { ?>
+                    <?php foreach (['pointerdown' => 'Mouse click / Touch start', 'keydown' => 'Text typing', 'devicemotion' => 'Device motion (Android only)', 'deviceorientation' => 'Device orientation (Android only)', 'audiocontext' => 'Audio engine existence', 'timezone' => 'Time zone', 'browserscreen' => 'Browser screen', 'automation' => 'Automation detection'] as $ev => $evLabel) { ?>
                     <label class="ywb-radio-label"><input type="checkbox" name="black.jsbotdetection.events[]" value="<?= $ev ?>" <?= in_array($ev, $jbd->events) ? 'checked' : '' ?> <?= $ev === 'timezone' ? 'onchange="(document.getElementById(\'jbd-tz\').style.display = this.checked ? \'block\' : \'none\')"' : '' ?> /> <?= $evLabel ?></label>
                     <?php } ?>
                 </div></div>

@@ -674,6 +674,12 @@ class StepSettings implements JsonSerializable
 
 class JsBotDetection implements JsonSerializable
 {
+    /** Single user-facing test that bundles every automation signal. */
+    public const EVENT_AUTOMATION = 'automation';
+
+    /** Tests that were exposed separately before they were merged into EVENT_AUTOMATION. */
+    private const LEGACY_AUTOMATION_EVENTS = ['webdriver', 'cdpleak', 'stealth', 'globals', 'mobileemulation'];
+
     public bool $enabled;
     public array $events;
     public int $timeout;
@@ -684,11 +690,27 @@ class JsBotDetection implements JsonSerializable
     {
         $jsc = new JsBotDetection();
         $jsc->enabled = $arr['enabled'];
-        $jsc->events = $arr['events'];
+        $jsc->events = self::normalizeEvents($arr['events']);
         $jsc->timeout = $arr['timeout'];
         $jsc->tzMin = $arr['timezone']['min'];
         $jsc->tzMax = $arr['timezone']['max'];
         return $jsc;
+    }
+
+    /**
+     * @param list<string> $events
+     * @return list<string>
+     */
+    public static function normalizeEvents(array $events): array
+    {
+        $normalized = [];
+        foreach ($events as $event) {
+            $event = in_array($event, self::LEGACY_AUTOMATION_EVENTS, true) ? self::EVENT_AUTOMATION : $event;
+            if (!in_array($event, $normalized, true)) {
+                $normalized[] = $event;
+            }
+        }
+        return $normalized;
     }
 
     public static function defaults(): JsBotDetection

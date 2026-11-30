@@ -23,14 +23,10 @@ class BotDetector {
       TIMEZONE: 'timezone',
       AUDIOCONTEXT: 'audiocontext',
       BROWSERSCREEN: 'browserscreen',
-      WEBDRIVER: 'webdriver',
-      CDPLEAK: 'cdpleak',
-      STEALTH: 'stealth',
-      GLOBALS: 'globals',
-      MOBILEEMULATION: 'mobileemulation'
+      AUTOMATION: 'automation'
     };
 
-    this.nonInteractiveTests = [this.Tests.TIMEZONE, this.Tests.AUDIOCONTEXT, this.Tests.BROWSERSCREEN, this.Tests.WEBDRIVER, this.Tests.CDPLEAK, this.Tests.STEALTH, this.Tests.GLOBALS, this.Tests.MOBILEEMULATION];
+    this.nonInteractiveTests = [this.Tests.TIMEZONE, this.Tests.AUDIOCONTEXT, this.Tests.BROWSERSCREEN, this.Tests.AUTOMATION];
     this.interactiveTestNames = [this.Tests.KEYDOWN, this.Tests.POINTERDOWN, this.Tests.DEVICEMOTION, this.Tests.DEVICEORIENTATION];
   }
 
@@ -47,11 +43,7 @@ class BotDetector {
       [this.Tests.TIMEZONE]: () => this.checkTimeZone(),
       [this.Tests.AUDIOCONTEXT]: () => this.checkAudioContext(),
       [this.Tests.BROWSERSCREEN]: () => this.checkBrowserScreen(),
-      [this.Tests.WEBDRIVER]: () => this.checkWebDriver(),
-      [this.Tests.CDPLEAK]: () => this.checkCdpLeak(),
-      [this.Tests.STEALTH]: () => this.checkStealth(),
-      [this.Tests.GLOBALS]: () => this.checkAutomationGlobals(),
-      [this.Tests.MOBILEEMULATION]: () => this.checkMobileEmulation()
+      [this.Tests.AUTOMATION]: () => this.checkAutomation()
     };
 
     for (const test of this.selectedTests) {
@@ -191,6 +183,25 @@ class BotDetector {
       this.log('Browser screen check failed: ' + e);
       return false;
     }
+  }
+
+  // One visitor-facing test that bundles every automation signal. Sub-probes stay separate so a
+  // failure can be traced in the debug log; the blocked click stores the single 'automation' reason.
+  checkAutomation() {
+    const probes = [
+      ['webdriver', () => this.checkWebDriver()],
+      ['cdp', () => this.checkCdpLeak()],
+      ['stealth', () => this.checkStealth()],
+      ['globals', () => this.checkAutomationGlobals()],
+      ['emulation', () => this.checkMobileEmulation()]
+    ];
+    for (const [name, probe] of probes) {
+      if (!probe()) {
+        this.log(`Automation detected by the ${name} probe`);
+        return false;
+      }
+    }
+    return true;
   }
 
   checkWebDriver() {
