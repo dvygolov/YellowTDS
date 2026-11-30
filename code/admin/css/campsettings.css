@@ -805,6 +805,21 @@
     color: #bcc !important;
 }
 
+/* Path nav items — flow children, same indent as legacy step children */
+.path-nav-item a {
+    font-size: 13px !important;
+    color: #667a9b !important;
+    padding-left: 82px !important;
+}
+
+.path-nav-item a:hover {
+    color: #bcc !important;
+}
+
+.path-nav-item a.active {
+    color: #fff !important;
+}
+
 /* Steps list inside flow section */
 .steps-list {
     margin: 4px 0;
