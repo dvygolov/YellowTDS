@@ -152,7 +152,9 @@ function initializeStatsTableEditor(availableColumns, selectedMetrics, available
 
             const data = await res.json();
             if (data.error) throw new Error(data.msg || data.result || 'Save failed');
-            window.location.reload();
+            const url = new URL(window.location.href);
+            url.searchParams.set('table', String(data.index));
+            window.location.href = url.toString();
         } catch (err) {
             alert('Error saving table: ' + err.message);
         }

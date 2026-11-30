@@ -18,6 +18,8 @@ Campaign statistics let you:
 
 The table editor follows the configuration workflow: **Group By** first, then **Columns**, then **Filters**.
 
+After **Save**, the page switches straight to the saved table — the new one or the one you just edited — so the result is visible without picking it manually in the **Table** list.
+
 ## Safe clicks
 
 **Clicks** counts visitors who entered an offer funnel. **Safe clicks** counts Blocked records: visitors routed to Safe Flows or rejected by JS Bot Detection. Both metrics can be used in the same report.

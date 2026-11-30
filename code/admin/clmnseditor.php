@@ -67,11 +67,11 @@ switch ($action) {
             $db->get_campaign_settings((int)$campId)
         );
 
-        $saved = save_stats_table($campId, $tName,$data);
+        $savedIndex = save_stats_table($campId, $tName,$data);
 
-        return $saved?
-            send_clmnseditor_result("Stats table saved successfully"):
-            send_clmnseditor_result("Error saving table",true);
+        return $savedIndex === false?
+            send_clmnseditor_result("Error saving table",true):
+            send_clmnseditor_result("Stats table saved successfully",false,['index'=>$savedIndex]);
     case 'delstats':
         $data = json_decode($postData, true);
 
@@ -98,9 +98,9 @@ switch ($action) {
         return send_clmnseditor_result("Error: unknown action", true);
 }
 
-function send_clmnseditor_result($msg,$error=false): void
+function send_clmnseditor_result($msg,$error=false,array $extra=[]): void
 {
-    $res = ["result" => $msg];
+    $res = ["result" => $msg] + $extra;
     if ($error){
         $res['error']=true;
     }
@@ -351,7 +351,7 @@ function save_stats_columns(array $columns, string $name, int $campId): bool
     exit;
 }
 
-function save_stats_table(int $campId, string $tableName,array $tableConfig): bool
+function save_stats_table(int $campId, string $tableName,array $tableConfig): int|false
 {
     global $db;
     $s = $db->get_campaign_settings($campId);
@@ -386,10 +386,11 @@ function save_stats_table(int $campId, string $tableName,array $tableConfig): bo
         $s['statistics']['tables'][$existingTableIndex] = $table;
     } else {
         $s['statistics']['tables'][] = $table;
+        $existingTableIndex = count($s['statistics']['tables']) - 1;
     }
 
     // Save settings
-    return $db->save_campaign_settings($campId, $s);
+    return $db->save_campaign_settings($campId, $s) ? $existingTableIndex : false;
 
 }
 
