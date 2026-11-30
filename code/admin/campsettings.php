@@ -385,7 +385,7 @@ $jsGateEnabled = !$isTrafficBack && $c->black->jsBotDetection->enabled;
                         <div class="row">
                             <div class="col-lg-2"><label class="login2 pull-left pull-left-pro">Redirect URL:</label></div>
                             <div class="col-lg-9"><input type="text" class="form-control flow-step-redirect" value="<?= htmlspecialchars(is_array($ru) ? $ru['url'] : $ru) ?>" placeholder="https://..." /></div>
-                            <div class="col-lg-1"><a href="javascript:void(0)" class="btn btn-danger campaign-icon-btn flow-remove-step-item" title="Delete"><i class="bi bi-trash"></i></a></div>
+                            <div class="col-lg-1 text-end"><a href="javascript:void(0)" class="btn btn-danger campaign-icon-btn flow-remove-step-item" title="Delete"><i class="bi bi-trash"></i></a></div>
                         </div>
                     </div>
                 <?php } ?>
@@ -1480,7 +1480,7 @@ $jsGateEnabled = !$isTrafficBack && $c->black->jsBotDetection->enabled;
         <div class="form-group-inner flow-path-item"><div class="row">
             <div class="col-lg-2"><label class="login2 pull-left pull-left-pro">Redirect URL:</label></div>
             <div class="col-lg-9"><input type="text" class="form-control flow-step-redirect" value="" placeholder="https://..." /></div>
-            <div class="col-lg-1"><a href="javascript:void(0)" class="btn btn-danger campaign-icon-btn flow-remove-step-item" title="Delete"><i class="bi bi-trash"></i></a></div>
+            <div class="col-lg-1 text-end"><a href="javascript:void(0)" class="btn btn-danger campaign-icon-btn flow-remove-step-item" title="Delete"><i class="bi bi-trash"></i></a></div>
         </div></div>
     </template>
 
