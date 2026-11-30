@@ -323,6 +323,7 @@ export function createPath(fi, pathName, sourceSec) {
     navLink.href = '#sec-path-' + fi + '-' + pi;
     navLink.textContent = pathName;
     nav.appendChild(navLink);
+    if (!isActive) nav.classList.add('path-nav-item-inactive');
     var existingNavs = document.querySelectorAll('.path-nav-item[data-flow-index="' + fi + '"]');
     if (existingNavs.length > 0) {
         existingNavs[existingNavs.length - 1].insertAdjacentElement('afterend', nav);
@@ -335,6 +336,25 @@ export function createPath(fi, pathName, sourceSec) {
     initializeStepSortable(fi, pi);
     if (window.refreshCampaignNavTree) window.refreshCampaignNavTree();
     return sec;
+}
+
+// ── Path on/off toggle: hide the sidebar entry, keep its position in the tree ──
+function syncPathNavActive(fi, pi, active) {
+    var nav = document.querySelector('.path-nav-item[data-flow-index="' + fi + '"][data-path-index="' + pi + '"]');
+    if (nav) nav.classList.toggle('path-nav-item-inactive', !active);
+    if (!active) {
+        var sec = document.getElementById('sec-path-' + fi + '-' + pi);
+        if (sec && sec.classList.contains('active') && window.showSection) window.showSection('sec-flow-' + fi);
+    }
+    if (window.refreshCampaignNavTree) window.refreshCampaignNavTree();
+}
+
+export function handlePathActiveChange(e) {
+    var input = e.target.closest('.path-active');
+    if (!input) return;
+    var row = input.closest('.path-list-row');
+    if (!row) return;
+    syncPathNavActive(row.dataset.flowIndex, row.dataset.pathIndex, input.checked);
 }
 
 // ── Duplicate path (button lives in the paths list row) ──

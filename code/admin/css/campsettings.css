@@ -828,6 +828,11 @@
     color: #fff !important;
 }
 
+/* Disabled paths keep their place in the tree but are not shown in the sidebar */
+.path-nav-item.path-nav-item-inactive {
+    display: none;
+}
+
 /* Steps list inside flow section */
 .steps-list {
     margin: 4px 0;

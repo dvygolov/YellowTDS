@@ -52,7 +52,7 @@ $jsGateEnabled = !$isTrafficBack && $c->black->jsBotDetection->enabled;
                         <a href="#sec-flow-<?= $fi ?>"><i class="bi <?= $flow->isSafe() ? 'bi-shield-check' : 'bi-diagram-2' ?> campaign-nav-icon" aria-hidden="true"></i><?= htmlspecialchars($flow->name) ?></a>
                     </li>
                     <?php if (!$flow->isSafe()) foreach ($flow->paths as $pi => $path) { ?>
-                    <li class="path-nav-item" data-flow-index="<?= $fi ?>" data-path-index="<?= $pi ?>"><a href="#sec-path-<?= $fi ?>-<?= $pi ?>"><?= htmlspecialchars($path->name) ?></a></li>
+                    <li class="path-nav-item<?= $path->active ? '' : ' path-nav-item-inactive' ?>" data-flow-index="<?= $fi ?>" data-path-index="<?= $pi ?>"><a href="#sec-path-<?= $fi ?>-<?= $pi ?>"><?= htmlspecialchars($path->name) ?></a></li>
                     <?php } ?>
                     <?php } ?>
                     <?php if (!$jsGateNavRendered && $jsGateEnabled) { ?>

@@ -21,6 +21,7 @@ import {
     handleDuplicatePath,
     handleRemovePath,
     handlePathNameInput,
+    handlePathActiveChange,
     initPathControls
 } from 'flows/handlers';
 import { initializeFlowReordering } from 'flows/reordering';
@@ -52,6 +53,7 @@ var clickSelectors = [
 
 var changeSelectors = [
     { sel: '.flow-step-action', fn: handleStepActionChange },
+    { sel: '.path-active', fn: handlePathActiveChange },
     { sel: '.flow-dist', fn: handleDistChange }
 ];
 

@@ -31,6 +31,12 @@ function getFlowSteps(flowItem) {
     return Array.from(sidebar.querySelectorAll('.path-nav-item[data-flow-index="' + flowItem.dataset.flowIndex + '"], .step-nav-item[data-flow-index="' + flowItem.dataset.flowIndex + '"]'));
 }
 
+function getVisibleFlowSteps(flowItem) {
+    return getFlowSteps(flowItem).filter(function (stepItem) {
+        return !stepItem.classList.contains('path-nav-item-inactive');
+    });
+}
+
 function updateToggle(toggle, expanded, hasChildren, label) {
     if (!toggle) return;
     var parent = toggle.closest('.nav-tree-parent');
@@ -58,7 +64,7 @@ function applyTreeState() {
         var steps = getFlowSteps(flowItem);
         var flowExpanded = !treeState.collapsedFlows.includes(flowKey);
         flowItem.hidden = !rootExpanded;
-        updateToggle(flowItem.querySelector('[data-tree-toggle="paths"]') || flowItem.querySelector('[data-tree-toggle="steps"]'), flowExpanded, steps.length > 0, 'paths for ' + flowKey);
+        updateToggle(flowItem.querySelector('[data-tree-toggle="paths"]') || flowItem.querySelector('[data-tree-toggle="steps"]'), flowExpanded, getVisibleFlowSteps(flowItem).length > 0, 'paths for ' + flowKey);
         steps.forEach(function (stepItem) {
             stepItem.hidden = !rootExpanded || !flowExpanded;
         });
