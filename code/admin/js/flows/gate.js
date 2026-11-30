@@ -3,7 +3,7 @@ function buildGateRow() {
     row.className = 'js-gate-list-row';
     row.dataset.jsGate = '';
     row.innerHTML = '<i class="bi bi-lightning-charge flow-type-icon" aria-hidden="true"></i>'
-        + '<a href="#sec-js-bot-detection">JS Bot Detection</a>'
+        + '<a href="#sec-js-bot-detection">JS Checks</a>'
         + '<span class="flow-system-badge">Fixed gate</span>';
     return row;
 }
@@ -13,7 +13,7 @@ function buildGateNav() {
     item.className = 'js-gate-nav-item';
     var link = document.createElement('a');
     link.href = '#sec-js-bot-detection';
-    link.innerHTML = '<i class="bi bi-lightning-charge campaign-nav-icon" aria-hidden="true"></i>JS Bot Detection';
+    link.innerHTML = '<i class="bi bi-lightning-charge campaign-nav-icon" aria-hidden="true"></i>JS Checks';
     item.appendChild(link);
     return item;
 }

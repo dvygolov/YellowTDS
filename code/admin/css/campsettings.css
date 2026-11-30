@@ -158,6 +158,14 @@
     white-space: nowrap;
 }
 
+/* JS Checks is a fixed row of the Flows tree, so it is indented with the flow rows */
+.js-gate-nav-item > a {
+    padding-left: 40px !important;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .camp-content {
     flex: 1;
     min-width: 0;

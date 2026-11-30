@@ -7,14 +7,14 @@ Black branch — это логика для разрешённого трафи�
 Основные элементы:
 
 - JS Connect action
-- JS bot detection
+- JS Checks
 - flows
 
-## JS bot detection
+## JS Checks
 
 Это дополнительный этап проверки уже на стороне браузера. Перед показом black-контента странице внедряется скрипт `js/detect.js`, который выполняет выбранные тесты и только после их успешного прохождения запрашивает настоящий контент.
 
-При провале любого теста offer flow не выполняется, а клик сохраняется в Blocked clicks с `flow = JS Bot Detection` и reason, равным имени проваленного теста (например, `browserscreen`), или `timeout`, если интерактивный тест не дождался действия посетителя.
+При провале любого теста offer flow не выполняется, а клик сохраняется в Blocked clicks с `flow = JS Checks` и reason, равным имени проваленного теста (например, `browserscreen`), или `timeout`, если интерактивный тест не дождался действия посетителя.
 
 Тесты делятся на два типа:
 
@@ -90,7 +90,7 @@ Flow включает:
 
 Алиас `other` собирает остальные редкие типы устройств: `console`, `tv`, `car browser`, `smart display`, `camera`, `portable media player`, `smart speaker`, `wearable`, `peripheral`. В `other` не входят `desktop`, `smartphone`, `feature phone`, `phablet` и `tablet`.
 
-Фильтр **Bot** использует серверное распознавание User-Agent из DeviceDetector и позволяет выбрать **Yes** или **No**. Он работает до браузерной проверки и не заменяет отдельный этап **JS bot detection**. Если правило Safe Flow блокирует бота, в Blocked clicks сохраняются reason `bot` и полный исходный User-Agent.
+Фильтр **Bot** использует серверное распознавание User-Agent из DeviceDetector и позволяет выбрать **Yes** или **No**. Он работает до браузерной проверки и не заменяет отдельный этап **JS Checks**. Если правило Safe Flow блокирует бота, в Blocked clicks сохраняются reason `bot` и полный исходный User-Agent.
 
 В каждом flow также доступны два самостоятельных суточных правила:
 

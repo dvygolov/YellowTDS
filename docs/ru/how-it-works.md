@@ -7,7 +7,7 @@
 1. Запрос приходит в `index.php`.
 2. Проект определяет кампанию по домену.
 3. `core.php` собирает параметры клика и проверяет фильтры.
-4. `tds.php` последовательно проверяет Safe Flows, JS Bot Detection и offer flows; при отсутствии совпадений выбирает обязательный Default flow системной кампании **Traffic Back**.
+4. `tds.php` последовательно проверяет Safe Flows, JS Checks и offer flows; при отсутствии совпадений выбирает обязательный Default flow системной кампании **Traffic Back**.
 5. Выбранный action выполняется через `main.php`, `actions.php`, `htmlprocessing.php` и связанные части.
 
 ## Safe Flows

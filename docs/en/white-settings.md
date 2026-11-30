@@ -4,7 +4,7 @@
 
 A Safe Flow defines the action for traffic that must not enter the offer funnel. The separate **Safe Page** section and its enable/disable switch have been removed: safe routes are configured under **Flows**.
 
-A campaign without Safe Flows sends traffic directly to JS Bot Detection and offer flows. The **Traffic Back** system campaign does not support Safe Flows.
+A campaign without Safe Flows sends traffic directly to JS Checks and offer flows. The **Traffic Back** system campaign does not support Safe Flows.
 
 See [Filter Value Format](black-settings-and-flows.md#filter-value-format) for the complete filter reference.
 
@@ -13,7 +13,7 @@ See [Filter Value Format](black-settings-and-flows.md#filter-value-format) for t
 Campaign routing runs in this order:
 
 1. Safe Flows from top to bottom.
-2. JS Bot Detection when enabled.
+2. JS Checks when enabled.
 3. Offer flows from top to bottom.
 4. **Traffic Back** when no offer flow matches.
 
@@ -21,7 +21,7 @@ The first flow with matching filters wins. Empty filters are a catch-all, so an 
 
 **Add Safe Flow** inserts a flow at the end of the safe group. Safe Flows can be reordered only within that group; the JS gate and offer flows remain below it. A shield icon identifies Safe Flows in both the overview and the sidebar.
 
-The **JS Bot Detection** switch is under **Flows**, immediately below **Save user path (Sticky)**. While Off, the gate and its settings entry are hidden. When enabled, the fixed gate appears in the flow list and its settings entry appears in the sidebar; only check settings are shown there, without a duplicate switch.
+The **JS Checks** switch is under **Flows**, immediately below **Save user path (Sticky)**. While Off, the gate and its settings entry are hidden. When enabled, the fixed gate appears in the flow list and the **JS Checks** settings entry appears in the sidebar at the flow-row level; only check settings are shown there, without a duplicate switch.
 
 ![Safe Flows and the fixed JS gate](../assets/screenshots/campaign-safe-flows.png)
 

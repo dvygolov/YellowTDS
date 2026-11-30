@@ -3,14 +3,14 @@
 ## Main Areas
 
 - JS Connect action
-- JS bot detection
+- JS Checks
 - flows
 
-## JS Bot Detection
+## JS Checks
 
 This is an additional verification stage that runs in the visitor's browser. Before black content is shown, the page loads the `js/detect.js` script, which executes the selected tests and requests the real content only after all of them pass.
 
-When any test fails, the offer flow does not run and the click is stored in Blocked clicks with `flow = JS Bot Detection` and a reason equal to the failed test name (for example, `browserscreen`), or `timeout` if an interactive test received no visitor action in time.
+When any test fails, the offer flow does not run and the click is stored in Blocked clicks with `flow = JS Checks` and a reason equal to the failed test name (for example, `browserscreen`), or `timeout` if an interactive test received no visitor action in time.
 
 Tests come in two kinds:
 
@@ -84,7 +84,7 @@ The filter also supports the convenience alias `mobile`: it means phone traffic 
 
 The `other` alias groups the remaining rare device types: `console`, `tv`, `car browser`, `smart display`, `camera`, `portable media player`, `smart speaker`, `wearable`, and `peripheral`. `other` does not include `desktop`, `smartphone`, `feature phone`, `phablet`, or `tablet`.
 
-The **Bot** filter uses DeviceDetector's server-side User-Agent classification and accepts **Yes** or **No**. It runs before browser checks and does not replace the separate **JS bot detection** stage. When a Safe Flow rule blocks a bot, Blocked clicks keeps reason `bot` and the complete original User-Agent.
+The **Bot** filter uses DeviceDetector's server-side User-Agent classification and accepts **Yes** or **No**. It runs before browser checks and does not replace the separate **JS Checks** stage. When a Safe Flow rule blocks a bot, Blocked clicks keeps reason `bot` and the complete original User-Agent.
 
 Every flow also has two separate daily conversion rules:
 

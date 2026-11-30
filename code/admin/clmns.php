@@ -91,7 +91,7 @@ class AvailableColumns
 
     static $statsColumns = [
         "clicks",
-        ['field' => 'safe_clicks', 'title' => 'Safe clicks', 'description' => 'Visitors routed to Safe Flows or rejected by JS Bot Detection.'],
+        ['field' => 'safe_clicks', 'title' => 'Safe clicks', 'description' => 'Visitors routed to Safe Flows or rejected by JS Checks.'],
         "uniques",
         "flow_uniques",
         "uniques_ratio",
@@ -440,7 +440,7 @@ class TableColumns
         ],
         'safe_clicks' => [
             "title" => "Safe clicks",
-            "headerTooltip" => "Number of visitors routed to Safe Flows or rejected by JS Bot Detection",
+            "headerTooltip" => "Number of visitors routed to Safe Flows or rejected by JS Checks",
             "field" => "safe_clicks",
             "sorter" => "number",
             "hozAlign" => "right",

@@ -1,7 +1,7 @@
 <?php $jbd = $c->black->jsBotDetection; ?>
 <section id="sec-js-bot-detection" class="camp-section js-gate-section">
     <div class="campaign-section-heading">
-        <h3><i class="bi bi-lightning-charge" aria-hidden="true"></i> JS Bot Detection</h3>
+        <h3><i class="bi bi-lightning-charge" aria-hidden="true"></i> JS Checks</h3>
         <p>Fixed gate between Safe Flows and offer flows. Passed visitors continue to the first matching offer flow.</p>
     </div>
     <div id="jbd-settings" class="campaign-dependent-settings">

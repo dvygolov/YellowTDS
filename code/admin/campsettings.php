@@ -45,7 +45,7 @@ $jsGateEnabled = !$isTrafficBack && $c->black->jsBotDetection->enabled;
                     </li>
                     <?php $jsGateNavRendered = false; foreach ($c->flows as $fi => $flow) { ?>
                     <?php if (!$flow->isSafe() && !$jsGateNavRendered && $jsGateEnabled) { $jsGateNavRendered = true; ?>
-                    <li class="js-gate-nav-item"><a href="#sec-js-bot-detection"><i class="bi bi-lightning-charge campaign-nav-icon" aria-hidden="true"></i>JS Bot Detection</a></li>
+                    <li class="js-gate-nav-item"><a href="#sec-js-bot-detection"><i class="bi bi-lightning-charge campaign-nav-icon" aria-hidden="true"></i>JS Checks</a></li>
                     <?php } ?>
                     <li class="flow-nav-item nav-tree-parent" data-flow-index="<?= $fi ?>" data-flow-key="<?= htmlspecialchars($flow->name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" data-flow-type="<?= $flow->type ?>">
                         <button type="button" class="campaign-nav-toggle" data-tree-toggle="paths" aria-expanded="true" aria-label="Collapse paths for <?= htmlspecialchars($flow->name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" title="Collapse paths"><i class="bi bi-dash-square" aria-hidden="true"></i></button>
@@ -56,7 +56,7 @@ $jsGateEnabled = !$isTrafficBack && $c->black->jsBotDetection->enabled;
                     <?php } ?>
                     <?php } ?>
                     <?php if (!$jsGateNavRendered && $jsGateEnabled) { ?>
-                    <li class="js-gate-nav-item"><a href="#sec-js-bot-detection"><i class="bi bi-lightning-charge campaign-nav-icon" aria-hidden="true"></i>JS Bot Detection</a></li>
+                    <li class="js-gate-nav-item"><a href="#sec-js-bot-detection"><i class="bi bi-lightning-charge campaign-nav-icon" aria-hidden="true"></i>JS Checks</a></li>
                     <?php } ?>
                     <li><a href="#sec-conversions"><i class="bi bi-bullseye campaign-nav-icon" aria-hidden="true"></i>Conversions</a></li>
                     <li><a href="#sec-events"><i class="bi bi-activity campaign-nav-icon" aria-hidden="true"></i>Events</a></li>
@@ -98,7 +98,7 @@ $jsGateEnabled = !$isTrafficBack && $c->black->jsBotDetection->enabled;
             <section id="sec-flows" class="camp-section<?= $isTrafficBack ? ' active' : '' ?>">
             <div class="campaign-section-heading">
                 <h3><i class="bi bi-diagram-3" aria-hidden="true"></i> Flows</h3>
-                <p>Safe Flows run first, then JS Bot Detection, then offer flows. First matching flow gets the traffic.</p>
+                <p>Safe Flows run first, then JS Checks, then offer flows. First matching flow gets the traffic.</p>
             </div>
             <div class="form-group-inner">
                 <p>Drag flows within their type. Empty filters = catch-all. A campaign without Safe Flows sends traffic directly to the JS gate and offer flows.</p>
@@ -107,7 +107,7 @@ $jsGateEnabled = !$isTrafficBack && $c->black->jsBotDetection->enabled;
                     <?php if (!$flow->isSafe() && !$jsGateListRendered && $jsGateEnabled) { $jsGateListRendered = true; ?>
                     <div class="js-gate-list-row" data-js-gate>
                         <i class="bi bi-lightning-charge flow-type-icon" aria-hidden="true"></i>
-                        <a href="#sec-js-bot-detection">JS Bot Detection</a>
+                        <a href="#sec-js-bot-detection">JS Checks</a>
                         <span class="flow-system-badge">Fixed gate</span>
                     </div>
                     <?php } ?>
@@ -124,7 +124,7 @@ $jsGateEnabled = !$isTrafficBack && $c->black->jsBotDetection->enabled;
                     <?php if (!$jsGateListRendered && $jsGateEnabled) { ?>
                     <div class="js-gate-list-row" data-js-gate>
                         <i class="bi bi-lightning-charge flow-type-icon" aria-hidden="true"></i>
-                        <a href="#sec-js-bot-detection">JS Bot Detection</a>
+                        <a href="#sec-js-bot-detection">JS Checks</a>
                         <span class="flow-system-badge">Fixed gate</span>
                     </div>
                     <?php } ?>
@@ -153,11 +153,11 @@ $jsGateEnabled = !$isTrafficBack && $c->black->jsBotDetection->enabled;
             <div class="campaign-setting-row campaign-setting-row-separated">
                 <div class="campaign-setting-label">
                     <i class="bi bi-info-circle admin-info-icon setting-help-icon" tabindex="0" role="img" aria-label="Runs browser checks between Safe Flows and offer flows. Enable it to show the gate and configure its tests." data-tooltip="Runs browser checks between Safe Flows and offer flows. Enable it to show the gate and configure its tests."></i>
-                    <span>JS Bot Detection</span>
+                    <span>JS Checks</span>
                 </div>
                 <input type="hidden" id="js-bot-detection-value" name="black.jsbotdetection.enabled" value="<?= $jsGateEnabled ? 'true' : 'false' ?>" />
                 <label class="campaign-switch" for="js-bot-detection-toggle">
-                    <input type="checkbox" id="js-bot-detection-toggle" class="campaign-switch-input" data-value-target="js-bot-detection-value" data-js-gate-toggle aria-label="Enable JS Bot Detection" <?= $jsGateEnabled ? 'checked' : '' ?> />
+                    <input type="checkbox" id="js-bot-detection-toggle" class="campaign-switch-input" data-value-target="js-bot-detection-value" data-js-gate-toggle aria-label="Enable JS Checks" <?= $jsGateEnabled ? 'checked' : '' ?> />
                     <span class="campaign-switch-track" aria-hidden="true">
                         <span class="campaign-switch-option campaign-switch-option-off">Off</span>
                         <span class="campaign-switch-option campaign-switch-option-on">On</span>
