@@ -561,7 +561,6 @@
 .campaign-dependent-settings {
     margin: 4px 0 12px 24px;
     padding: 10px 0 2px 18px;
-    border-left: 2px solid rgba(64, 153, 255, 0.34);
 }
 
 .campaign-dependent-settings[hidden] {
