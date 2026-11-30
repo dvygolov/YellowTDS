@@ -7,7 +7,7 @@ var ctx = null;
 function modal() {
     if (overlay) return overlay;
     overlay = cloneTemplate('tpl-step-modal').querySelector('.step-modal-overlay');
-    document.body.appendChild(overlay);
+    (document.querySelector('.camp-content') || document.body).appendChild(overlay);
 
     overlay.querySelector('.step-modal-cancel').addEventListener('click', closeStepModal);
     overlay.addEventListener('click', function (e) {

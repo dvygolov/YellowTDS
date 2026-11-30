@@ -104,7 +104,7 @@ An offer flow rotates **paths** — explicit named funnels. Each path consists o
 
 HTTP response as a path step is available only in the system Traffic Back campaign (its Default path returns code 200 on a fresh install). Offer funnels do not need response codes: blocking lives in Safe Flows.
 
-In the paths list every path has a name, an active toggle, a weight (for weighted), and a delete button; duplicating lives in the path editor header. Duplicating copies the whole funnel — the main workflow for testing "same funnel, different landing". Paths and steps are reordered by dragging the handle on the left; when the handle is focused, `↑` and `↓` keys work too. A terminal step (redirect) stays locked in the last position.
+In the paths list every path has a name link (opens the path editor), and on the right a weight (for weighted), an active toggle, and duplicate/delete buttons. Duplicating copies the whole funnel — the main workflow for testing "same funnel, different landing". **Add Path** opens a name popup: the path is created only after confirming, and steps are added later via **Add Step**. The path editor header keeps only the name. Paths and steps are reordered by dragging the handle on the left; when the handle is focused, `↑` and `↓` keys work too. A terminal step (redirect) stays locked in the last position.
 
 Steps are added and edited through a popup: **Add Step** opens a modal with the action and its value (a folder with load mode and MVT, or a redirect URL with its type), and the pencil button on a step row opens the same popup prefilled. While the last step of a path is a redirect, **Add Step** is disabled, and the redirect option is unavailable when editing a non-last step: a terminal action can only be the last step.
 

@@ -244,16 +244,19 @@ $jsGateEnabled = !$isTrafficBack && $c->black->jsBotDetection->enabled;
                 <div class="step-list-row path-list-row" data-flow-index="<?= $fi ?>" data-path-index="<?= $pi ?>">
                     <button type="button" class="reorder-handle path-drag-handle" title="Drag to reorder" aria-label="Reorder <?= htmlspecialchars($path->name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>. Drag or use the arrow keys."><i class="bi bi-grip-vertical" aria-hidden="true"></i></button>
                     <a class="step-list-label path-list-name" href="#sec-path-<?= $fi ?>-<?= $pi ?>"><?= htmlspecialchars($path->name) ?></a>
-                    <span class="flow-weight-col path-weight-wrap" style="display:<?= $flow->distribution === 'weighted' ? 'inline-block' : 'none' ?>"><span class="path-weight-label"><?= $path->weight ?></span>%</span>
-                    <label class="campaign-switch path-active-switch" for="path-active-<?= $fi ?>-<?= $pi ?>">
-                        <input type="checkbox" id="path-active-<?= $fi ?>-<?= $pi ?>" class="campaign-switch-input path-active" aria-label="Path active" <?= $path->active ? 'checked' : '' ?> />
-                        <span class="campaign-switch-track" aria-hidden="true">
-                            <span class="campaign-switch-option campaign-switch-option-off">Off</span>
-                            <span class="campaign-switch-option campaign-switch-option-on">On</span>
-                            <span class="campaign-switch-thumb"></span>
-                        </span>
-                    </label>
-                    <a href="javascript:void(0)" class="btn btn-danger campaign-icon-btn path-delete" title="Delete"><i class="bi bi-trash"></i></a>
+                    <span class="path-row-controls">
+                        <span class="flow-weight-col path-weight-wrap" style="display:<?= $flow->distribution === 'weighted' ? 'inline-block' : 'none' ?>"><input type="number" step="1" min="0" class="form-control path-weight" value="<?= $path->weight ?>" style="width:70px" aria-label="Path weight" /></span>
+                        <label class="campaign-switch path-active-switch" for="path-active-<?= $fi ?>-<?= $pi ?>">
+                            <input type="checkbox" id="path-active-<?= $fi ?>-<?= $pi ?>" class="campaign-switch-input path-active" aria-label="Path active" <?= $path->active ? 'checked' : '' ?> />
+                            <span class="campaign-switch-track" aria-hidden="true">
+                                <span class="campaign-switch-option campaign-switch-option-off">Off</span>
+                                <span class="campaign-switch-option campaign-switch-option-on">On</span>
+                                <span class="campaign-switch-thumb"></span>
+                            </span>
+                        </label>
+                        <a href="javascript:void(0)" class="btn btn-outline-light campaign-icon-btn path-duplicate" title="Duplicate path"><i class="bi bi-copy"></i></a>
+                        <a href="javascript:void(0)" class="btn btn-danger campaign-icon-btn path-delete" title="Delete"><i class="bi bi-trash"></i></a>
+                    </span>
                 </div>
                 <?php } ?>
             </div>
@@ -270,15 +273,7 @@ $jsGateEnabled = !$isTrafficBack && $c->black->jsBotDetection->enabled;
             <span class="flow-group-title">Path</span>
             <div class="form-group-inner"><div class="row">
                 <div class="col-lg-1"><label class="login2 pull-left pull-left-pro">Name:</label></div>
-                <div class="col-lg-3"><input type="text" class="form-control path-name-input" value="<?= htmlspecialchars($path->name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" /></div>
-                <div class="col-lg-2 flow-weight-col" style="display:<?= $flow->distribution === 'weighted' ? 'block' : 'none' ?>">
-                    <label class="login2 pull-left pull-left-pro">Weight:</label>
-                    <input type="number" step="1" min="0" class="form-control path-weight" value="<?= $path->weight ?>" placeholder="%" style="width:70px" />
-                </div>
-                <div class="col-lg-3"><div class="btn-group campaign-icon-group">
-                    <a href="javascript:void(0)" class="btn btn-outline-light path-duplicate" title="Duplicate path"><i class="bi bi-copy"></i></a>
-                    <a href="javascript:void(0)" class="btn btn-danger path-delete" title="Delete path"><i class="bi bi-trash"></i></a>
-                </div></div>
+                <div class="col-lg-4"><input type="text" class="form-control path-name-input" value="<?= htmlspecialchars($path->name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" /></div>
             </div></div>
             </div>
             <div class="flow-group">
@@ -1532,15 +1527,7 @@ $jsGateEnabled = !$isTrafficBack && $c->black->jsBotDetection->enabled;
         <div class="flow-group"><span class="flow-group-title">Path</span>
         <div class="form-group-inner"><div class="row">
             <div class="col-lg-1"><label class="login2 pull-left pull-left-pro">Name:</label></div>
-            <div class="col-lg-3"><input type="text" class="form-control path-name-input" value="__PATHNAME__" /></div>
-            <div class="col-lg-2 flow-weight-col" style="display:none">
-                <label class="login2 pull-left pull-left-pro">Weight:</label>
-                <input type="number" step="1" min="0" class="form-control path-weight" value="100" placeholder="%" style="width:70px" />
-            </div>
-            <div class="col-lg-3"><div class="btn-group campaign-icon-group">
-                <a href="javascript:void(0)" class="btn btn-outline-light path-duplicate" title="Duplicate path"><i class="bi bi-copy"></i></a>
-                <a href="javascript:void(0)" class="btn btn-danger path-delete" title="Delete path"><i class="bi bi-trash"></i></a>
-            </div></div>
+            <div class="col-lg-4"><input type="text" class="form-control path-name-input" value="__PATHNAME__" /></div>
         </div></div>
         </div>
         <div class="flow-group"><span class="flow-group-title">Steps</span>
@@ -1550,6 +1537,22 @@ $jsGateEnabled = !$isTrafficBack && $c->black->jsBotDetection->enabled;
         </div>
         </div>
         </section>
+    </template>
+
+    <template id="tpl-path-modal">
+        <div class="step-modal-overlay" style="display:none">
+            <div class="step-modal-box step-modal-box-narrow">
+                <h4 class="step-modal-title">Add path</h4>
+                <div class="form-group-inner"><div class="row">
+                    <div class="col-lg-3"><label class="login2 pull-left pull-left-pro">Path name:</label></div>
+                    <div class="col-lg-8"><input type="text" class="form-control path-modal-name" placeholder="e.g. Zizobet" /></div>
+                </div></div>
+                <div class="step-modal-buttons">
+                    <a href="javascript:void(0)" class="btn btn-outline-light path-modal-cancel">Cancel</a>
+                    <a href="javascript:void(0)" class="btn btn-primary path-modal-save">Create path</a>
+                </div>
+            </div>
+        </div>
     </template>
 
     <template id="tpl-step-modal">

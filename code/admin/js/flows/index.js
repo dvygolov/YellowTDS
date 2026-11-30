@@ -17,10 +17,10 @@ import {
     handleDeleteFlow,
     handleAddFlow,
     handleAddPath,
+    handlePathOpen,
     handleDuplicatePath,
     handleRemovePath,
     handlePathNameInput,
-    handlePathWeightInput,
     initPathControls
 } from 'flows/handlers';
 import { initializeFlowReordering } from 'flows/reordering';
@@ -33,6 +33,7 @@ window.openFolderPicker = openFolderPicker;
 
 // ── Event dispatch maps ──
 var clickSelectors = [
+    { sel: '.path-list-name', fn: handlePathOpen },
     { sel: '.flow-remove-step-item', fn: handleRemoveStepItem },
     { sel: '.flow-step-add-existing', fn: handleStepAddExisting },
     { sel: '.flow-step-upload-zip', fn: handleStepUploadZip },
@@ -80,10 +81,6 @@ document.addEventListener('change', function (e) {
 document.addEventListener('input', function (e) {
     if (e.target.classList.contains('path-name-input')) {
         handlePathNameInput(e);
-        return;
-    }
-    if (e.target.classList.contains('path-weight')) {
-        handlePathWeightInput(e);
     }
 });
 

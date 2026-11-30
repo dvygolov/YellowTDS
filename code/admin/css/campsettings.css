@@ -2158,3 +2158,46 @@
     transform: scale(0.85);
     transform-origin: left center;
 }
+
+/* Path row controls (weight, active, duplicate, delete) aligned right */
+.path-row-controls {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.path-row-controls .path-active-switch {
+    margin: 0;
+}
+
+/* Modals live inside .camp-content but need explicit field styling */
+.step-modal-box .form-control {
+    background: #0d1830;
+    border: 1px solid #30466f;
+    color: #f8fbff;
+}
+.step-modal-box .form-select {
+    background-color: #0d1830;
+    border: 1px solid #30466f;
+    color: #f8fbff;
+}
+.step-modal-box .form-control::placeholder {
+    color: #667a9b;
+}
+.step-modal-box-narrow {
+    width: min(560px, 94vw);
+}
+/* Path name in the list is a real link into the path editor */
+.path-list-name {
+    color: #9cb5db;
+}
+.path-list-name:hover {
+    color: #bcc;
+}
+/* Keep jquery.modal (load mode, folder picker) above the step/path overlays */
+.jquery-modal.blocker {
+    z-index: 1070;
+}
+.jquery-modal.modal {
+    z-index: 1080;
+}

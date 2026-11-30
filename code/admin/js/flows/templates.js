@@ -179,6 +179,8 @@ export function buildPathListRow(fi, pi, pathName, weight, active, showWeight) {
     div.innerHTML =
         '<button type="button" class="reorder-handle path-drag-handle" title="Drag to reorder" aria-label="Reorder ' + pathName + '. Drag or use the arrow keys."><i class="bi bi-grip-vertical" aria-hidden="true"></i></button>' +
         '<a class="step-list-label path-list-name" href="#sec-path-' + fi + '-' + pi + '"></a>' +
+        '<span class="path-row-controls">' +
+        '<span class="flow-weight-col path-weight-wrap" style="display:' + (showWeight ? 'inline-block' : 'none') + '"><input type="number" step="1" min="0" class="form-control path-weight" value="' + weight + '" style="width:70px" aria-label="Path weight" /></span>' +
         '<label class="campaign-switch path-active-switch" for="path-active-' + fi + '-' + pi + '">' +
         '<input type="checkbox" id="path-active-' + fi + '-' + pi + '" class="campaign-switch-input path-active" aria-label="Path active"' + (active ? ' checked' : '') + ' />' +
         '<span class="campaign-switch-track" aria-hidden="true">' +
@@ -186,8 +188,9 @@ export function buildPathListRow(fi, pi, pathName, weight, active, showWeight) {
         '<span class="campaign-switch-option campaign-switch-option-on">On</span>' +
         '<span class="campaign-switch-thumb"></span>' +
         '</span></label>' +
-        '<span class="flow-weight-col path-weight-wrap" style="display:' + (showWeight ? 'inline-block' : 'none') + '"><span class="path-weight-label">' + weight + '</span>%</span>' +
-        '<a href="javascript:void(0)" class="btn btn-danger campaign-icon-btn path-delete" title="Delete"><i class="bi bi-trash"></i></a>';
+        '<a href="javascript:void(0)" class="btn btn-outline-light campaign-icon-btn path-duplicate" title="Duplicate path"><i class="bi bi-copy"></i></a>' +
+        '<a href="javascript:void(0)" class="btn btn-danger campaign-icon-btn path-delete" title="Delete"><i class="bi bi-trash"></i></a>' +
+        '</span>';
     div.querySelector('.path-list-name').textContent = pathName;
     return div;
 }
@@ -349,9 +352,6 @@ export function updatePathListRow(fi, pi) {
     if (title) title.textContent = name;
     var nav = document.querySelector('.path-nav-item[data-flow-index="' + fi + '"][data-path-index="' + pi + '"] a');
     if (nav) nav.textContent = name;
-    var weightInp = sec.querySelector('.path-weight');
-    var weightLabel = row.querySelector('.path-weight-label');
-    if (weightLabel && weightInp) weightLabel.textContent = parseInt(weightInp.value, 10) || 0;
 }
 
 // ── Build a full flow section from template ──

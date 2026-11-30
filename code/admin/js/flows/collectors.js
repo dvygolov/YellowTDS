@@ -151,8 +151,8 @@ export function collectFlowsData() {
                 pathSec.querySelectorAll('.steps-list .step-list-row').forEach(function (row) {
                     pathSteps.push(collectOfferStepData(row));
                 });
-                var weightInp = pathSec.querySelector('.path-weight');
                 var listRow = document.querySelector('.path-list-row[data-flow-index="' + fi + '"][data-path-index="' + pi + '"]');
+                var weightInp = listRow ? listRow.querySelector('.path-weight') : null;
                 var activeInp = listRow ? listRow.querySelector('.path-active') : null;
                 paths.push({
                     name: (pathSec.querySelector('.path-name-input').value || '').trim(),

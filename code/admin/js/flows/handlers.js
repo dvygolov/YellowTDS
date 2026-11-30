@@ -1,5 +1,6 @@
 import { getFlowDist, redistributeWeights, redistributeWeightsAfterDelete } from 'flows/weights';
 import {
+    cloneTemplate,
     buildFolderRow, buildRedirectRow, buildCurlRow, buildErrorRow,
     buildFlowSection, buildStepSection, buildStepListRow, buildPathListRow, buildPathSection,
     getPathSection, renumberSteps, renumberPaths,
@@ -87,12 +88,6 @@ export function handleDistChange(e) {
 
 // ── Path name / weight edits ──
 export function handlePathNameInput(e) {
-    var sec = e.target.closest('.path-section');
-    if (!sec) return;
-    updatePathListRow(sec.dataset.flowIndex, sec.dataset.pathIndex);
-}
-
-export function handlePathWeightInput(e) {
     var sec = e.target.closest('.path-section');
     if (!sec) return;
     updatePathListRow(sec.dataset.flowIndex, sec.dataset.pathIndex);
@@ -221,15 +216,68 @@ export function handleRemoveStep(e) {
     renumberSteps(fi, pi);
 }
 
-// ── Add path to a flow ──
+// ── Add path: name popup first, path exists only after Create ──
+var pathOverlay = null;
+var pathCtx = null;
+
 export function handleAddPath(e) {
     var btn = e.target.closest('.flow-add-path');
     if (!btn) return;
     var fi = btn.dataset.fi;
-    createPath(fi, uniquePathName(fi, 'Path ' + (document.querySelectorAll('.path-section[data-flow-index="' + fi + '"]').length + 1)), null, true);
+    if (!pathOverlay) {
+        pathOverlay = cloneTemplate('tpl-path-modal').querySelector('.step-modal-overlay');
+        (document.querySelector('.camp-content') || document.body).appendChild(pathOverlay);
+        pathOverlay.querySelector('.path-modal-cancel').addEventListener('click', closePathModal);
+        pathOverlay.addEventListener('click', function (ev) {
+            if (ev.target === pathOverlay) closePathModal();
+        });
+        pathOverlay.querySelector('.path-modal-save').addEventListener('click', savePathModal);
+        pathOverlay.querySelector('.path-modal-name').addEventListener('keydown', function (ev) {
+            if (ev.key === 'Enter') savePathModal();
+        });
+    }
+    pathCtx = { fi: fi };
+    pathOverlay.querySelector('.path-modal-name').value = '';
+    pathOverlay.style.display = 'flex';
+    pathOverlay.querySelector('.path-modal-name').focus();
 }
 
-export function createPath(fi, pathName, sourceSec, openEditor) {
+function closePathModal() {
+    if (pathOverlay) pathOverlay.style.display = 'none';
+    pathCtx = null;
+}
+
+function savePathModal() {
+    if (!pathCtx) return;
+    var fi = pathCtx.fi;
+    var name = (pathOverlay.querySelector('.path-modal-name').value || '').trim();
+    if (!name) {
+        alert('Path name cannot be empty.');
+        return;
+    }
+    var existing = [];
+    document.querySelectorAll('.path-section[data-flow-index="' + fi + '"] .path-name-input').forEach(function (inp) {
+        existing.push(inp.value);
+    });
+    if (existing.indexOf(name) !== -1) {
+        alert('Path "' + name + '" already exists in this flow.');
+        return;
+    }
+    var sec = createPath(fi, name, null, false);
+    closePathModal();
+    if (sec && window.showSection) window.showSection(sec.id);
+}
+
+// ── Open path editor from the list name link ──
+export function handlePathOpen(e) {
+    var link = e.target.closest('.path-list-name');
+    if (!link) return;
+    e.preventDefault();
+    var target = (link.getAttribute('href') || '').substring(1);
+    if (target && window.showSection) window.showSection(target);
+}
+
+export function createPath(fi, pathName, sourceSec) {
     var list = document.getElementById('paths-list-' + fi);
     var flowSec = document.getElementById('sec-flow-' + fi);
     if (!list || !flowSec) return null;
@@ -258,11 +306,11 @@ export function createPath(fi, pathName, sourceSec, openEditor) {
     }
     flowSec.parentNode.insertBefore(sec, boundary);
 
-    var weightInp = sec.querySelector('.path-weight');
-    var weight = weightInp ? (parseInt(weightInp.value, 10) || 0) : 0;
     var sourceRow = sourceSec
         ? document.querySelector('.path-list-row[data-flow-index="' + fi + '"][data-path-index="' + sourceSec.dataset.pathIndex + '"]')
         : null;
+    var sourceWeight = sourceRow ? sourceRow.querySelector('.path-weight') : null;
+    var weight = sourceWeight ? (parseInt(sourceWeight.value, 10) || 0) : 0;
     var sourceActive = sourceRow ? sourceRow.querySelector('.path-active') : null;
     var isActive = sourceActive ? sourceActive.checked : true;
     list.appendChild(buildPathListRow(fi, pi, pathName, weight, isActive, showWeight));
@@ -286,20 +334,30 @@ export function createPath(fi, pathName, sourceSec, openEditor) {
     renumberSteps(fi, pi);
     initializeStepSortable(fi, pi);
     if (window.refreshCampaignNavTree) window.refreshCampaignNavTree();
-    if (openEditor) openStepModal(fi, pi, null);
     return sec;
 }
 
-// ── Duplicate path ──
+// ── Duplicate path (button lives in the paths list row) ──
 export function handleDuplicatePath(e) {
     var btn = e.target.closest('.path-duplicate');
     if (!btn) return;
+    var row = btn.closest('.path-list-row');
     var sec = btn.closest('.path-section');
-    if (!sec) return;
-    var fi = sec.dataset.flowIndex;
-    var nameInp = sec.querySelector('.path-name-input');
+    var fi, pi;
+    if (row) {
+        fi = row.dataset.flowIndex;
+        pi = row.dataset.pathIndex;
+    } else if (sec) {
+        fi = sec.dataset.flowIndex;
+        pi = sec.dataset.pathIndex;
+    } else {
+        return;
+    }
+    var sourceSec = getPathSection(fi, pi);
+    if (!sourceSec) return;
+    var nameInp = sourceSec.querySelector('.path-name-input');
     var base = nameInp ? nameInp.value : 'Path';
-    var copy = createPath(fi, uniquePathName(fi, base + ' copy'), sec, false);
+    var copy = createPath(fi, uniquePathName(fi, base + ' copy'), sourceSec);
     if (copy && window.showSection) window.showSection(copy.id);
 }
 
@@ -456,7 +514,7 @@ export function handleAddFlow(flowType = 'offer') {
         var stepFrag = buildStepSection(fi, 0, flowName, 'safe');
         document.getElementById('sec-flow-' + fi).appendChild(stepFrag);
     } else {
-        createPath(fi, 'Path 1', null, false);
+        createPath(fi, 'Path 1', null);
         initializePathSortable(fi);
     }
 
