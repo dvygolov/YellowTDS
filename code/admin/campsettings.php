@@ -411,7 +411,7 @@ $jsGateEnabled = !$isTrafficBack && $c->black->jsBotDetection->enabled;
             <span class="flow-group-title">HTTP response</span>
             <?php if ($flow->isSafe()) { ?>
             <div class="flow-step-error-items">
-                <?php foreach ($step->getItems() as $code) { ?>
+                <?php foreach (($step->errorCodes !== [] ? $step->errorCodes : [$step->errorCode]) as $code) { ?>
                 <div class="form-group-inner flow-path-item"><div class="row">
                     <div class="col-lg-3"><label class="login2 pull-left pull-left-pro">HTTP code:</label></div>
                     <div class="col-lg-3"><input type="number" min="100" max="599" step="1" class="form-control flow-step-error-code" value="<?= htmlspecialchars($code) ?>" required /></div>
