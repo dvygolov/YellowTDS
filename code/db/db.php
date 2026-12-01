@@ -1797,9 +1797,18 @@ class Db
                 continue;
             }
 
+            if ($field === 'path') {
+                $pathExpr = "COALESCE(NULLIF(path, ''), 'unknown')";
+                $selectParts[] = $pathExpr . ' AS path';
+                $groupByParts[] = $pathExpr;
+                $orderByParts[] = 'path';
+                $normalizedFields[] = 'path';
+                continue;
+            }
+
             if (in_array($field, [
                 'campaign', 'country', 'lang', 'os', 'osver', 'brand', 'model', 'device',
-                'isp', 'client', 'clientver', 'flow', 'step', 'landing', 'path',
+                'isp', 'client', 'clientver', 'flow', 'step', 'landing',
             ], true)) {
                 $selectParts[] = $field;
                 $groupByParts[] = $field;

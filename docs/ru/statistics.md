@@ -84,6 +84,14 @@ MVT всегда ограничен конкретными campaign, flow, step 
 
 ![Группировка статистики по Referer](../assets/screenshots/statistics-referer-grouping.png)
 
+## Группировка по Path
+
+В списке **Group By** доступно измерение **Path** — имя пути, выбранного внутри flow. Оно показывает, сколько трафика ушло в каждый путь. Комбинируйте **Flow → Path**, чтобы различать пути с одинаковыми именами в разных flows.
+
+Клики Safe Flows и записи без сохранённого пути попадают в группу `unknown`. Группировка по **Path** не разбивает трафик по шагам воронки: для шагов используйте **Step** и **Landing**.
+
+![Группировка статистики по Path](../assets/screenshots/statistics-path-grouping.png)
+
 ## Custom metrics
 
 Можно создавать формульные custom columns и использовать:

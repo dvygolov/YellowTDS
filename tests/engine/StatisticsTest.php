@@ -405,6 +405,28 @@ class StatisticsTest extends TestCase
         $this->assertEquals(2, $byReferer['unknown']['clicks']);
     }
 
+    public function testGroupByPath(): void
+    {
+        $this->db->seedClicks([
+            ['clickid' => 'p1', 'flow' => 'Flow 1', 'path' => 'Path A'],
+            ['clickid' => 'p2', 'flow' => 'Flow 1', 'path' => 'Path A'],
+            ['clickid' => 'p3', 'flow' => 'Flow 1', 'path' => 'Path B'],
+            ['clickid' => 'p4', 'flow' => 'Flow 1', 'path' => ''],
+        ]);
+
+        $result = $this->stat(['clicks'], ['path']);
+
+        $byPath = [];
+        foreach ($result as $row) {
+            $byPath[$row['group']] = $row['clicks'];
+        }
+
+        $this->assertSame(1, $byPath['unknown']);
+        $this->assertSame(2, $byPath['Path A']);
+        $this->assertSame(1, $byPath['Path B']);
+        $this->assertSame(4, (int)$result[0]['_stats_totals']['clicks']);
+    }
+
     public function testEventMetricsAggregateFromClickSteps(): void
     {
         $this->db->seedClicks([

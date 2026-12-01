@@ -85,6 +85,7 @@ class AvailableColumns
         "clientver",
         "referer",
         "flow",
+        "path",
         "step",
         "landing"
     ];
@@ -410,6 +411,12 @@ class TableColumns
             "title" => "Flow",
             "headerTooltip" => "Traffic flow",
             "field" => "flow",
+            "headerFilter" => "input",
+        ],
+        'path' => [
+            "title" => "Path",
+            "headerTooltip" => "Funnel path selected inside the flow",
+            "field" => "path",
             "headerFilter" => "input",
         ],
         'country' => [

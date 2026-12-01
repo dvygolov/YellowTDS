@@ -74,6 +74,14 @@ The **Group By** list includes a **Referer** dimension — the full source URL s
 
 ![Statistics grouped by Referer](../assets/screenshots/statistics-referer-grouping.png)
 
+## Path Grouping
+
+The **Group By** list includes a **Path** dimension — the name of the path selected inside a flow. It shows how much traffic went into each path. Combine **Flow → Path** to tell paths with the same name in different flows apart.
+
+Safe Flow clicks and rows without a stored path fall into the `unknown` group. **Path** grouping does not split traffic by funnel step; use **Step** and **Landing** for that.
+
+![Statistics grouped by Path](../assets/screenshots/statistics-path-grouping.png)
+
 ## Custom Metrics
 
 Custom formula columns can use:

@@ -27,7 +27,7 @@ final class ManagementApi
 
     private const GROUP_BY_FIELDS = [
         'date', 'country', 'isp', 'lang', 'os', 'osver', 'device', 'brand', 'model',
-        'client', 'clientver', 'flow', 'step', 'landing',
+        'client', 'clientver', 'flow', 'path', 'step', 'landing',
     ];
 
     private const FILTER_FIELDS = [
