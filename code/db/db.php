@@ -1798,7 +1798,7 @@ class Db
             }
 
             if (in_array($field, [
-                'country', 'lang', 'os', 'osver', 'brand', 'model', 'device',
+                'campaign', 'country', 'lang', 'os', 'osver', 'brand', 'model', 'device',
                 'isp', 'client', 'clientver', 'flow', 'step', 'landing', 'path',
             ], true)) {
                 $selectParts[] = $field;
@@ -1830,7 +1830,7 @@ class Db
         array $queryFields,
         array $statusColumns,
         array $groupByFields,
-        int $campId,
+        ?int $campId,
         string $startDate,
         string $endDate,
         string $timezone,
@@ -1882,8 +1882,13 @@ class Db
             $conversionStepJoin = '';
         }
 
+        $sourceClickWhere = $campId === null ? '' : "\n            WHERE c.campaign_id = :sourceCampId";
+        $sourceConversionWhere = $campId === null ? '' : "\n            WHERE cv.campaign_id = :sourceConversionCampId";
+        $sourceBlockedWhere = $campId === null ? '' : "\n            WHERE b.campaign_id = :sourceCampId";
+        $campaignWhere = $campId === null ? '' : ' AND campaign_id = :campid';
+
         $baseQuery = "WITH stats_source AS (
-            SELECT c.id, c.campaign_id, c.country, c.lang, c.os, c.osver, c.brand, c.model, c.device,
+            SELECT c.id, c.campaign_id, cmp.name AS campaign, c.country, c.lang, c.os, c.osver, c.brand, c.model, c.device,
                    c.isp, c.client, c.clientver, c.referer, c.flow, {$clickStep} AS step, {$clickLanding} AS landing,
                    {$clickMvt} AS mvt_data,
                    c.path, c.status, c.params, c.unique_flags, c.clickid, c.step AS attribution_step,
@@ -1893,9 +1898,9 @@ class Db
                    {$clickCurrentStatus} AS metric_status, 0 AS status_occurrence,
                    {$clickCurrentFlag} AS current_status_event
             FROM clicks c{$clickStepJoin}
-            WHERE c.campaign_id = :sourceCampId
+            LEFT JOIN campaigns cmp ON cmp.id = c.campaign_id{$sourceClickWhere}
             UNION ALL
-            SELECT c.id, c.campaign_id, c.country, c.lang, c.os, c.osver, c.brand, c.model, c.device,
+            SELECT c.id, c.campaign_id, cmp.name AS campaign, c.country, c.lang, c.os, c.osver, c.brand, c.model, c.device,
                    c.isp, c.client, c.clientver, c.referer, c.flow, {$conversionStep} AS step, {$conversionLanding} AS landing,
                    {$conversionMvt} AS mvt_data,
                    c.path, c.status, c.params, NULL AS unique_flags, c.clickid, cv.step AS attribution_step,
@@ -1906,9 +1911,9 @@ class Db
                    {$conversionCurrentFlag} AS current_status_event
             FROM conversions cv
             INNER JOIN clicks c ON c.clickid = cv.clickid{$conversionStepJoin}
-            WHERE cv.campaign_id = :sourceConversionCampId
+            LEFT JOIN campaigns cmp ON cmp.id = c.campaign_id{$sourceConversionWhere}
             UNION ALL
-            SELECT b.id, b.campaign_id, b.country, b.lang, b.os, b.osver, b.brand, b.model, b.device,
+            SELECT b.id, b.campaign_id, cmp.name AS campaign, b.country, b.lang, b.os, b.osver, b.brand, b.model, b.device,
                    b.isp, b.client, b.clientver, NULL AS referer, b.flow, 0 AS step, b.variant AS landing,
                    '{}' AS mvt_data,
                    '' AS path, NULL AS status, b.params, NULL AS unique_flags, '' AS clickid, 0 AS attribution_step,
@@ -1917,10 +1922,10 @@ class Db
                    0.0 AS click_cost, 0.0 AS conversion_payout,
                    NULL AS metric_status, 0 AS status_occurrence, 0 AS current_status_event
             FROM blocked b
-            WHERE b.campaign_id = :sourceCampId
+            LEFT JOIN campaigns cmp ON cmp.id = b.campaign_id{$sourceBlockedWhere}
         ) SELECT %s
         FROM stats_source c
-        WHERE campaign_id = :campid AND stat_time BETWEEN :startDate AND :endDate";
+        WHERE stat_time BETWEEN :startDate AND :endDate{$campaignWhere}";
 
         $selectParts = $this->get_stats_source_select_parts($queryFields, $statusColumns);
         $groupParts = $this->build_stats_group_parts(
@@ -1952,9 +1957,11 @@ class Db
             add_log('errors', 'Error preparing statistics statement: ' . $db->lastErrorMsg());
             return [];
         }
-        $stmt->bindValue(':campid', $campId, SQLITE3_INTEGER);
-        $stmt->bindValue(':sourceCampId', $campId, SQLITE3_INTEGER);
-        $stmt->bindValue(':sourceConversionCampId', $campId, SQLITE3_INTEGER);
+        if ($campId !== null) {
+            $stmt->bindValue(':campid', $campId, SQLITE3_INTEGER);
+            $stmt->bindValue(':sourceCampId', $campId, SQLITE3_INTEGER);
+            $stmt->bindValue(':sourceConversionCampId', $campId, SQLITE3_INTEGER);
+        }
         $stmt->bindValue(':startDate', $startDate, SQLITE3_INTEGER);
         $stmt->bindValue(':endDate', $endDate, SQLITE3_INTEGER);
         if ($mvtScoped) {
@@ -1985,7 +1992,7 @@ class Db
     private function query_event_statistics_levels(
         array $eventMetricFields,
         array $groupByFields,
-        int $campId,
+        ?int $campId,
         string $startDate,
         string $endDate,
         string $timezone,
@@ -2012,10 +2019,13 @@ class Db
             return [];
         }
 
-        $sourceColumns = "c.campaign_id, c.country, c.lang, c.os, c.osver, c.brand, c.model, c.device,
+        $sourceColumns = "c.campaign_id, cmp.name AS campaign, c.country, c.lang, c.os, c.osver, c.brand, c.model, c.device,
             c.isp, c.client, c.clientver, c.referer, c.flow, cs.step, cs.variant AS landing,
             c.path, c.status, c.params, c.clickid, c.time AS stat_time, cs.events,
             cs.mvt AS mvt_data";
+        $eventCampaignWhere = $campId === null
+            ? ''
+            : "\n                        WHERE c.campaign_id = :eventSourceCampId";
 
         $groupParts = $this->build_stats_group_parts(
             $groupByFields,
@@ -2042,7 +2052,8 @@ class Db
         $buildSamplesCte = static function (array $definitions) use (
             $sourceColumns,
             $groupSelect,
-            $filterWhere
+            $filterWhere,
+            $eventCampaignWhere
         ): string {
             if (count($definitions) > self::EVENT_JSON_TREE_METRIC_THRESHOLD) {
                 // A wide, sparse selection is cheaper as one JSON-tree walk
@@ -2061,7 +2072,7 @@ class Db
                         SELECT {$sourceColumns}
                         FROM clicks c
                         INNER JOIN click_steps cs ON cs.clickid = c.clickid
-                        WHERE c.campaign_id = :eventSourceCampId
+                        LEFT JOIN campaigns cmp ON cmp.id = c.campaign_id{$eventCampaignWhere}
                     ),
                     event_samples AS (
                         SELECT {$groupSelect}
@@ -2091,7 +2102,7 @@ class Db
                     SELECT {$sourceColumns}
                     FROM clicks c
                     INNER JOIN click_steps cs ON cs.clickid = c.clickid
-                    WHERE c.campaign_id = :eventSourceCampId
+                    LEFT JOIN campaigns cmp ON cmp.id = c.campaign_id{$eventCampaignWhere}
                 ),
                 event_samples AS (
                     SELECT {$groupSelect}md.metric_base,
@@ -2115,7 +2126,9 @@ class Db
             if ($stmt === false) {
                 return false;
             }
-            $stmt->bindValue(':eventSourceCampId', $campId, SQLITE3_INTEGER);
+            if ($campId !== null) {
+                $stmt->bindValue(':eventSourceCampId', $campId, SQLITE3_INTEGER);
+            }
             $stmt->bindValue(':startDate', $startDate, SQLITE3_INTEGER);
             $stmt->bindValue(':endDate', $endDate, SQLITE3_INTEGER);
             if ($mvtGrouping !== []) {
@@ -2432,7 +2445,7 @@ class Db
     public function get_statistics(
         array $selectedColumns,
         array $groupByFields,
-        int $campId,
+        ?int $campId,
         string $startDate,
         string $endDate,
         string $timezone,

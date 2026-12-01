@@ -40,7 +40,10 @@ $dataset = $db->get_campaigns(
     <div class="all-content-wrapper dashboard-content" id="dashboardContent">
         <div class="buttons-block">
             <button id="newCampaign" title="Create new campaign" class="btn btn-primary"><i
-                    class="bi bi-plus-circle-fill"></i> New</button>
+                    class="bi bi-plus-circle-fill"></i> Campaign</button>
+            <a id="openStatistics" href="stats.php?startdate=<?=urlencode($calendarDates[0])?>&amp;enddate=<?=urlencode($calendarDates[1])?>"
+               title="Open statistics across all campaigns" class="btn btn-info"><i
+                    class="bi bi-bar-chart-line-fill"></i> Statistics</a>
             <div class="system-status-inline" id="systemStatus" role="status" aria-live="polite">
                 <span class="system-status-item" id="statusFree" title="Free space on the disk containing YellowTDS">
                     <i class="bi bi-device-hdd" aria-hidden="true"></i>
@@ -85,8 +88,12 @@ $dataset = $db->get_campaigns(
             align-items: center;
             margin-bottom: 15px;
         }
-        .buttons-block > #newCampaign {
+        .buttons-block > #newCampaign,
+        .buttons-block > #openStatistics {
             flex: 0 0 auto;
+        }
+        .buttons-block > #openStatistics {
+            margin-left: 8px;
         }
         .buttons-right {
             display: flex;

@@ -119,22 +119,36 @@ class AvailableColumns
         return self::$$clmnsName;
     }
 
+    public static function get_global_groupby_columns(): array
+    {
+        return array_values(array_unique(array_merge(['campaign'], self::$groupbyColumns)));
+    }
+
     public static function get_stats_columns_for_campaign(Campaign $campaign): array
     {
-        $columns = self::$statsColumns;
+        return array_merge(self::$statsColumns, self::get_event_columns($campaign->events));
+    }
+
+    /**
+     * Event metric columns configured on one campaign.
+     * The global statistics page unions these columns across all campaigns.
+     */
+    public static function get_event_columns($events): array
+    {
+        $columns = [];
 
         $ordinaryEvents = [];
-        if ($campaign->events->scrollTrackingUse) {
-            foreach ($campaign->events->scrollTrackingThresholds as $threshold) {
+        if ($events->scrollTrackingUse) {
+            foreach ($events->scrollTrackingThresholds as $threshold) {
                 $ordinaryEvents['scroll_' . $threshold] = "Scroll {$threshold}%";
             }
         }
-        if ($campaign->events->timeTrackingUse) {
-            foreach ($campaign->events->timeTrackingThresholds as $threshold) {
+        if ($events->timeTrackingUse) {
+            foreach ($events->timeTrackingThresholds as $threshold) {
                 $ordinaryEvents['stay_' . $threshold . 's'] = "Visible {$threshold}s";
             }
         }
-        foreach ($campaign->events->customEventNames as $eventName) {
+        foreach ($events->customEventNames as $eventName) {
             $ordinaryEvents[$eventName] = ucwords(str_replace('_', ' ', $eventName));
         }
 
@@ -152,7 +166,7 @@ class AvailableColumns
             }
         }
 
-        if ($campaign->events->performanceTrackingUse) {
+        if ($events->performanceTrackingUse) {
             $performanceMetrics = [
                 'ttfb' => ['TTFB', 'Time to First Byte in milliseconds.'],
                 'fcp' => ['FCP', 'First Contentful Paint in milliseconds.'],

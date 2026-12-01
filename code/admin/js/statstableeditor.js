@@ -17,8 +17,17 @@ let mvtGroupingDraft = null;
 let mvtTestsSortable = null;
 let mvtGroupingTooltip = null;
 
-function initializeStatsTableEditor(availableColumns, selectedMetrics, availableDimensions, selectedDimensions, tableName, saveUrl, existingFilters, existingOrderby, campaignStatuses = [], availableMvtPlacements = [], existingMvt = {}) {
+function initializeStatsTableEditor(availableColumns, selectedMetrics, availableDimensions, selectedDimensions, tableName, saveUrl, existingFilters, existingOrderby, campaignStatuses = [], availableMvtPlacements = [], existingMvt = {}, editorOptions = {}) {
     const MAX_GROUPBY_SELECTIONS = 3;
+    const redirectParam = editorOptions.redirectParam || 'table';
+    const nameLabel = editorOptions.nameLabel || 'Table Name';
+    const entityLabel = editorOptions.entityLabel || 'table';
+    const showMvt = editorOptions.showMvt !== false;
+
+    const nameLabelElement = document.getElementById('tableNameLabel');
+    if (nameLabelElement) nameLabelElement.textContent = nameLabel;
+    const mvtButton = document.getElementById('openMvtGrouping');
+    if (mvtButton) mvtButton.style.display = showMvt ? '' : 'none';
 
     customColumnsState = new Map();
     statusColumnsState = new Map();
@@ -52,7 +61,7 @@ function initializeStatsTableEditor(availableColumns, selectedMetrics, available
     initializeSortable('dimensionsColumns', 'dimensions');
 
     const tableNameInput = document.getElementById('tableName');
-    if (tableName) tableNameInput.value = tableName;
+    tableNameInput.value = tableName || '';
 
     const regularDimensions = selectedDimensions.filter((d) => !d.startsWith('param.') && d !== 'mvt');
     const paramDimensions = selectedDimensions.filter((d) => d.startsWith('param.'));
@@ -119,7 +128,7 @@ function initializeStatsTableEditor(availableColumns, selectedMetrics, available
 
     document.getElementById('saveTableBtn').onclick = async () => {
         const name = tableNameInput.value.trim();
-        if (!name) { alert('Please enter a table name'); return; }
+        if (!name) { alert(`Please enter a ${entityLabel} name`); return; }
 
         const columns = collectSelectedMetricConfigs();
         if (!columns.length) { alert('Please select at least one metric column'); return; }
@@ -153,10 +162,10 @@ function initializeStatsTableEditor(availableColumns, selectedMetrics, available
             const data = await res.json();
             if (data.error) throw new Error(data.msg || data.result || 'Save failed');
             const url = new URL(window.location.href);
-            url.searchParams.set('table', String(data.index));
+            url.searchParams.set(redirectParam, String(data.index));
             window.location.href = url.toString();
         } catch (err) {
-            alert('Error saving table: ' + err.message);
+            alert(`Error saving ${entityLabel}: ` + err.message);
         }
     };
 

@@ -119,8 +119,8 @@ if (count($ss->tables)>0){
     </script>
     <div class="buttons-block" style="display: flex; justify-content: space-between; align-items: center;">
         <div>
-            <button id="addNewTable" title="Add new statisctics table" class="btn btn-primary"><i
-                    class="bi bi-plus-circle-fill"></i>&nbsp;New</button>
+            <button id="addNewTable" title="Add new statistics table" class="btn btn-primary"><i
+                    class="bi bi-plus-circle-fill"></i>&nbsp;Table</button>
             <?php if (count($ss->tables)>0){ ?>
             <!-- Table selector with improved styling for dark background -->
             <span style="margin-left: 20px; display: inline-block;">
@@ -216,30 +216,11 @@ if (count($ss->tables)>0){
     <div class="tabulator-scroll-wrapper">
     <div id="<?=$tDomId?>" style="clear: both;"></div>
     </div>
+    <script src="js/statsview.js"></script>
     <script>
         let <?=$tJsVar?>Data = <?=$dJson?>;
         let <?=$tJsVar?>Columns = <?=$tColumns?>;
-        let <?=$tJsVar?>Table = new Tabulator('#<?=$tDomId?>', {
-            layout: "fitData",
-            columns: <?=$tJsVar?>Columns,
-            nestedFieldSeparator: false,
-            columnCalcs: "both",
-            pagination: "local",
-            paginationSize: 500,
-            paginationSizeSelector: [25, 50, 100, 200, 500, 1000, 2000, 5000],
-            paginationCounter: "rows",
-            dataTree: true,
-            dataTreeBranchElement:false,
-            dataTreeStartExpanded:false,
-            dataTreeChildIndent: 15,
-            data: <?=$tJsVar?>Data,
-            columnDefaults:{
-                tooltip:true,
-            },
-            dependencies:{
-                XLSX:XLSX,
-            }
-        });
+        let <?=$tJsVar?>Table = createStatsTable('#<?=$tDomId?>', <?=$tJsVar?>Columns, <?=$tJsVar?>Data);
 
         <?=$tJsVar?>Table.on("columnResized", async function (column) {
             let updatedColumn = { field: column.getField(), width: column.getWidth() };
@@ -259,91 +240,7 @@ if (count($ss->tables)>0){
         });
         
         document.getElementById("download<?=$tDomId?>").onclick = () => {
-            const treeData = <?=$tJsVar?>Data;
-            const table = <?=$tJsVar?>Table;
-
-            // Get visible columns from Tabulator
-            const cols = table.getColumns().filter(c => c.isVisible() && c.getField());
-            const fields = cols.map(c => c.getField());
-            const titles = cols.map(c => c.getDefinition().title || c.getField());
-
-            // Flatten tree into rows with depth info
-            const rowDepths = [];
-            const flatRows = [];
-            function walkTree(nodes, depth) {
-                for (const node of nodes) {
-                    flatRows.push(node);
-                    rowDepths.push(depth);
-                    if (node._children && node._children.length) {
-                        walkTree(node._children, depth + 1);
-                    }
-                }
-            }
-            walkTree(treeData, 0);
-
-            // TOTAL row from Tabulator's columnCalcs (correct formulas for %, ratios, etc.)
-            const calcResults = table.getCalcResults();
-            const totalData = calcResults.bottom || {};
-            totalData[fields[0]] = 'TOTAL';
-
-            // Build AOA
-            const aoa = [titles];
-            flatRows.forEach(node => {
-                aoa.push(fields.map(f => { const v = node[f]; return v !== undefined && v !== null ? v : ''; }));
-            });
-            aoa.push(fields.map(f => {
-                const v = totalData[f];
-                if (v === undefined || v === null) return '';
-                if (typeof v === 'string' && v !== 'TOTAL') { const n = parseFloat(v); if (!isNaN(n)) return n; }
-                return v;
-            }));
-
-            // Build worksheet + workbook
-            const ws = XLSX.utils.aoa_to_sheet(aoa);
-            // Set hidden rows (SheetJS community writes hidden but not outlineLevel)
-            ws['!rows'] = [{}]; // header
-            rowDepths.forEach(d => ws['!rows'].push(d > 0 ? { hidden: true } : {}));
-            ws['!rows'].push({}); // TOTAL
-
-            const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, 'Sheet1');
-
-            // Generate xlsx as zip, patch sheet XML to add outlineLevel + outlinePr
-            const maxDepth = Math.max(0, ...rowDepths);
-            if (maxDepth > 0) {
-                const zipData = XLSX.write(wb, { bookType: 'xlsx', type: 'array', compression: true });
-                const zip = new JSZip();
-                zip.loadAsync(zipData).then(z => {
-                    return z.file('xl/worksheets/sheet1.xml').async('string');
-                }).then(xml => {
-                    // Add outlineLevel to <row> elements (row numbers are 1-indexed, row 1 = header)
-                    let rowIdx = 0;
-                    xml = xml.replace(/<row /g, (match) => {
-                        const dataIdx = rowIdx - 1; // -1 for header row
-                        rowIdx++;
-                        if (dataIdx >= 0 && dataIdx < rowDepths.length && rowDepths[dataIdx] > 0) {
-                            return match + 'outlineLevel="' + rowDepths[dataIdx] + '" ';
-                        }
-                        return match;
-                    });
-                    // Add <sheetPr><outlinePr summaryBelow="0"/></sheetPr> after <worksheet> tag
-                    xml = xml.replace(/<sheetPr[^>]*\/>/, '<sheetPr><outlinePr summaryBelow="0"/></sheetPr>');
-                    xml = xml.replace(/<sheetPr>/, '<sheetPr><outlinePr summaryBelow="0"/>');
-                    if (!xml.includes('outlinePr')) {
-                        xml = xml.replace(/<worksheet[^>]*>/, '$&<sheetPr><outlinePr summaryBelow="0"/></sheetPr>');
-                    }
-                    return zip.file('xl/worksheets/sheet1.xml', xml).generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-                }).then(blob => {
-                    const url = URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.href = url;
-                    a.download = `<?=$tName?>${getDateSuffix()}.xlsx`;
-                    a.click();
-                    URL.revokeObjectURL(url);
-                });
-            } else {
-                XLSX.writeFile(wb, `<?=$tName?>${getDateSuffix()}.xlsx`);
-            }
+            downloadStatsTableXlsx(<?=$tJsVar?>Table, <?=$tJsVar?>Data, <?=json_encode($tName)?>);
         };
         document.getElementById("columnsSelect<?=$tDomId?>").onclick = async () => {
             let selectedClmns = <?= json_encode($tSettings->columns) ?>;

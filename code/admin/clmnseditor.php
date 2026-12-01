@@ -3,6 +3,7 @@ require_once __DIR__ . '/password.php';
 require_once __DIR__ . '/../settings.php';
 require_once __DIR__ . '/../db/db.php';
 require_once __DIR__ . '/../logging.php';
+require_once __DIR__ . '/clmns.php';
 
 $passOk = check_password(false);
 if (!$passOk)
@@ -94,6 +95,20 @@ switch ($action) {
             return send_clmnseditor_result("Error sharing table", true);
         }
         return send_clmnseditor_result("Table shared to {$copied} campaign(s)");
+    case 'catalog':
+        require_once __DIR__ . '/statscatalog.php';
+        try {
+            $rows = $db->get_campaign_runtime_rows();
+        } catch (Throwable $e) {
+            return send_clmnseditor_result("Error loading campaign settings: " . $e->getMessage(), true);
+        }
+        return send_clmnseditor_result("OK", false, GlobalStatsCatalog::build($rows));
+    case 'saveview':
+        return save_common_view($postData);
+    case 'delview':
+        return delete_common_view((int)($_REQUEST['id'] ?? 0));
+    case 'viewwidth':
+        return update_common_view_width((int)($_REQUEST['id'] ?? 0), $postData);
     default:
         return send_clmnseditor_result("Error: unknown action", true);
 }
@@ -477,4 +492,171 @@ function share_stats_table(int $sourceCampId, string $tableName, array $targetCa
     }
 
     return $copied;
+}
+
+function get_common_views(): array
+{
+    global $db;
+    $settings = $db->get_common_settings();
+    $views = $settings['statistics']['views'] ?? [];
+    return is_array($views) ? array_values($views) : [];
+}
+
+function save_common_views(array $views): bool
+{
+    global $db;
+    $settings = $db->get_common_settings();
+    if (!isset($settings['statistics']) || !is_array($settings['statistics'])) {
+        $settings['statistics'] = [];
+    }
+    $settings['statistics']['views'] = array_values($views);
+    return $db->set_common_settings($settings);
+}
+
+function next_common_view_id(array $views): int
+{
+    $max = 0;
+    foreach ($views as $view) {
+        $max = max($max, (int)($view['id'] ?? 0));
+    }
+    return $max + 1;
+}
+
+function save_common_view(string $postData): void
+{
+    $data = json_decode($postData, true);
+    if (!is_array($data) || !isset($data['name'], $data['columns'], $data['groupby'])) {
+        send_clmnseditor_result("Error: invalid view configuration", true);
+        return;
+    }
+
+    $name = trim((string)$data['name']);
+    if ($name === '' || strlen($name) > 120) {
+        send_clmnseditor_result("Error: view name must be 1-120 characters", true);
+        return;
+    }
+
+    $normalizedColumns = [];
+    $validationError = validate_stats_columns_config((array)$data['columns'], $normalizedColumns);
+    if ($validationError !== null) {
+        send_clmnseditor_result($validationError, true);
+        return;
+    }
+    if ($normalizedColumns === []) {
+        send_clmnseditor_result("Error: select at least one metric column", true);
+        return;
+    }
+
+    $allowedDimensions = AvailableColumns::get_global_groupby_columns();
+    $groupby = [];
+    foreach ((array)$data['groupby'] as $dimension) {
+        if (!is_string($dimension) || $dimension === '') {
+            continue;
+        }
+        if (in_array($dimension, $allowedDimensions, true)) {
+            $groupby[] = $dimension;
+            continue;
+        }
+        if (str_starts_with($dimension, 'param.')) {
+            $key = substr($dimension, 6);
+            if (preg_match('/^[a-zA-Z0-9_]+$/', $key) === 1) {
+                $groupby[] = $dimension;
+            }
+        }
+    }
+    $groupby = array_values(array_unique($groupby));
+    if ($groupby === []) {
+        send_clmnseditor_result("Error: select at least one grouping dimension", true);
+        return;
+    }
+    if (count($groupby) > 3) {
+        send_clmnseditor_result("Error: at most 3 grouping dimensions are allowed", true);
+        return;
+    }
+
+    $viewId = (int)($_REQUEST['id'] ?? 0);
+    $views = get_common_views();
+    foreach ($views as $view) {
+        if (strcasecmp((string)($view['name'] ?? ''), $name) === 0
+            && (int)($view['id'] ?? 0) !== $viewId) {
+            send_clmnseditor_result("Error: a view with this name already exists", true);
+            return;
+        }
+    }
+
+    $view = [
+        'id' => $viewId > 0 ? $viewId : next_common_view_id($views),
+        'name' => $name,
+        'columns' => $normalizedColumns,
+        'groupby' => $groupby,
+        'filters' => is_array($data['filters'] ?? null) ? $data['filters'] : [],
+        'orderby' => is_array($data['orderby'] ?? null) ? $data['orderby'] : [],
+    ];
+
+    if ($viewId > 0) {
+        $found = false;
+        foreach ($views as $index => $existing) {
+            if ((int)($existing['id'] ?? 0) === $viewId) {
+                $views[$index] = $view;
+                $found = true;
+                break;
+            }
+        }
+        if (!$found) {
+            send_clmnseditor_result("Error: view not found", true);
+            return;
+        }
+    } else {
+        $views[] = $view;
+    }
+
+    if (!save_common_views($views)) {
+        send_clmnseditor_result("Error saving view", true);
+        return;
+    }
+    send_clmnseditor_result("View saved successfully", false, ['index' => $view['id']]);
+}
+
+function delete_common_view(int $viewId): void
+{
+    $views = get_common_views();
+    $remaining = array_values(array_filter(
+        $views,
+        static fn(array $view): bool => (int)($view['id'] ?? 0) !== $viewId
+    ));
+    if ($viewId <= 0 || count($remaining) === count($views)) {
+        send_clmnseditor_result("Error: view not found", true);
+        return;
+    }
+    if (!save_common_views($remaining)) {
+        send_clmnseditor_result("Error deleting view", true);
+        return;
+    }
+    send_clmnseditor_result("View deleted successfully");
+}
+
+function update_common_view_width(int $viewId, string $postData): void
+{
+    $width = json_decode($postData, true);
+    if (!is_array($width) || !isset($width['field']) || !array_key_exists('width', $width)) {
+        send_clmnseditor_result("Error: invalid width payload", true);
+        return;
+    }
+
+    $views = get_common_views();
+    foreach ($views as $index => $view) {
+        if ((int)($view['id'] ?? 0) !== $viewId) {
+            continue;
+        }
+        $columns = is_array($view['columns'] ?? null) ? $view['columns'] : [];
+        update_width($columns, $width);
+        $views[$index]['columns'] = $columns;
+        if (!save_common_views($views)) {
+            send_clmnseditor_result("Error saving view column width", true);
+            return;
+        }
+        send_clmnseditor_result("OK");
+        return;
+    }
+    send_clmnseditor_result("Error: view not found", true);
 }

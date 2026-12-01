@@ -20,6 +20,30 @@ The table editor follows the configuration workflow: **Group By** first, then **
 
 After **Save**, the page switches straight to the saved table — the new one or the one you just edited — so the result is visible without picking it manually in the **Table** list.
 
+## Global statistics across campaigns
+
+The **Statistics** button on the [Dashboard](admin-panel.md#dashboard) opens a separate all-campaign statistics page (`admin/stats.php`). It does not replace the campaign table on the dashboard: the dashboard remains the campaign list with row actions, while **Statistics** is for analytical views.
+
+The page provides:
+
+- **+ View** — create a saved view; the view list sits next to the button;
+- **editor** — the same editor as campaign tables: metrics, up to three dimensions, filters, and sorting;
+- **XLSX** — export the current view with its row hierarchy;
+- **Delete** — remove the view.
+
+Differences from campaign statistics:
+
+- **Group By** adds a **Campaign** dimension, which can be combined with Date, Country, and other dimensions;
+- **MVT** is unavailable because MVT placements belong to a specific campaign;
+- the status and event metric catalog is the union of every campaign's settings, so a column configured in one campaign is available in the global report;
+- there is no built-in base view: until a view is created, the page shows an empty state.
+
+Only campaigns with data for the selected period appear in the table; campaigns without traffic remain visible on the dashboard. The date range and timezone come from the header and common statistics settings. Status filtering, as in campaign statistics, uses the latest status. Sharing a view into campaigns is not supported because a view is global by definition.
+
+![Global statistics across campaigns](../assets/screenshots/statistics-global-view.png)
+
+![Global view editor with the Campaign dimension](../assets/screenshots/statistics-global-view-editor.png)
+
 ## Safe clicks
 
 **Clicks** counts visitors who entered an offer funnel. **Safe clicks** counts Blocked records: visitors routed to Safe Flows or rejected by JS Bot Detection. Both metrics can be used in the same report.

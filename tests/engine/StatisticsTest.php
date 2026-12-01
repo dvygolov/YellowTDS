@@ -1726,4 +1726,120 @@ class StatisticsTest extends TestCase
         }
         $this->assertEquals(2, $total);
     }
+
+    // ─── All-campaign views ───────────────────────────────────
+
+    public function testAllCampaignsGroupedByCampaignName(): void
+    {
+        $this->db->seedCampaign(2, 'Beta', []);
+        $this->db->seedClicks([
+            ['campaign_id' => 1, 'clickid' => 'a1'],
+            ['campaign_id' => 1, 'clickid' => 'a2'],
+            ['campaign_id' => 2, 'clickid' => 'b1'],
+        ]);
+
+        $result = $this->db->get_statistics(
+            ['clicks', 'uniques'],
+            ['campaign'],
+            null,
+            '0',
+            '9999999999',
+            'UTC'
+        );
+
+        $byCampaign = [];
+        foreach ($result as $row) {
+            $byCampaign[$row['group']] = $row;
+        }
+        $this->assertSame(2, $byCampaign['Test Campaign']['clicks']);
+        $this->assertSame(1, $byCampaign['Beta']['clicks']);
+        $this->assertSame(3, $result[0]['_stats_totals']['clicks']);
+    }
+
+    public function testAllCampaignsCampaignAndDateTree(): void
+    {
+        $this->db->seedCampaign(2, 'Beta', []);
+        $this->db->seedClicks([
+            ['campaign_id' => 1, 'clickid' => 'a1', 'time' => 1700000000],
+            ['campaign_id' => 1, 'clickid' => 'a2', 'time' => 1700100000],
+            ['campaign_id' => 2, 'clickid' => 'b1', 'time' => 1700000000],
+        ]);
+
+        $result = $this->db->get_statistics(
+            ['clicks'],
+            ['campaign', 'date'],
+            null,
+            '0',
+            '9999999999',
+            'UTC'
+        );
+
+        $byCampaign = [];
+        foreach ($result as $row) {
+            $byCampaign[$row['group']] = $row;
+        }
+        $this->assertSame(2, $byCampaign['Test Campaign']['clicks']);
+        $this->assertCount(2, $byCampaign['Test Campaign']['_children']);
+        $this->assertSame(1, $byCampaign['Beta']['clicks']);
+    }
+
+    public function testAllCampaignsCustomStatusColumn(): void
+    {
+        $this->db->seedCampaign(2, 'Beta', []);
+        $this->db->seedClicks([
+            ['campaign_id' => 1, 'clickid' => 'a1', 'status' => 'Reg'],
+            ['campaign_id' => 1, 'clickid' => 'a2', 'status' => 'Reg'],
+            ['campaign_id' => 2, 'clickid' => 'b1', 'status' => 'Reg'],
+        ]);
+
+        $result = $this->db->get_statistics(
+            [[
+                'field' => 'status.reg_count',
+                'title' => 'Reg count',
+                'status' => 'Reg',
+                'calculation' => 'count',
+                'status_metric' => true,
+            ]],
+            ['campaign'],
+            null,
+            '0',
+            '9999999999',
+            'UTC'
+        );
+
+        $byCampaign = [];
+        foreach ($result as $row) {
+            $byCampaign[$row['group']] = $row;
+        }
+        $this->assertSame(2, $byCampaign['Test Campaign']['status.reg_count']);
+        $this->assertSame(1, $byCampaign['Beta']['status.reg_count']);
+    }
+
+    public function testAllCampaignsEventMetrics(): void
+    {
+        $this->db->seedCampaign(2, 'Beta', []);
+        $this->db->seedClicks([
+            ['campaign_id' => 1, 'clickid' => 'a1', 'path' => ['landing-a'], 'step_events' => [['scroll_50' => 100]]],
+            ['campaign_id' => 1, 'clickid' => 'a2', 'path' => ['landing-a'], 'step_events' => [['scroll_50' => 300]]],
+            ['campaign_id' => 2, 'clickid' => 'b1', 'path' => ['landing-b'], 'step_events' => [['scroll_50' => 200]]],
+        ]);
+
+        $result = $this->db->get_statistics(
+            ['event.scroll_50.count', 'event.scroll_50.avg'],
+            ['campaign'],
+            null,
+            '0',
+            '9999999999',
+            'UTC'
+        );
+
+        $byCampaign = [];
+        foreach ($result as $row) {
+            $byCampaign[$row['group']] = $row;
+        }
+        $this->assertSame(2, $byCampaign['Test Campaign']['event.scroll_50.count']);
+        $this->assertEqualsWithDelta(200, $byCampaign['Test Campaign']['event.scroll_50.avg'], 0.001);
+        $this->assertSame(1, $byCampaign['Beta']['event.scroll_50.count']);
+        $this->assertEqualsWithDelta(200, $byCampaign['Beta']['event.scroll_50.avg'], 0.001);
+    }
 }

@@ -1,6 +1,7 @@
 {
   "statistics": {
     "timezone": "Europe/Moscow",
+    "views": [],
     "table": [
       {
         "field": "clicks",
