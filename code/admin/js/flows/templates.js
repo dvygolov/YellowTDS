@@ -7,37 +7,30 @@ export function cloneTemplate(id) {
     return tpl.content.cloneNode(true);
 }
 
-// ── Fill placeholders in a cloned fragment ──
+// ── Fill placeholders in a cloned fragment (attributes and every text node) ──
 function fillPlaceholders(fragment, fi, extraReplacements) {
-    var walker = document.createTreeWalker(fragment, NodeFilter.SHOW_ELEMENT);
+    var replacements = Object.assign({ '__FI__': String(fi) }, extraReplacements || {});
+    var pattern = new RegExp(Object.keys(replacements).map(function (placeholder) {
+        return placeholder.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }).join('|'), 'g');
+    var replaceValue = function (value) {
+        if (value.indexOf('__') === -1) return value;
+        return value.replace(pattern, function (match) { return String(replacements[match]); });
+    };
+
+    var walker = document.createTreeWalker(fragment, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) {
-        var el = walker.currentNode;
-        for (var i = 0; i < el.attributes.length; i++) {
-            var attr = el.attributes[i];
-            if (attr.value.indexOf('__FI__') !== -1) {
-                attr.value = attr.value.replace(/__FI__/g, fi);
-            }
+        var node = walker.currentNode;
+        if (node.nodeType === 3) {
+            var replacedText = replaceValue(node.nodeValue);
+            if (replacedText !== node.nodeValue) node.nodeValue = replacedText;
+            continue;
         }
-    }
-    if (extraReplacements) {
-        Object.keys(extraReplacements).forEach(function (placeholder) {
-            var val = extraReplacements[placeholder];
-            var allEls = fragment.querySelectorAll('*');
-            allEls.forEach(function (el) {
-                for (var i = 0; i < el.attributes.length; i++) {
-                    var attr = el.attributes[i];
-                    if (attr.value.indexOf(placeholder) !== -1) {
-                        attr.value = attr.value.replace(new RegExp(placeholder.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), val);
-                    }
-                }
-                if (el.childNodes.length === 1 && el.childNodes[0].nodeType === 3) {
-                    var text = el.childNodes[0].textContent;
-                    if (text.indexOf(placeholder) !== -1) {
-                        el.childNodes[0].textContent = text.replace(new RegExp(placeholder.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), val);
-                    }
-                }
-            });
-        });
+        for (var i = 0; i < node.attributes.length; i++) {
+            var attr = node.attributes[i];
+            var replacedAttr = replaceValue(attr.value);
+            if (replacedAttr !== attr.value) attr.value = replacedAttr;
+        }
     }
     return fragment;
 }
@@ -117,8 +110,6 @@ export function buildStepSection(fi, si, flowName, flowType = 'safe') {
         '__FLOWNAME__': flowName,
         '__STEPNUM__': String(stepNum)
     });
-    var title = safeFrag.querySelector('.flow-section-title');
-    if (title) title.innerHTML = flowName + ' &rsaquo; Safe action';
     var section = safeFrag.querySelector('.step-section');
     if (section) section.dataset.flowType = 'safe';
     var curlAction = safeFrag.querySelector('[data-role="curl-action"]');
@@ -362,7 +353,12 @@ export function buildFlowSection(fi, flowName, flowType = 'offer') {
     var section = frag.querySelector('.flow-section');
     if (section) section.dataset.flowType = flowType;
     var title = frag.querySelector('.flow-section-title');
-    if (title) title.innerHTML = '<i class="bi ' + (flowType === 'safe' ? 'bi-shield-check' : 'bi-diagram-2') + '" aria-hidden="true"></i> ' + flowName;
+    if (title) {
+        var icon = document.createElement('i');
+        icon.className = 'bi ' + (flowType === 'safe' ? 'bi-shield-check' : 'bi-diagram-2');
+        icon.setAttribute('aria-hidden', 'true');
+        title.replaceChildren(icon, document.createTextNode(' ' + flowName));
+    }
     if (flowType === 'safe') {
         frag.querySelector('.flow-distribution-group')?.remove();
         frag.querySelector('.flow-paths-group')?.remove();
