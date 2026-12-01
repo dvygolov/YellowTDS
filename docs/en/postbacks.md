@@ -19,7 +19,7 @@ Send a request to `api/postback.php` with:
 
 - `clickid` — required click identifier;
 - `status` — required internal name or alias;
-- `payout` — optional non-negative number, default `0`;
+- `payout` — optional number, default `0`; may be negative (for example, a revshare adjustment);
 - `currency` — optional three-letter code, default `USD`;
 - `tid` — optional transaction identifier; this is the default parameter name and can be changed or extended in **Conversions → Transaction ID parameters**;
 - `pbkey` — required only when campaign **Key protection** is enabled.
@@ -34,15 +34,15 @@ Example:
 
 Send at most one non-empty configured transaction ID parameter in a postback. Empty configured values are ignored; multiple non-empty names, array values, control characters, or a parameter duplicated between the query string and POST body are rejected. GET and form POST are supported explicitly; cookies are never read as postback parameters.
 
-The first accepted status is the clickid's initial conversion. Later status changes are stored in history but do not increase the base **Conversions** metric. `clicks.status` is the latest accepted status and `clicks.payout` is cumulative revenue. The raw incoming status is retained in history for diagnostics.
+The first accepted status is the clickid's initial conversion. Later status changes are stored in history but do not increase the base **Conversions** metric. `clicks.status` is the latest accepted status and `clicks.payout` is cumulative revenue. A negative payout is subtracted from the click's cumulative revenue and from the Revenue, Profit, ROI, and EPC metrics. The raw incoming status is retained in history for diagnostics.
 
 Unknown statuses are rejected and written to the warning log. When **Key protection** is enabled, any rejected postback is returned as a generic `404 Not Found` unless Debug Mode is enabled. Without Key protection, YellowTDS always returns the actual JSON result.
 
 ## Duplicate Transactions and Paid Repeats
 
-When Transaction ID deduplication is enabled, a transaction ID can be used only once within the configured parameter that received it. A paid repeat of the current status requires a new transaction ID in that namespace; status or payout correction by reusing a prior ID is not supported. A repeat of the current status without payout is always rejected.
+When Transaction ID deduplication is enabled, a transaction ID can be used only once within the configured parameter that received it. A repeat of the current status with a non-zero payout (including a negative one) requires a new transaction ID in that namespace; status or payout correction by reusing a prior ID is not supported. A repeat of the current status without payout or with a zero payout is always rejected.
 
-When deduplication is disabled, **Paid repeat without transaction ID** controls a paid repeat of the current status:
+When deduplication is disabled, **Paid repeat without transaction ID** controls a repeat of the current status with a non-zero payout (positive or negative):
 
 - **Reject duplicate** — reject it; this is the default.
 - **Accept as upsell** — append another history row and add its payout.

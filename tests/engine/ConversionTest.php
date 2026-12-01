@@ -129,6 +129,54 @@ final class ConversionTest extends TestCase
         $this->assertCount(2, $this->db->fetchConversions('c1'));
     }
 
+    public function testNegativePayoutRepeatSubtractsFromRevenue(): void
+    {
+        $this->db->seedClicks([['clickid' => 'c1', 'userid' => 'u1']]);
+        $service = new ConversionService($this->db);
+        $this->assertTrue($service->record($this->campaign, 'c1', 'purchase', 'postback', 10, 'USD', 't1')['accepted']);
+
+        $withoutTid = $service->record($this->campaign, 'c1', 'purchase', 'postback', -4);
+        $zeroRepeat = $service->record($this->campaign, 'c1', 'purchase', 'postback', 0, 'USD', 't-zero');
+        $negative = $service->record($this->campaign, 'c1', 'purchase', 'postback', -4, 'USD', 't2');
+
+        $this->assertSame('tid_required', $withoutTid['code']);
+        $this->assertSame('duplicate_status', $zeroRepeat['code']);
+        $this->assertTrue($negative['accepted']);
+        $this->assertEqualsWithDelta(6, $this->db->get_click_by_clickid('c1')['payout'], 0.001);
+        $rows = $this->db->fetchConversions('c1');
+        $this->assertCount(2, $rows);
+        $this->assertEqualsWithDelta(-4, (float)$rows[1]['payout'], 0.001);
+        $this->assertSame(0, $rows[1]['is_initial']);
+        $this->assertSame(0, $rows[1]['changes_status']);
+    }
+
+    public function testNegativePayoutAcceptedAsStatusChangeAndInitialConversion(): void
+    {
+        $this->db->seedClicks([
+            ['clickid' => 'c1', 'userid' => 'u1'],
+            ['clickid' => 'c2', 'userid' => 'u2'],
+        ]);
+        $service = new ConversionService($this->db);
+        $this->assertTrue($service->record($this->campaign, 'c1', 'purchase', 'postback', 10, 'USD', 't1')['accepted']);
+
+        $correction = $service->record($this->campaign, 'c1', 'reject', 'postback', -10);
+        $negativeFirst = $service->record($this->campaign, 'c2', 'purchase', 'postback', -7.5);
+
+        $this->assertTrue($correction['accepted']);
+        $this->assertEqualsWithDelta(0, $this->db->get_click_by_clickid('c1')['payout'], 0.001);
+        $this->assertTrue($negativeFirst['accepted']);
+        $this->assertEqualsWithDelta(-7.5, $this->db->get_click_by_clickid('c2')['payout'], 0.001);
+    }
+
+    public function testNonFinitePayoutIsRejected(): void
+    {
+        $this->db->seedClicks([['clickid' => 'c1', 'userid' => 'u1']]);
+        $result = (new ConversionService($this->db))->record($this->campaign, 'c1', 'purchase', 'postback', 'INF');
+
+        $this->assertSame('invalid_payout', $result['code']);
+        $this->assertCount(0, $this->db->fetchConversions('c1'));
+    }
+
     public function testTransactionIdParameterListNormalizesAndPersists(): void
     {
         $parameters = ConversionSettings::normalizeTransactionIdParameters(

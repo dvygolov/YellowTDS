@@ -2910,7 +2910,7 @@ class Db
                 $currentStatus = isset($click['status']) ? (string)$click['status'] : '';
                 $sameStatus = $currentStatus !== '' && strcasecmp($currentStatus, $status) === 0;
                 if ($sameStatus) {
-                    if (!$payoutProvided || $payout <= 0) {
+                    if (!$payoutProvided || $payout == 0.0) {
                         return ['accepted' => false, 'code' => 'duplicate_status', 'message' => 'The click already has this status.'];
                     }
                     if ($tidDeduplicationEnabled && $storedTid === null) {

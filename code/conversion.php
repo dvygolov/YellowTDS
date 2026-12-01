@@ -57,8 +57,8 @@ final class ConversionService
             return $this->reject('invalid_payout', 'Payout must be numeric.');
         }
         $originalPayout = $payoutProvided ? (float)$payoutRaw : 0.0;
-        if (!is_finite($originalPayout) || $originalPayout < 0) {
-            return $this->reject('invalid_payout', 'Payout must be a finite non-negative number.');
+        if (!is_finite($originalPayout)) {
+            return $this->reject('invalid_payout', 'Payout must be a finite number.');
         }
         $currency = strtoupper(trim($currency)) ?: 'USD';
         if (preg_match('/^[A-Z]{3}$/', $currency) !== 1) {
