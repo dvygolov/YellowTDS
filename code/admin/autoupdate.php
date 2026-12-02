@@ -47,22 +47,42 @@ class AutoUpdater {
 
             $this->latestVersion = trim(base64_decode($fileInfo['content']));
 
-            $latestTimestamp = $this->convertVersionToTimestamp($this->latestVersion);
-            $currentTimestamp = $this->convertVersionToTimestamp($this->currentVersion);
-
-            return $latestTimestamp > $currentTimestamp;
+            return $this->versionIsNewer($this->latestVersion, $this->currentVersion);
         } catch (Exception $e) {
             ytds_log('error', 'admin', $e->getMessage(), ['action' => 'update-check']);
             return false;
         }
     }
 
-    private function convertVersionToTimestamp(string $version): int {
-        $parts = explode('.', $version);
-        if (count($parts) !== 3) {
+    /**
+     * Compare dd.mm.yy releases, optionally with a same-day build revision (dd.mm.yy.N).
+     * A version without a revision is treated as revision 0, so installs published
+     * before same-day revisions existed can still receive newer builds.
+     */
+    private function versionIsNewer(string $latest, string $current): bool {
+        $latestParts = $this->parseVersion($latest);
+        $currentParts = $this->parseVersion($current);
+        foreach ([0, 1, 2, 3] as $index) {
+            if ($latestParts[$index] !== $currentParts[$index]) {
+                return $latestParts[$index] > $currentParts[$index];
+            }
+        }
+        return false;
+    }
+
+    /**
+     * @return array{0:int,1:int,2:int,3:int} year, month, day, revision
+     */
+    private function parseVersion(string $version): array {
+        if (preg_match('/^(\d{1,2})\.(\d{1,2})\.(\d{2})(?:\.(\d+))?$/', trim($version), $matches) !== 1) {
             throw new Exception("Invalid version format");
         }
-        return mktime(0, 0, 0, (int)$parts[1], (int)$parts[0], 2000 + intval($parts[2]));
+        return [
+            2000 + (int)$matches[3],
+            (int)$matches[2],
+            (int)$matches[1],
+            isset($matches[4]) ? (int)$matches[4] : 0,
+        ];
     }
 
     public function update(): array {

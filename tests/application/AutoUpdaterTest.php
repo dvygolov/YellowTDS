@@ -55,6 +55,19 @@ class AutoUpdaterTest extends TestCase
         $this->removeDir($this->tempRoot);
     }
 
+    public function testVersionComparisonSupportsSameDayBuildRevisions(): void
+    {
+        $updater = new AutoUpdater();
+        $compare = new ReflectionMethod(AutoUpdater::class, 'versionIsNewer');
+        $compare->setAccessible(true);
+
+        $this->assertTrue($compare->invoke($updater, '01.12.26.1', '01.12.26'));
+        $this->assertTrue($compare->invoke($updater, '01.12.26.2', '01.12.26.1'));
+        $this->assertTrue($compare->invoke($updater, '02.12.26', '01.12.26.9'));
+        $this->assertFalse($compare->invoke($updater, '01.12.26.1', '01.12.26.1'));
+        $this->assertFalse($compare->invoke($updater, '01.12.26', '01.12.26.1'));
+    }
+
     public function testUpdateMapsSourceAdminToConfiguredAdminPath(): void
     {
         $target = $this->tempRoot . DIRECTORY_SEPARATOR . 'target';
