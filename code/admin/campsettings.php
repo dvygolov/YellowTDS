@@ -190,12 +190,13 @@ $jsGateEnabled = !$isTrafficBack && $c->black->jsBotDetection->enabled;
                 <?php
                 // ── Win Probability per path ──
                 if ($flow->distribution === 'thompson') {
+                    $statsMap = AbTest::build_path_stats_map(
+                        $flow->activePaths(),
+                        $db->get_path_stats($campId, $flow->name, $flow->optimize_for)
+                    );
                     $totalImp = 0;
-                    $statsMap = [];
-                    foreach ($db->get_path_stats($campId, $flow->name, $flow->optimize_for) as $row) {
-                        if (($row['path'] ?? '') === '') { continue; }
-                        $statsMap[$row['path']] = ['imp' => (int)$row['impressions'], 'conv' => (int)$row['conversions']];
-                        $totalImp += (int)$row['impressions'];
+                    foreach ($statsMap as $stat) {
+                        $totalImp += $stat['imp'];
                     }
                     $winProbData = AbTest::compute_win_probabilities($statsMap);
                 ?>
@@ -204,13 +205,15 @@ $jsGateEnabled = !$isTrafficBack && $c->black->jsBotDetection->enabled;
                         <div class="winprob-empty">Not enough data yet (<?= $totalImp ?> impressions)</div>
                     <?php } elseif (!empty($winProbData)) { ?>
                         <div class="winprob-section-title">Path Win Probability</div>
-                        <?php $isFirst = true; foreach ($winProbData as $variant => $prob) { ?>
+                        <?php $isFirst = true; foreach ($winProbData as $variant => $prob) {
+                            $stat = $statsMap[$variant] ?? ['imp' => 0, 'conv' => 0]; ?>
                         <div class="winprob-row <?= $isFirst ? 'winprob-leader' : '' ?>">
                             <span class="winprob-name"><?= htmlspecialchars($variant) ?></span>
                             <div class="winprob-bar-wrap">
                                 <div class="winprob-bar" style="width: <?= max($prob, 2) ?>%"></div>
                             </div>
                             <span class="winprob-pct"><?= $prob ?>%</span>
+                            <span class="winprob-vol"><?= (int)$stat['imp'] ?> impressions · <?= (int)$stat['conv'] ?> conversions</span>
                         </div>
                         <?php $isFirst = false; } ?>
                     <?php } else { ?>

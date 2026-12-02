@@ -771,6 +771,14 @@
     color: #8899bb;
 }
 
+.winprob-vol {
+    min-width: 185px;
+    text-align: right;
+    font-size: 11px;
+    color: #667a8f;
+    white-space: nowrap;
+}
+
 .winprob-empty {
     font-size: 13px;
     color: #667;

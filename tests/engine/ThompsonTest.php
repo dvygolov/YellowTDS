@@ -310,4 +310,35 @@ class ThompsonTest extends TestCase
         $this->assertEquals('pre1 + land1', $keys[0], 'Best funnel combo should be first (sorted desc)');
         $this->assertGreaterThan(80, $result['pre1 + land1']);
     }
+
+    public function testWinProbIncludesZeroStatPathAndSumsTo100(): void
+    {
+        $statsMap = [
+            'Path 1' => ['imp' => 100, 'conv' => 20],
+            'Path 2' => ['imp' => 0, 'conv' => 0],
+            'Path 3' => ['imp' => 50, 'conv' => 1],
+        ];
+        $result = AbTest::compute_win_probabilities($statsMap, 5000);
+
+        $this->assertArrayHasKey('Path 2', $result, 'Zero-stat path must be present');
+        $this->assertCount(3, $result);
+        $this->assertEquals(100, array_sum($result), 'Probabilities must sum to 100');
+    }
+
+    public function testBuildPathStatsMapIncludesZeroStatPathsAndIgnoresStaleRows(): void
+    {
+        $paths = [
+            PathSettings::fromArray(['name' => 'Path 1', 'active' => true, 'steps' => [['action' => 'folder', 'name' => 'l', 'loadtype' => 'base']]]),
+            PathSettings::fromArray(['name' => 'Path 2', 'active' => true, 'steps' => [['action' => 'folder', 'name' => 'l', 'loadtype' => 'base']]]),
+        ];
+        $rows = [
+            ['path' => 'Path 1', 'impressions' => 10, 'conversions' => 2],
+            ['path' => 'Old Path', 'impressions' => 99, 'conversions' => 9],
+        ];
+        $map = AbTest::build_path_stats_map($paths, $rows);
+
+        $this->assertSame(['imp' => 10, 'conv' => 2], $map['Path 1']);
+        $this->assertSame(['imp' => 0, 'conv' => 0], $map['Path 2'], 'Zero-stat path must be seeded');
+        $this->assertArrayNotHasKey('Old Path', $map, 'Stale rows must be ignored');
+    }
 }

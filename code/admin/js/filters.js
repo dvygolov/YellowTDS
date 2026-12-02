@@ -232,13 +232,13 @@ function getFlowTdsFilters() {
 }
 
 function initFlowFilterBuilder(selector, rules, flowType = 'offer') {
+    var hasRules = rules && Array.isArray(rules.rules) && rules.rules.length > 0;
     var options = {
         operators: $.fn.queryBuilder.constructor.DEFAULTS.operators.concat(paramOperators),
-        filters: flowType === 'safe' ? tdsFilters : getFlowTdsFilters()
+        filters: flowType === 'safe' ? tdsFilters : getFlowTdsFilters(),
+        allow_empty: true,
+        rules: hasRules ? rules : { condition: 'AND', rules: [] }
     };
-    if (rules && Array.isArray(rules.rules) && rules.rules.length > 0) {
-        options.rules = rules;
-    }
     $(selector).queryBuilder(options);
 }
 

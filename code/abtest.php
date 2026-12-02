@@ -125,6 +125,34 @@ class AbTest
     }
 
     /**
+     * Build the per-path stats map used for the win-probability display.
+     * Every supplied path is present, even when it has zero collected stats,
+     * so a path without clicks is not silently dropped from the UI.
+     * Stats rows for paths that are not in the supplied list are ignored.
+     * @param PathSettings[] $paths paths to include in the map
+     * @param array $statsRows rows returned by Db::get_path_stats()
+     * @return array ['pathName' => ['imp' => N, 'conv' => N], ...]
+     */
+    public static function build_path_stats_map(array $paths, array $statsRows): array
+    {
+        $map = [];
+        foreach ($paths as $path) {
+            if (!($path instanceof PathSettings)) {
+                continue;
+            }
+            $map[$path->name] = ['imp' => 0, 'conv' => 0];
+        }
+        foreach ($statsRows as $row) {
+            $name = $row['path'] ?? '';
+            if ($name === '' || !array_key_exists($name, $map)) {
+                continue;
+            }
+            $map[$name] = ['imp' => (int)$row['impressions'], 'conv' => (int)$row['conversions']];
+        }
+        return $map;
+    }
+
+    /**
      * Compute win probability for each variant via Monte Carlo simulation.
      * @param array $statsMap ['variantName' => ['imp' => N, 'conv' => N], ...]
      * @param int $numSamples number of simulations
@@ -137,7 +165,7 @@ class AbTest
         $winCount = array_fill_keys(array_keys($statsMap), 0);
 
         for ($i = 0; $i < $numSamples; $i++) {
-            $bestScore = -1;
+            $bestScore = -1.0;
             $bestKey = null;
             foreach ($statsMap as $key => $s) {
                 $imp = $s['imp'] ?? 0;
@@ -153,10 +181,27 @@ class AbTest
             }
         }
 
+        $total = array_sum($winCount);
+        if ($total <= 0) return [];
+
+        // Largest remainder method: floor each percentage, then distribute the
+        // leftover points so the displayed probabilities always sum to 100.
         $result = [];
+        $fractions = [];
+        $sum = 0;
         foreach ($winCount as $key => $wins) {
-            $result[$key] = round($wins / $numSamples * 100);
+            $exact = $wins / $total * 100;
+            $floor = (int) floor($exact);
+            $result[$key] = $floor;
+            $fractions[$key] = $exact - $floor;
+            $sum += $floor;
         }
+        arsort($fractions);
+        $remaining = 100 - $sum;
+        foreach (array_slice(array_keys($fractions), 0, $remaining) as $key) {
+            $result[$key]++;
+        }
+
         arsort($result);
         return $result;
     }

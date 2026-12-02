@@ -46,7 +46,7 @@ When [uniqueness counting](uniqueness.md) is enabled, flow filters include Campa
 
 For fields with **in** and **not in**, enter multiple values as a comma-separated list without quotes: `en,it`, `desktop,mobile,other`, `Android,iOS`. Spaces around commas are ignored, and matching is case-insensitive. These operators require an exact value match; use **contains** or **not contains** for partial matching when the selected filter supports them.
 
-**Safe Flow** filters and **Flow Filters** share the same core rule set. **Uniqueness**, **Conversion cap (campaign)**, and **Conversion cap (flow)** are available only in offer flows.
+**Safe Flow** filters and **Flow Filters** share the same core rule set. **Uniqueness**, **Conversion cap (campaign)**, and **Conversion cap (flow)** are available only in offer flows. A flow with no rules is a catch-all: in that case the block shows only the AND/OR toggle and the **+ Add rule** / **+ Add group** buttons, with no rule row.
 
 | Filter | What It Checks | Operators | What To Enter |
 | --- | --- | --- | --- |
@@ -108,7 +108,7 @@ In the paths list every path has a name link (opens the path editor), and on the
 
 Steps are added and edited through a popup: **Add Step** opens a modal with the action and its value (a folder with load mode and MVT, or a redirect URL with its type), and the pencil button on a step row opens the same popup prefilled. While the last step of a path is a redirect, **Add Step** is disabled, and the redirect option is unavailable when editing a non-last step: a terminal action can only be the last step.
 
-Rotation applies to whole paths: a click receives one path and walks it to the end. For Thompson Sampling the **Optimize for** field offers every status from the Conversions catalog, including custom ones: optimization counts conversions by the selected status name. Steps are not shown in the left menu — only paths are; the step chain is edited on the path page.
+Rotation applies to whole paths: a click receives one path and walks it to the end. For Thompson Sampling the **Optimize for** field offers every status from the Conversions catalog, including custom ones: optimization counts conversions by the selected status name. The **Path Win Probability** block shows each active path's estimated win probability together with the volumes it was computed from (impressions and conversions): paths with no stats are also listed, while paths switched off do not take part in rotation and are not shown in the block. Until total impressions reach 10, the block shows **Not enough data yet** instead of probabilities. Steps are not shown in the left menu — only paths are; the step chain is edited on the path page.
 
 ![Path editor: step chain with edit buttons](../assets/screenshots/campaign-path-editor.png)
 
