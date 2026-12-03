@@ -663,6 +663,23 @@ final class ManagementApiTest extends TestCase
         $this->assertFalse($data['debug']);
         $this->assertArrayHasKey('freeBytes', $data['status']['disk']);
         $this->assertArrayHasKey('bytes', $data['status']['database']);
+        $this->assertSame(trim((string)file_get_contents(__DIR__ . '/../../code/admin/version.txt')), $data['version']);
+    }
+
+    public function testSystemInfoReadsVersionFromRenamedAdminDirectory(): void
+    {
+        $adminPath = 'tmp-admin-' . bin2hex(random_bytes(4));
+        $directory = __DIR__ . '/../../code/' . $adminPath;
+        mkdir($directory);
+        file_put_contents($directory . '/version.txt', '99.99.99');
+        try {
+            $settings = $this->apiSettings(false) + ['adminPath' => $adminPath];
+            $result = ManagementApi::handleHttp('POST', ['X-Ytds-Key' => self::KEY], '{"action":"system.info"}', $settings, $this->db);
+            $this->assertSame('99.99.99', $result['body']['data']['version']);
+        } finally {
+            unlink($directory . '/version.txt');
+            rmdir($directory);
+        }
     }
 
     public function testBodyUpToOneMegabyteIsParsed(): void

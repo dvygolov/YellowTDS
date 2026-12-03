@@ -625,8 +625,13 @@ final class ManagementApi
      */
     private function systemInfo(): array
     {
+        // The admin directory is renamed to adminPath on installs that use a custom path.
+        $adminPath = trim((string)($this->settings['adminPath'] ?? ''), '/\\');
+        if ($adminPath === '' || preg_match('/^[A-Za-z0-9_-]{1,64}$/', $adminPath) !== 1) {
+            $adminPath = 'admin';
+        }
         return $this->ok([
-            'version' => $this->readTextFile(__DIR__ . '/admin/version.txt'),
+            'version' => $this->readTextFile(__DIR__ . '/' . $adminPath . '/version.txt'),
             'php_version' => PHP_VERSION,
             'timezone' => (string)($this->settings['timezone'] ?? 'UTC'),
             'debug' => ($this->settings['debug'] ?? false) === true,
