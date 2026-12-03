@@ -14,22 +14,36 @@
 
 ## Management API
 
-`api/manage.php` is a hidden JSON API for server-side integrations. The global key is set in Settings → Security. An empty key disables the API. Send it as `X-Ytds-Key`, `Authorization: Bearer`, or JSON `key`. Requests without a valid key, and non-POST requests, return `404 Not Found`. Debug mode returns JSON errors instead.
+`api/manage.php` is a hidden JSON API for server-side integrations: full campaign control, clicks, costs, statistics and system health. The global key is set in Settings → Security. An empty key disables the API. Send it as `X-Ytds-Key`, `Authorization: Bearer`, or JSON `key`. Requests without a valid key, and non-POST requests, return `404 Not Found`. Debug mode returns JSON errors instead. The body limit is 1 MB. Success: `{"ok":true,"code":"ok","data":{...}}`, failure: `{"ok":false,"code":"...","message":"..."}`. Every state-changing action is written to the log with `source = manage-api`.
 
-The JSON body must include `action`:
+The JSON body must include `action`.
+
+### Campaigns
+
+- `campaigns.list` — `[{id, name}]`
+- `campaigns.get` — `{campaign_id}` → `{id, name, domains, timezone, settings}`. `settings` is the complete campaign settings JSON exactly as stored in the database (including the PHP Connect `apikey`). Change it and send it back through `campaigns.update`.
+- `campaigns.create` — `{name, clone_from?, settings?}`. Without `clone_from` the campaign is created from the `db/default.json` template (system timezone); with `clone_from` it is a copy of another campaign: domains are cleared and a new `apikey` is generated. `settings` is applied on top by the same validator the admin form uses; on an error nothing is created (`422 campaign_invalid` or `409 domain_conflict`). `clone_from=0` is rejected.
+- `campaigns.update` — `{campaign_id, name?, settings?}`. Renames and/or updates settings; the response is the saved campaign after normalization (weights, labels, loadtype). `settings` follows the admin form semantics: objects are merged recursively into the stored settings, lists (`flows`, `paths`, `steps`, `urls`, `domains`, …) replace the stored lists, so `flows` is always sent in full. Errors: `422 campaign_invalid` with the same message the admin shows, and `409 domain_conflict` when a domain overlaps another campaign.
+- `campaigns.delete` — `{campaign_id}` → `{id, deleted: true}`. SQLite removes the campaign's clicks, blocked clicks, steps and conversions together with it (`ON DELETE CASCADE`), exactly like deleting in the admin panel.
+- `folders.list` — `{type: "landing"|"white"}` (default `landing`) → `{type, folders: [...]}`. Folders that folder steps can reference: offer steps use `caching/landings`, Safe Flows use `caching/whites`.
+
+The system **Traffic Back** campaign (`id=0`) is read and updated through `campaigns.get` / `campaigns.update` (settings only); the same code enforces its constraints — no domains, no Safe Flows, the Default flow always last. It cannot be renamed or deleted: `422 traffic_back_protected`. `clicks.list`, `cost.distribute`, `tokens.*` and `stats.get` also accept `campaign_id=0`.
+
+### Clicks, costs, statistics
 
 - `click.get` — `{clickid}` or `{subid}`
 - `click.update` — `{clickid, params?, cost?}`. `params` are merged; `cost` replaces the click cost. A `null` param value deletes that token.
+- `clicks.list` — `{campaign_id, from, to, view?, page?, size?, sort?, dir?, filters?, search?}`. Paginated clicks of one campaign. `view` is `allowed` (default), `blocked` or `leads`; `size` up to 1000; `sort` is any click column or `param.<name>`, `dir` is `asc`/`desc`; `search` is a substring of `userid`/`clickid`. `filters` — `{condition?: "AND"|"OR", rules: [{field, operator, value?}]}` with the operators `=`, `!=`, `in`, `not_in`, `is_null`, `is_not_null`; the field set depends on the `view` (`blocked` adds `reason` and `variant`, the others add `step`, `path`, `status`), `param.<name>` works everywhere. Response: `{clicks, page, size, last_page, from, to}`; the `param.*` columns used by filters and sorting are added to the rows.
 - `cost.distribute` — `{from, to, amount, campaign_id?, filters?}`. Splits the amount evenly across matching clicks. `campaign_id` is optional: when it is omitted, every campaign is searched, so the amount is distributed across all matching clicks at once; when it is set, only that campaign is updated. `from`/`to` are `YYYY-MM-DD` in the campaign timezone (the Settings timezone when `campaign_id` is omitted) or unix timestamps. Token filter: `{"params":{"utm_campaign":"fb"}}`.
-- `campaigns.list` — `[{id, name}]`
-- `campaigns.get` — `{campaign_id}` → campaign name, domains and timezone
 - `tokens.list` — `{campaign_id?, from, to}` → click URL parameter names usable as tokens
 - `tokens.values` — `{campaign_id, field, from, to}` → distinct token values (for PixelLink broadcasting)
 - `stats.get` — `{campaign_id, from, to, columns?, groupby?, filters?}`. Read-only campaign statistics.
 
-The **Traffic Back** system campaign appears in `campaigns.list` with `id=0`; its statistics are available through `stats.get` with `campaign_id=0`, just like a regular campaign.
+### System
 
-This is not campaign CRUD and does not replace postbacks.
+- `system.info` — YellowTDS version, PHP version, timezone, Debug mode flag, GeoBase version and the `status` block: disk, database, cache directory and logs sizes.
+
+The API does not replace postbacks: statuses and payouts arrive through `api/postback.php`.
 
 `api/updateparams.php` remains a public landing-page GET pixel: it updates tokens by `clickid` and never writes cost. Outside Debug mode, failures are masked as `404 Not Found`.
 

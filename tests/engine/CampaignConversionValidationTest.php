@@ -2,7 +2,7 @@
 
 use PHPUnit\Framework\TestCase;
 
-require_once __DIR__ . '/../../code/admin/campaignvalidation.php';
+require_once __DIR__ . '/../../code/campaigneditor.php';
 
 final class CampaignConversionValidationTest extends TestCase
 {

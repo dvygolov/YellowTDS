@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "YellowTDS Runtime API",
-    "version": "1.1.0",
-    "description": "Runtime endpoints for conversion postbacks, website events, and the hidden management API."
+    "version": "1.2.0",
+    "description": "Runtime endpoints for conversion postbacks, website events, and the hidden management API (campaign CRUD, clicks, costs, statistics, system info)."
   },
   "servers": [
     { "url": "/" }
@@ -17,7 +17,7 @@
     "/api/manage.php": {
       "post": {
         "tags": ["Management"],
-        "summary": "Management API gateway",
+        "summary": "Management API gateway (campaigns, clicks, costs, statistics, folders, system info)",
         "description": "POST JSON with an action. Authenticate with header X-Ytds-Key, Authorization Bearer, or JSON key. The key is configured in Settings → Security. An empty key disables the API. Missing or invalid keys and non-POST methods return 404 Not Found unless Debug mode is on.",
         "parameters": [
           {
@@ -49,6 +49,7 @@
           "401": { "$ref": "#/components/responses/ManagementRejected" },
           "404": { "description": "Click or campaign not found, or an unauthenticated request masked as Not Found." },
           "405": { "$ref": "#/components/responses/ManagementRejected" },
+          "409": { "description": "campaigns.create or campaigns.update: a domain conflicts with another campaign (code domain_conflict).", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ManagementResult" } } } },
           "422": { "$ref": "#/components/responses/ManagementRejected" }
         }
       }
@@ -310,7 +311,7 @@
         "properties": {
           "action": {
             "type": "string",
-            "enum": ["click.get", "click.update", "cost.distribute", "campaigns.list", "campaigns.get", "tokens.list", "tokens.values", "stats.get"]
+            "enum": ["click.get", "click.update", "clicks.list", "cost.distribute", "campaigns.list", "campaigns.get", "campaigns.create", "campaigns.update", "campaigns.delete", "folders.list", "tokens.list", "tokens.values", "stats.get", "system.info"]
           },
           "key": { "type": "string", "description": "Optional API key if not sent in a header." },
           "clickid": { "type": "string" },
@@ -321,13 +322,23 @@
             "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
           },
           "cost": { "type": "number", "minimum": 0 },
-          "campaign_id": { "type": "integer", "minimum": 1, "description": "Optional. Required for most actions; for cost.distribute it scopes the update to a single campaign. Omit it to distribute the amount across all campaigns." },
+          "campaign_id": { "type": "integer", "minimum": 0, "description": "Optional. Required for most actions; for cost.distribute it scopes the update to a single campaign. Omit it to distribute the amount across all campaigns. 0 is the system Traffic Back campaign (settings only; it cannot be renamed, deleted or cloned)." },
+          "name": { "type": "string", "description": "Campaign name for campaigns.create (required) and campaigns.update (optional rename)." },
+          "clone_from": { "type": "integer", "minimum": 1, "description": "campaigns.create: copy this campaign (domains cleared, new apikey) instead of using the default template." },
+          "settings": { "type": "object", "description": "Campaign settings JSON. Objects are merged recursively into the stored settings, lists (flows, paths, steps, urls, domains) replace stored lists — the same semantics as the admin form. flows is always sent in full.", "additionalProperties": true },
+          "view": { "type": "string", "enum": ["allowed", "blocked", "leads"], "description": "clicks.list: clicks table. Default allowed." },
+          "page": { "type": "integer", "minimum": 1, "description": "clicks.list page number. Default 1." },
+          "size": { "type": "integer", "minimum": 1, "maximum": 1000, "description": "clicks.list page size. Default 100." },
+          "sort": { "type": "string", "description": "clicks.list sort column: a click column or param.<name>. Default time." },
+          "dir": { "type": "string", "enum": ["asc", "desc"], "description": "clicks.list sort direction. Default desc." },
+          "search": { "type": "string", "maxLength": 255, "description": "clicks.list substring search in userid/clickid." },
+          "type": { "type": "string", "enum": ["landing", "white"], "description": "folders.list folder type. Default landing." },
           "from": { "oneOf": [{ "type": "string" }, { "type": "integer" }] },
           "to": { "oneOf": [{ "type": "string" }, { "type": "integer" }] },
           "amount": { "type": "number", "minimum": 0 },
           "columns": { "type": "array", "items": { "type": "string" } },
           "groupby": { "type": "array", "items": { "type": "string" } },
-          "filters": { "type": "object" }
+          "filters": { "type": "object", "description": "Statistics filter ({condition, rules}) or clicks.list filter ({condition, rules: [{field, operator, value}]}); for cost.distribute an object of token equals like {\"params\":{\"utm_campaign\":\"fb\"}}." }
         }
       },
       "ManagementResult": {

@@ -1,16 +1,34 @@
 <?php
 
+require_once __DIR__ . '/campaigneditor.php';
+require_once __DIR__ . '/systemstatus.php';
+
 final class ManagementApi
 {
     private const ACTIONS = [
         'click.get',
         'click.update',
+        'clicks.list',
         'cost.distribute',
         'campaigns.list',
         'campaigns.get',
+        'campaigns.create',
+        'campaigns.update',
+        'campaigns.delete',
+        'folders.list',
         'tokens.list',
         'tokens.values',
         'stats.get',
+        'system.info',
+    ];
+
+    /** State-changing actions; every call is written to the log. */
+    private const MUTATING_ACTIONS = [
+        'click.update',
+        'cost.distribute',
+        'campaigns.create',
+        'campaigns.update',
+        'campaigns.delete',
     ];
 
     private const CLICK_FIELDS = [
@@ -35,11 +53,22 @@ final class ManagementApi
         'client', 'clientver', 'flow', 'step', 'landing', 'path', 'status',
     ];
 
+    private const CLICK_VIEWS = ['allowed', 'blocked', 'leads'];
+
+    /** Filter fields per clicks.list view, mirroring Db::get_clicks_paginated(). param.* is allowed everywhere. */
+    private const CLICK_FILTER_FIELDS = [
+        'blocked' => ['country', 'lang', 'os', 'osver', 'brand', 'model', 'device', 'isp', 'client', 'clientver', 'flow', 'variant', 'reason'],
+        'allowed' => ['country', 'lang', 'os', 'osver', 'brand', 'model', 'device', 'isp', 'client', 'clientver', 'flow', 'step', 'path', 'status'],
+        'leads' => ['country', 'lang', 'os', 'osver', 'brand', 'model', 'device', 'isp', 'client', 'clientver', 'flow', 'step', 'path', 'status'],
+    ];
+
+    private const FOLDER_TYPES = ['landing' => 'landings', 'white' => 'whites'];
     private const FILTER_OPERATORS = ['=', '!=', 'in', 'not_in', 'is_null', 'is_not_null'];
     private const DEFAULT_STAT_COLUMNS = ['clicks', 'costs', 'revenue', 'profit', 'conversion'];
-    private const MAX_BODY_BYTES = 65536;
+    private const MAX_BODY_BYTES = 1048576;
     private const MAX_CLICKID_LENGTH = 255;
     private const MAX_COST = 1000000000;
+    private const MAX_CLICKS_PAGE_SIZE = 1000;
 
     public function __construct(private readonly Db $db, private readonly array $settings)
     {
@@ -110,22 +139,38 @@ final class ManagementApi
         }
 
         try {
-            return match ($action) {
+            $result = match ($action) {
                 'click.get' => $this->clickGet($request),
                 'click.update' => $this->clickUpdate($request),
+                'clicks.list' => $this->clicksList($request),
                 'cost.distribute' => $this->costDistribute($request),
                 'campaigns.list' => $this->campaignsList(),
                 'campaigns.get' => $this->campaignsGet($request),
+                'campaigns.create' => $this->campaignsCreate($request),
+                'campaigns.update' => $this->campaignsUpdate($request),
+                'campaigns.delete' => $this->campaignsDelete($request),
+                'folders.list' => $this->foldersList($request),
                 'tokens.list' => $this->tokensList($request),
                 'tokens.values' => $this->tokensValues($request),
                 'stats.get' => $this->statsGet($request),
+                'system.info' => $this->systemInfo(),
             };
         } catch (InvalidArgumentException $e) {
-            return $this->fail(422, 'invalid_request', $e->getMessage());
+            $result = $this->fail(422, 'invalid_request', $e->getMessage());
         } catch (Throwable $e) {
             ytds_log('error', 'manage-api', $e->getMessage(), ['action' => $action]);
-            return $this->fail(500, 'internal_error', 'Internal server error.');
+            $result = $this->fail(500, 'internal_error', 'Internal server error.');
         }
+        if (in_array($action, self::MUTATING_ACTIONS, true)) {
+            $data = is_array($result['body'] ?? null) && is_array($result['body']['data'] ?? null) ? $result['body']['data'] : [];
+            $clickid = $request['clickid'] ?? $request['subid'] ?? null;
+            ytds_log('info', 'manage-api', $action, [
+                'status' => $result['status'],
+                'campaign_id' => $data['id'] ?? $data['campaign_id'] ?? $request['campaign_id'] ?? null,
+                'clickid' => is_scalar($clickid) ? (string)$clickid : null,
+            ]);
+        }
+        return $result;
     }
 
     public function isAuthorized(string $providedKey): bool
@@ -218,6 +263,72 @@ final class ManagementApi
      * @param array<string, mixed> $request
      * @return array{status: int, body: array<string, mixed>}
      */
+    private function clicksList(array $request): array
+    {
+        $campaignId = $this->readCampaignId($request);
+        if ($campaignId === null) {
+            return $this->fail(400, 'missing_campaign_id', 'Missing campaign_id.');
+        }
+        if ($this->db->get_campaign_name($campaignId) === '') {
+            return $this->fail(404, 'campaign_not_found', 'Campaign not found.');
+        }
+        $view = (string)($request['view'] ?? 'allowed');
+        if (!in_array($view, self::CLICK_VIEWS, true)) {
+            return $this->fail(422, 'invalid_request', 'view must be allowed, blocked or leads.');
+        }
+        $timezone = $this->campaignTimezone($campaignId);
+        [$startTs, $endTs] = $this->readTimeRange($request, $timezone);
+        $page = self::readBoundedInt($request['page'] ?? 1, 'page', 1);
+        $size = self::readBoundedInt($request['size'] ?? 100, 'size', 1, self::MAX_CLICKS_PAGE_SIZE);
+        $sort = (string)($request['sort'] ?? 'time');
+        if (!in_array($sort, Db::CLICK_SORT_FIELDS, true) && preg_match('/^param\.[A-Za-z0-9_]+$/', $sort) !== 1) {
+            return $this->fail(422, 'invalid_request', 'Unknown clicks sort field.');
+        }
+        $dir = strtolower((string)($request['dir'] ?? 'desc'));
+        if (!in_array($dir, ['asc', 'desc'], true)) {
+            return $this->fail(422, 'invalid_request', 'dir must be asc or desc.');
+        }
+        $search = $request['search'] ?? '';
+        if (!is_string($search) || strlen($search) > 255) {
+            return $this->fail(422, 'invalid_request', 'search must be a string of up to 255 characters.');
+        }
+        [$filters, $paramColumns] = $this->readClickFilters($request['filters'] ?? null, $view);
+        if (str_starts_with($sort, 'param.')) {
+            $paramColumns[] = substr($sort, 6);
+        }
+        $result = $this->db->get_clicks_paginated(
+            $view,
+            $startTs,
+            $endTs,
+            $campaignId,
+            $page,
+            $size,
+            $sort,
+            $dir,
+            $filters,
+            array_values(array_unique($paramColumns)),
+            $search
+        );
+        $clicks = [];
+        foreach ($result['data'] as $click) {
+            $clicks[] = $this->publicClick($click, ['reason', 'variant']);
+        }
+        return $this->ok([
+            'campaign_id' => $campaignId,
+            'view' => $view,
+            'from' => $startTs,
+            'to' => $endTs,
+            'page' => $page,
+            'size' => $size,
+            'last_page' => $result['last_page'],
+            'clicks' => $clicks,
+        ]);
+    }
+
+    /**
+     * @param array<string, mixed> $request
+     * @return array{status: int, body: array<string, mixed>}
+     */
     private function costDistribute(array $request): array
     {
         $campaignId = $this->readCampaignId($request);
@@ -272,13 +383,151 @@ final class ManagementApi
         if ($name === '') {
             return $this->fail(404, 'campaign_not_found', 'Campaign not found.');
         }
-        $settings = $this->db->get_campaign_settings($campaignId);
-        return $this->ok([
-            'id' => $campaignId,
-            'name' => $name,
-            'domains' => $this->normalizeDomains(is_array($settings) ? ($settings['domains'] ?? []) : []),
-            'timezone' => $this->campaignTimezone($campaignId),
-        ]);
+        return $this->ok($this->campaignPayload($campaignId, $name));
+    }
+
+    /**
+     * @param array<string, mixed> $request
+     * @return array{status: int, body: array<string, mixed>}
+     */
+    private function campaignsCreate(array $request): array
+    {
+        $name = $this->readCampaignName($request);
+        if (strcasecmp($name, Db::TRAFFIC_BACK_CAMPAIGN_NAME) === 0) {
+            return $this->fail(422, 'invalid_request', 'Campaign name is reserved.');
+        }
+        $cloneFrom = null;
+        if (array_key_exists('clone_from', $request)) {
+            $cloneFrom = self::readNonNegativeInt($request['clone_from'], 'clone_from');
+            if ($cloneFrom === Db::TRAFFIC_BACK_CAMPAIGN_ID) {
+                return $this->fail(422, 'invalid_request', 'clone_from must be a campaign id.');
+            }
+            if ($this->db->get_campaign_name($cloneFrom) === '') {
+                return $this->fail(404, 'campaign_not_found', 'Source campaign not found.');
+            }
+        }
+        $settings = $this->readSettingsPatch($request);
+
+        $campaignId = $cloneFrom !== null
+            ? $this->db->clone_campaign($cloneFrom, false)
+            : $this->db->add_campaign($name, false);
+        if ($campaignId === false) {
+            return $this->fail(500, 'create_failed', 'Failed to create campaign.');
+        }
+        $campaignId = (int)$campaignId;
+        if ($cloneFrom !== null && !$this->db->rename_campaign($campaignId, $name, false)) {
+            $this->db->delete_campaign($campaignId, false);
+            return $this->fail(500, 'create_failed', 'Failed to create campaign.');
+        }
+        if ($settings !== null) {
+            $conflict = false;
+            try {
+                $error = save_campaign_input($this->db, $campaignId, $settings, false);
+            } catch (CampaignDomainException $e) {
+                $error = $e->getMessage();
+                $conflict = true;
+            }
+            if ($error !== null) {
+                $this->db->delete_campaign($campaignId, false);
+                return $conflict
+                    ? $this->fail(409, 'domain_conflict', $error)
+                    : $this->fail(422, 'campaign_invalid', $error);
+            }
+        }
+        $this->db->rebuild_runtime_cache();
+        return $this->ok($this->campaignPayload($campaignId, $name), 'created');
+    }
+
+    /**
+     * Objects in settings are merged into the stored JSON, lists replace stored lists (same as the admin form).
+     * @param array<string, mixed> $request
+     * @return array{status: int, body: array<string, mixed>}
+     */
+    private function campaignsUpdate(array $request): array
+    {
+        $campaignId = $this->readCampaignId($request);
+        if ($campaignId === null) {
+            return $this->fail(400, 'missing_campaign_id', 'Missing campaign_id.');
+        }
+        if ($this->db->get_campaign_name($campaignId) === '') {
+            return $this->fail(404, 'campaign_not_found', 'Campaign not found.');
+        }
+        $hasName = array_key_exists('name', $request);
+        $settings = $this->readSettingsPatch($request);
+        if (!$hasName && $settings === null) {
+            return $this->fail(400, 'missing_fields', 'Provide name and/or settings.');
+        }
+        $name = null;
+        if ($hasName) {
+            $name = $this->readCampaignName($request);
+            if ($campaignId === Db::TRAFFIC_BACK_CAMPAIGN_ID) {
+                return $this->fail(422, 'traffic_back_protected', 'Traffic Back campaign cannot be renamed.');
+            }
+            if (strcasecmp($name, Db::TRAFFIC_BACK_CAMPAIGN_NAME) === 0) {
+                return $this->fail(422, 'invalid_request', 'Campaign name is reserved.');
+            }
+        }
+        if ($settings !== null) {
+            try {
+                $error = save_campaign_input($this->db, $campaignId, $settings, false);
+            } catch (CampaignDomainException $e) {
+                return $this->fail(409, 'domain_conflict', $e->getMessage());
+            }
+            if ($error !== null) {
+                return $this->fail(422, 'campaign_invalid', $error);
+            }
+        }
+        if ($name !== null && !$this->db->rename_campaign($campaignId, $name, false)) {
+            return $this->fail(500, 'update_failed', 'Failed to rename campaign.');
+        }
+        $this->db->rebuild_runtime_cache();
+        return $this->ok($this->campaignPayload($campaignId), 'updated');
+    }
+
+    /**
+     * @param array<string, mixed> $request
+     * @return array{status: int, body: array<string, mixed>}
+     */
+    private function campaignsDelete(array $request): array
+    {
+        $campaignId = $this->readCampaignId($request);
+        if ($campaignId === null) {
+            return $this->fail(400, 'missing_campaign_id', 'Missing campaign_id.');
+        }
+        if ($campaignId === Db::TRAFFIC_BACK_CAMPAIGN_ID) {
+            return $this->fail(422, 'traffic_back_protected', 'Traffic Back campaign cannot be deleted.');
+        }
+        if ($this->db->get_campaign_name($campaignId) === '') {
+            return $this->fail(404, 'campaign_not_found', 'Campaign not found.');
+        }
+        if (!$this->db->delete_campaign($campaignId)) {
+            return $this->fail(500, 'delete_failed', 'Failed to delete campaign.');
+        }
+        return $this->ok(['id' => $campaignId, 'deleted' => true], 'deleted');
+    }
+
+    /**
+     * Landing and white page folders available for folder steps.
+     * @param array<string, mixed> $request
+     * @return array{status: int, body: array<string, mixed>}
+     */
+    private function foldersList(array $request): array
+    {
+        $type = (string)($request['type'] ?? 'landing');
+        if (!isset(self::FOLDER_TYPES[$type])) {
+            return $this->fail(422, 'invalid_request', 'type must be landing or white.');
+        }
+        $directory = realpath(cache_absolute_path(get_cache_path(self::FOLDER_TYPES[$type])));
+        $folders = [];
+        if ($directory !== false) {
+            foreach (scandir($directory) ?: [] as $item) {
+                if ($item !== '.' && $item !== '..' && $item !== '.gitkeep' && is_dir($directory . DIRECTORY_SEPARATOR . $item)) {
+                    $folders[] = $item;
+                }
+            }
+        }
+        sort($folders, SORT_STRING);
+        return $this->ok(['type' => $type, 'folders' => array_values($folders)]);
     }
 
     /**
@@ -372,6 +621,30 @@ final class ManagementApi
     }
 
     /**
+     * @return array{status: int, body: array<string, mixed>}
+     */
+    private function systemInfo(): array
+    {
+        return $this->ok([
+            'version' => $this->readTextFile(__DIR__ . '/admin/version.txt'),
+            'php_version' => PHP_VERSION,
+            'timezone' => (string)($this->settings['timezone'] ?? 'UTC'),
+            'debug' => ($this->settings['debug'] ?? false) === true,
+            'geo_bases_version' => $this->readTextFile(__DIR__ . '/bases/update.txt'),
+            'status' => (new SystemStatus(__DIR__, $this->settings))->get(),
+        ]);
+    }
+
+    private function readTextFile(string $path): ?string
+    {
+        if (!is_file($path)) {
+            return null;
+        }
+        $content = trim((string)file_get_contents($path));
+        return $content === '' ? null : $content;
+    }
+
+    /**
      * @param array<string, mixed> $request
      */
     private function readClickId(array $request): string
@@ -395,14 +668,52 @@ final class ManagementApi
         if (!array_key_exists('campaign_id', $request)) {
             return null;
         }
-        if (!is_numeric($request['campaign_id']) || is_string($request['campaign_id']) && trim($request['campaign_id']) === '') {
-            throw new InvalidArgumentException('campaign_id must be a positive integer.');
+        return self::readNonNegativeInt($request['campaign_id'], 'campaign_id');
+    }
+
+    /** 0 is the system Traffic Back campaign. */
+    private static function readNonNegativeInt(mixed $value, string $name): int
+    {
+        if (!is_int($value) && !(is_string($value) && preg_match('/^\d{1,9}$/', $value) === 1)) {
+            throw new InvalidArgumentException($name . ' must be a non-negative integer.');
         }
-        $campaignId = (int)$request['campaign_id'];
-        if ($campaignId <= 0) {
-            throw new InvalidArgumentException('campaign_id must be a positive integer.');
+        if ((int)$value < 0) {
+            throw new InvalidArgumentException($name . ' must be a non-negative integer.');
         }
-        return $campaignId;
+        return (int)$value;
+    }
+
+    private static function readBoundedInt(mixed $value, string $name, int $min, ?int $max = null): int
+    {
+        $int = self::readNonNegativeInt($value, $name);
+        if ($int < $min || ($max !== null && $int > $max)) {
+            throw new InvalidArgumentException($name . ' must be between ' . $min . ' and ' . ($max ?? PHP_INT_MAX) . '.');
+        }
+        return $int;
+    }
+
+    private function readCampaignName(array $request): string
+    {
+        $name = $request['name'] ?? null;
+        if (!is_string($name) || trim($name) === '') {
+            throw new InvalidArgumentException('name must be a non-empty string.');
+        }
+        return trim($name);
+    }
+
+    /**
+     * @return array<string, mixed>|null null when settings is absent
+     */
+    private function readSettingsPatch(array $request): ?array
+    {
+        if (!array_key_exists('settings', $request)) {
+            return null;
+        }
+        $settings = $request['settings'];
+        if (!is_array($settings) || ($settings !== [] && array_is_list($settings))) {
+            throw new InvalidArgumentException('settings must be an object.');
+        }
+        return $settings;
     }
 
     private function readCost(mixed $value): float
@@ -625,12 +936,86 @@ final class ManagementApi
 
     private function campaignTimezone(int $campaignId): string
     {
+        return $this->timezoneOf($this->db->get_campaign_settings($campaignId));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function campaignPayload(int $campaignId, ?string $name = null): array
+    {
+        $name ??= $this->db->get_campaign_name($campaignId);
         $settings = $this->db->get_campaign_settings($campaignId);
+        $settings = is_array($settings) ? $settings : [];
+        return [
+            'id' => $campaignId,
+            'name' => $name,
+            'domains' => $this->normalizeDomains($settings['domains'] ?? []),
+            'timezone' => $this->timezoneOf($settings),
+            'settings' => $settings,
+        ];
+    }
+
+    private function timezoneOf(mixed $settings): string
+    {
         $timezone = is_array($settings) ? (string)($settings['statistics']['timezone'] ?? '') : '';
         if ($timezone === '' || !in_array($timezone, timezone_identifiers_list(), true)) {
             return (string)($this->settings['timezone'] ?? 'UTC');
         }
         return $timezone;
+    }
+
+    /**
+     * @return array{0: array<string, mixed>, 1: list<string>} rules for Db::get_clicks_paginated() and the param.* names they reference
+     */
+    private function readClickFilters(mixed $filters, string $view): array
+    {
+        if ($filters === null || $filters === []) {
+            return [[], []];
+        }
+        if (!is_array($filters) || !isset($filters['rules']) || !is_array($filters['rules'])) {
+            throw new InvalidArgumentException('filters must be an object with a rules list.');
+        }
+        $rules = [];
+        $paramColumns = [];
+        foreach ($filters['rules'] as $rule) {
+            if (!is_array($rule)) {
+                throw new InvalidArgumentException('Invalid clicks filter.');
+            }
+            $field = (string)($rule['field'] ?? '');
+            $operator = (string)($rule['operator'] ?? '');
+            $isParam = preg_match('/^param\.([A-Za-z0-9_]+)$/', $field, $matches) === 1;
+            if ((!$isParam && !in_array($field, self::CLICK_FILTER_FIELDS[$view], true))
+                || !in_array($operator, self::FILTER_OPERATORS, true)) {
+                throw new InvalidArgumentException('Invalid clicks filter.');
+            }
+            $value = $rule['value'] ?? null;
+            $normalized = ['field' => $field, 'operator' => $operator];
+            if (in_array($operator, ['=', '!='], true) && !is_scalar($value)) {
+                throw new InvalidArgumentException('Invalid clicks filter value.');
+            }
+            if (in_array($operator, ['in', 'not_in'], true)) {
+                if (is_string($value)) {
+                    $value = array_map('trim', explode(',', $value));
+                }
+                if (!is_array($value) || array_filter($value, 'is_scalar') !== $value) {
+                    throw new InvalidArgumentException('Invalid clicks filter value.');
+                }
+                $value = array_map('strval', array_values($value));
+            }
+            if (!in_array($operator, ['is_null', 'is_not_null'], true)) {
+                $normalized['value'] = is_scalar($value) ? (string)$value : $value;
+            }
+            if ($isParam) {
+                $paramColumns[] = $matches[1];
+            }
+            $rules[] = $normalized;
+        }
+        if ($rules === []) {
+            return [[], []];
+        }
+        $condition = strtoupper((string)($filters['condition'] ?? 'AND'));
+        return [['condition' => $condition === 'OR' ? 'OR' : 'AND', 'rules' => $rules], $paramColumns];
     }
 
     /**
@@ -657,28 +1042,35 @@ final class ManagementApi
 
     /**
      * @param array<string, mixed> $click
+     * @param list<string> $extraFields view-specific columns to keep (reason, variant); param.* columns are always kept
      * @return array<string, mixed>
      */
-    private function publicClick(array $click): array
+    private function publicClick(array $click, array $extraFields = []): array
     {
         $public = [];
-        foreach (self::CLICK_FIELDS as $field) {
-            if (!array_key_exists($field, $click)) {
-                continue;
+        foreach ($click as $field => $value) {
+            $keep = in_array($field, self::CLICK_FIELDS, true)
+                || in_array($field, $extraFields, true)
+                || (is_string($field) && str_starts_with($field, 'param.'));
+            if ($keep) {
+                $public[$field] = $value;
             }
-            $public[$field] = $click[$field];
         }
-        $public['id'] = (int)($public['id'] ?? 0);
-        $public['campaign_id'] = (int)($public['campaign_id'] ?? 0);
-        $public['time'] = (int)($public['time'] ?? 0);
-        $public['step'] = (int)($public['step'] ?? 0);
-        $public['cost'] = (float)($public['cost'] ?? 0);
-        $public['payout'] = (float)($public['payout'] ?? 0);
-        if (!is_array($public['params'] ?? null)) {
+        foreach (['id', 'campaign_id', 'time', 'step'] as $intField) {
+            if (array_key_exists($intField, $public)) {
+                $public[$intField] = (int)$public[$intField];
+            }
+        }
+        foreach (['cost', 'payout'] as $floatField) {
+            if (array_key_exists($floatField, $public)) {
+                $public[$floatField] = (float)$public[$floatField];
+            }
+        }
+        if (array_key_exists('params', $public) && !is_array($public['params'])) {
             $public['params'] = [];
         }
-        if (!is_array($public['path'] ?? null)) {
-            $public['path'] = [];
+        if (array_key_exists('path', $public) && !is_string($public['path'])) {
+            $public['path'] = '';
         }
         return $public;
     }

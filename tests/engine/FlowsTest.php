@@ -337,7 +337,7 @@ class FlowsTest extends TestCase
 
     public function testNormalizeWeightsToHundred(): void
     {
-        require_once __DIR__ . '/../../code/admin/campeditor.php';
+        require_once __DIR__ . '/../../code/campaigneditor.php';
 
         $items1 = [['weight' => 50], ['weight' => 50]];
         $items2 = [['weight' => 30], ['weight' => 20], ['weight' => 50]];
@@ -349,7 +349,7 @@ class FlowsTest extends TestCase
 
     public function testNormalizeWeightsRescale(): void
     {
-        require_once __DIR__ . '/../../code/admin/campeditor.php';
+        require_once __DIR__ . '/../../code/campaigneditor.php';
 
         $items1 = [['weight' => 1], ['weight' => 1], ['weight' => 1]];
         $items2 = [['weight' => 10], ['weight' => 20]];
@@ -361,7 +361,7 @@ class FlowsTest extends TestCase
 
     public function testSettingsMergePreservesNewNestedObjects(): void
     {
-        require_once __DIR__ . '/../../code/admin/campeditor.php';
+        require_once __DIR__ . '/../../code/campaigneditor.php';
 
         $incoming = [
             'condition' => 'AND',
@@ -385,7 +385,7 @@ class FlowsTest extends TestCase
 
     public function testMvtNormalizationPreservesAppendOnlyIdentity(): void
     {
-        require_once __DIR__ . '/../../code/admin/campeditor.php';
+        require_once __DIR__ . '/../../code/campaigneditor.php';
 
         $current = [
             'enabled' => true,
@@ -427,7 +427,7 @@ class FlowsTest extends TestCase
 
     public function testMvtNormalizationRejectsEditingOrRemovingSavedValues(): void
     {
-        require_once __DIR__ . '/../../code/admin/campeditor.php';
+        require_once __DIR__ . '/../../code/campaigneditor.php';
 
         $current = [
             'enabled' => true,
@@ -471,7 +471,7 @@ class FlowsTest extends TestCase
 
     public function testFlowNormalizationRejectsDuplicatePathName(): void
     {
-        require_once __DIR__ . '/../../code/admin/campeditor.php';
+        require_once __DIR__ . '/../../code/campaigneditor.php';
 
         $path = [
             'name' => 'P1',
@@ -495,7 +495,7 @@ class FlowsTest extends TestCase
 
     public function testFlowNormalizationRejectsNonLastTerminalStep(): void
     {
-        require_once __DIR__ . '/../../code/admin/campeditor.php';
+        require_once __DIR__ . '/../../code/campaigneditor.php';
 
         $input = [
             'flows' => [[
@@ -521,7 +521,7 @@ class FlowsTest extends TestCase
 
     public function testFlowNormalizationAcceptsPathsAndNormalizesWeights(): void
     {
-        require_once __DIR__ . '/../../code/admin/campeditor.php';
+        require_once __DIR__ . '/../../code/campaigneditor.php';
 
         $input = [
             'flows' => [[
@@ -576,7 +576,7 @@ class FlowsTest extends TestCase
 
     public function testFlowNormalizationOptimizeForUsesStatusCatalog(): void
     {
-        require_once __DIR__ . '/../../code/admin/campeditor.php';
+        require_once __DIR__ . '/../../code/campaigneditor.php';
 
         $current = ['conversions' => ['statuses' => [
             ['name' => 'Lead', 'aliases' => []],
@@ -604,7 +604,7 @@ class FlowsTest extends TestCase
 
     public function testFlowNormalizationRejectsHttpResponseOutsideTrafficBack(): void
     {
-        require_once __DIR__ . '/../../code/admin/campeditor.php';
+        require_once __DIR__ . '/../../code/campaigneditor.php';
 
         $input = [
             'flows' => [[

@@ -26,7 +26,9 @@ final class ManagementApiTest extends TestCase
         $this->campaignSettings['statistics']['timezone'] = 'UTC';
         $this->campaignSettings['domains'] = ['alpha.example', 'www.alpha.example'];
         $this->db->seedCampaign(1, 'Alpha', $this->campaignSettings);
-        $this->db->seedCampaign(2, 'Beta', $this->campaignSettings);
+        $betaSettings = $this->campaignSettings;
+        $betaSettings['domains'] = ['beta.example'];
+        $this->db->seedCampaign(2, 'Beta', $betaSettings);
         $this->db->seedClicks([
             [
                 'clickid' => 'clk-1',
@@ -338,6 +340,340 @@ final class ManagementApiTest extends TestCase
         $click = $this->db->get_click_by_clickid('clk-1');
         $this->assertSame('a@b.c', $click['params']['email']);
         $this->assertSame(0.0, (float)$click['cost']);
+    }
+
+    public function testCampaignGetReturnsStoredSettings(): void
+    {
+        $result = $this->call(['action' => 'campaigns.get', 'campaign_id' => 1]);
+        $this->assertSame(200, $result['status']);
+        $data = $result['body']['data'];
+        $this->assertSame(1, $data['id']);
+        $this->assertSame('Alpha', $data['name']);
+        $this->assertSame(['alpha.example', 'www.alpha.example'], $data['domains']);
+        $this->assertSame('UTC', $data['timezone']);
+        $this->assertSame($this->campaignSettings, $data['settings']);
+        $this->assertSame('test', $data['settings']['apikey']);
+    }
+
+    public function testCampaignCreateFromDefaultsAppliesSettingsPatch(): void
+    {
+        $result = $this->call([
+            'action' => 'campaigns.create',
+            'name' => '  Gamma ',
+            'settings' => [
+                'domains' => ['Gamma.example'],
+                'black' => ['jsconnect' => 'iframe'],
+            ],
+        ]);
+        $this->assertSame(200, $result['status']);
+        $this->assertSame('created', $result['body']['code']);
+        $data = $result['body']['data'];
+        $this->assertSame(3, $data['id']);
+        $this->assertSame('Gamma', $data['name']);
+        $this->assertSame(['gamma.example'], $data['domains']);
+        $this->assertSame('iframe', $data['settings']['black']['jsconnect']);
+        $this->assertSame($data['settings']['statistics']['timezone'], $data['timezone']);
+        $this->assertContains($data['timezone'], timezone_identifiers_list());
+        $this->assertCount(2, $data['settings']['flows']);
+        $this->assertMatchesRegularExpression('/^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$/', $data['settings']['apikey']);
+        $this->assertSame($data['settings'], $this->db->get_campaign_settings(3));
+
+        $list = $this->call(['action' => 'campaigns.list']);
+        $this->assertSame(['Alpha', 'Beta', 'Gamma'], array_column($list['body']['data']['campaigns'], 'name'));
+    }
+
+    public function testCampaignCreateCloneGetsNewApiKeyAndNoDomains(): void
+    {
+        $result = $this->call([
+            'action' => 'campaigns.create',
+            'name' => 'Alpha Clone',
+            'clone_from' => 1,
+            'settings' => ['domains' => ['clone.example']],
+        ]);
+        $this->assertSame(200, $result['status']);
+        $data = $result['body']['data'];
+        $this->assertSame(3, $data['id']);
+        $this->assertSame('Alpha Clone', $data['name']);
+        $this->assertSame(['clone.example'], $data['domains']);
+        $this->assertSame($this->campaignSettings['flows'], $data['settings']['flows']);
+        $this->assertNotSame('test', $data['settings']['apikey']);
+        $this->assertSame('test', $this->db->get_campaign_settings(1)['apikey']);
+    }
+
+    public function testCampaignCreateValidationFailureLeavesNoCampaign(): void
+    {
+        $result = $this->call([
+            'action' => 'campaigns.create',
+            'name' => 'Broken',
+            'settings' => ['flows' => [['name' => 'Flow 1', 'type' => 'offer', 'paths' => []]]],
+        ]);
+        $this->assertSame(422, $result['status']);
+        $this->assertSame('campaign_invalid', $result['body']['code']);
+        $this->assertSame("Flow 'Flow 1' must contain at least one path.", $result['body']['message']);
+
+        $conflict = $this->call([
+            'action' => 'campaigns.create',
+            'name' => 'Broken',
+            'settings' => ['domains' => ['alpha.example']],
+        ]);
+        $this->assertSame(409, $conflict['status']);
+        $this->assertSame('domain_conflict', $conflict['body']['code']);
+
+        $list = $this->call(['action' => 'campaigns.list']);
+        $this->assertSame(['Alpha', 'Beta'], array_column($list['body']['data']['campaigns'], 'name'));
+    }
+
+    public function testCampaignCreateRejectsReservedNameAndBadSource(): void
+    {
+        $this->assertSame(422, $this->call(['action' => 'campaigns.create', 'name' => 'traffic back'])['status']);
+        $this->assertSame(422, $this->call(['action' => 'campaigns.create', 'name' => ''])['status']);
+        $this->assertSame(422, $this->call(['action' => 'campaigns.create'])['status']);
+        $this->assertSame(422, $this->call(['action' => 'campaigns.create', 'name' => 'X', 'clone_from' => 0])['status']);
+        $this->assertSame(422, $this->call(['action' => 'campaigns.create', 'name' => 'X', 'clone_from' => 'abc'])['status']);
+        $this->assertSame(422, $this->call(['action' => 'campaigns.create', 'name' => 'X', 'settings' => ['domains']])['status']);
+        $missing = $this->call(['action' => 'campaigns.create', 'name' => 'X', 'clone_from' => 999]);
+        $this->assertSame(404, $missing['status']);
+        $this->assertSame('campaign_not_found', $missing['body']['code']);
+    }
+
+    public function testCampaignUpdateMergesObjectsAndReplacesLists(): void
+    {
+        $result = $this->call([
+            'action' => 'campaigns.update',
+            'campaign_id' => 1,
+            'settings' => [
+                'domains' => ['new.example'],
+                'black' => ['jsconnect' => 'iframe'],
+                'scripts' => ['backfix' => ['use' => true, 'urls' => ['https://back.example']]],
+            ],
+        ]);
+        $this->assertSame(200, $result['status']);
+        $this->assertSame('updated', $result['body']['code']);
+        $settings = $result['body']['data']['settings'];
+        $this->assertSame(['new.example'], $result['body']['data']['domains']);
+        $this->assertSame('iframe', $settings['black']['jsconnect']);
+        $this->assertSame(false, $settings['black']['jsbotdetection']['enabled']);
+        $this->assertSame(['https://back.example'], $settings['scripts']['backfix']['urls']);
+        $this->assertSame('UTC', $settings['statistics']['timezone']);
+        $this->assertSame($this->campaignSettings['flows'], $settings['flows']);
+        $this->assertSame($settings, $this->db->get_campaign_settings(1));
+
+        $renamed = $this->call(['action' => 'campaigns.update', 'campaign_id' => 1, 'name' => 'Alpha 2']);
+        $this->assertSame(200, $renamed['status']);
+        $this->assertSame('Alpha 2', $renamed['body']['data']['name']);
+        $this->assertSame('Alpha 2', $this->db->get_campaign_name(1));
+        $this->assertSame($settings, $renamed['body']['data']['settings']);
+
+        $this->assertSame(422, $this->call(['action' => 'campaigns.update', 'campaign_id' => 1, 'name' => 'traffic back'])['status']);
+        $this->assertSame(400, $this->call(['action' => 'campaigns.update', 'campaign_id' => 1])['status']);
+        $this->assertSame(404, $this->call(['action' => 'campaigns.update', 'campaign_id' => 999, 'name' => 'X'])['status']);
+    }
+
+    public function testCampaignUpdateRejectsInvalidFlowsWithoutSaving(): void
+    {
+        $before = $this->db->get_campaign_settings(1);
+        $result = $this->call([
+            'action' => 'campaigns.update',
+            'campaign_id' => 1,
+            'settings' => [
+                'domains' => ['changed.example'],
+                'flows' => [['name' => 'Flow 1', 'type' => 'offer', 'paths' => []]],
+            ],
+        ]);
+        $this->assertSame(422, $result['status']);
+        $this->assertSame('campaign_invalid', $result['body']['code']);
+        $this->assertStringContainsString('must contain at least one path', $result['body']['message']);
+        $this->assertSame($before, $this->db->get_campaign_settings(1));
+    }
+
+    public function testCampaignUpdateReportsDomainConflict(): void
+    {
+        $gamma = $this->campaignSettings;
+        $gamma['domains'] = ['gamma.example'];
+        $this->db->seedCampaign(3, 'Gamma', $gamma);
+
+        $result = $this->call([
+            'action' => 'campaigns.update',
+            'campaign_id' => 1,
+            'settings' => ['domains' => ['alpha.example', 'gamma.example']],
+        ]);
+        $this->assertSame(409, $result['status']);
+        $this->assertSame('domain_conflict', $result['body']['code']);
+        $this->assertSame(
+            "Domain 'gamma.example' in campaign 'Gamma' conflicts with 'gamma.example' in campaign 'Alpha'.",
+            $result['body']['message']
+        );
+        $this->assertSame(['alpha.example', 'www.alpha.example'], $this->db->get_campaign_settings(1)['domains']);
+    }
+
+    public function testTrafficBackCampaignIsReadableButProtected(): void
+    {
+        $ensure = new ReflectionMethod(Db::class, 'ensure_traffic_back_campaign');
+        $ensure->setAccessible(true);
+        $ensure->invoke($this->db);
+
+        $got = $this->call(['action' => 'campaigns.get', 'campaign_id' => 0]);
+        $this->assertSame(200, $got['status']);
+        $this->assertSame('Traffic Back', $got['body']['data']['name']);
+        $this->assertSame([], $got['body']['data']['domains']);
+
+        $updated = $this->call([
+            'action' => 'campaigns.update',
+            'campaign_id' => 0,
+            'settings' => ['black' => ['jsconnect' => 'iframe', 'jsbotdetection' => ['enabled' => true]]],
+        ]);
+        $this->assertSame(200, $updated['status']);
+        $this->assertSame('iframe', $updated['body']['data']['settings']['black']['jsconnect']);
+        $this->assertSame(false, $updated['body']['data']['settings']['black']['jsbotdetection']['enabled']);
+
+        $rename = $this->call(['action' => 'campaigns.update', 'campaign_id' => 0, 'name' => 'Nope']);
+        $this->assertSame(422, $rename['status']);
+        $this->assertSame('traffic_back_protected', $rename['body']['code']);
+        $delete = $this->call(['action' => 'campaigns.delete', 'campaign_id' => 0]);
+        $this->assertSame(422, $delete['status']);
+        $this->assertSame('traffic_back_protected', $delete['body']['code']);
+
+        $stats = $this->call([
+            'action' => 'stats.get',
+            'campaign_id' => 0,
+            'from' => '2023-11-14',
+            'to' => '2023-11-15',
+        ]);
+        $this->assertSame(200, $stats['status']);
+        $this->assertIsArray($stats['body']['data']['rows']);
+
+        $negative = $this->call(['action' => 'campaigns.get', 'campaign_id' => -1]);
+        $this->assertSame(422, $negative['status']);
+        $fractional = $this->call(['action' => 'campaigns.get', 'campaign_id' => 1.5]);
+        $this->assertSame(422, $fractional['status']);
+    }
+
+    public function testCampaignDelete(): void
+    {
+        $this->db->seedClicks([['clickid' => 'clk-b', 'userid' => 'ub', 'campaign_id' => 2, 'time' => 1700000000]]);
+
+        $missing = $this->call(['action' => 'campaigns.delete', 'campaign_id' => 999]);
+        $this->assertSame(404, $missing['status']);
+        $this->assertSame('campaign_not_found', $missing['body']['code']);
+
+        $deleted = $this->call(['action' => 'campaigns.delete', 'campaign_id' => 2]);
+        $this->assertSame(200, $deleted['status']);
+        $this->assertSame(['id' => 2, 'deleted' => true], $deleted['body']['data']);
+        $list = $this->call(['action' => 'campaigns.list']);
+        $this->assertSame(['Alpha'], array_column($list['body']['data']['campaigns'], 'name'));
+        $this->assertSame(404, $this->call(['action' => 'campaigns.get', 'campaign_id' => 2])['status']);
+        $this->assertSame([], $this->db->get_click_by_clickid('clk-b'));
+        $this->assertNotSame([], $this->db->get_click_by_clickid('clk-1'));
+    }
+
+    public function testFoldersList(): void
+    {
+        $landings = $this->call(['action' => 'folders.list']);
+        $this->assertSame(200, $landings['status']);
+        $this->assertSame('landing', $landings['body']['data']['type']);
+        $this->assertIsArray($landings['body']['data']['folders']);
+
+        $whites = $this->call(['action' => 'folders.list', 'type' => 'white']);
+        $this->assertSame(200, $whites['status']);
+        $this->assertSame('white', $whites['body']['data']['type']);
+
+        $invalid = $this->call(['action' => 'folders.list', 'type' => 'banner']);
+        $this->assertSame(422, $invalid['status']);
+    }
+
+    public function testClicksListPaginatesFiltersAndSorts(): void
+    {
+        $all = $this->call(['action' => 'clicks.list', 'campaign_id' => 1, 'from' => 1700000000, 'to' => 1700007200]);
+        $this->assertSame(200, $all['status']);
+        $data = $all['body']['data'];
+        $this->assertSame(1, $data['last_page']);
+        $this->assertSame(100, $data['size']);
+        $this->assertSame(['clk-3', 'clk-2', 'clk-1'], array_column($data['clicks'], 'clickid'));
+        $first = $data['clicks'][0];
+        $this->assertSame(1.5, $first['cost']);
+        $this->assertSame('', $first['path']);
+        $this->assertSame(['utm_campaign' => 'tt'], $first['params']);
+        $this->assertArrayNotHasKey('unique_hash', $first);
+
+        $paged = $this->call(['action' => 'clicks.list', 'campaign_id' => 1, 'from' => 1700000000, 'to' => 1700007200, 'size' => 2, 'page' => 2]);
+        $this->assertSame(2, $paged['body']['data']['last_page']);
+        $this->assertSame(['clk-1'], array_column($paged['body']['data']['clicks'], 'clickid'));
+
+        $filtered = $this->call([
+            'action' => 'clicks.list',
+            'campaign_id' => 1,
+            'from' => 1700000000,
+            'to' => 1700007200,
+            'filters' => ['rules' => [
+                ['field' => 'country', 'operator' => '=', 'value' => 'US'],
+                ['field' => 'param.utm_campaign', 'operator' => '=', 'value' => 'fb'],
+            ]],
+        ]);
+        $this->assertSame(['clk-1'], array_column($filtered['body']['data']['clicks'], 'clickid'));
+        $this->assertSame('fb', $filtered['body']['data']['clicks'][0]['param.utm_campaign']);
+
+        $sorted = $this->call([
+            'action' => 'clicks.list',
+            'campaign_id' => 1,
+            'from' => 1700000000,
+            'to' => 1700007200,
+            'sort' => 'param.source',
+            'dir' => 'asc',
+        ]);
+        $this->assertSame('clk-1', $sorted['body']['data']['clicks'][2]['clickid']);
+        $this->assertSame('ads', $sorted['body']['data']['clicks'][2]['param.source']);
+
+        $blocked = $this->call([
+            'action' => 'clicks.list',
+            'campaign_id' => 1,
+            'view' => 'blocked',
+            'from' => 1700000000,
+            'to' => 1700007200,
+            'filters' => ['rules' => [['field' => 'reason', 'operator' => 'is_not_null']]],
+        ]);
+        $this->assertSame(200, $blocked['status']);
+        $this->assertSame([], $blocked['body']['data']['clicks']);
+
+        $leads = $this->call(['action' => 'clicks.list', 'campaign_id' => 1, 'view' => 'leads', 'from' => 1700000000, 'to' => 1700007200]);
+        $this->assertSame([], $leads['body']['data']['clicks']);
+
+        $range = ['campaign_id' => 1, 'from' => 1700000000, 'to' => 1700007200];
+        $this->assertSame(422, $this->call(['action' => 'clicks.list'] + $range + ['view' => 'all'])['status']);
+        $this->assertSame(422, $this->call(['action' => 'clicks.list'] + $range + ['sort' => '1;DROP'])['status']);
+        $this->assertSame(422, $this->call(['action' => 'clicks.list'] + $range + ['dir' => 'up'])['status']);
+        $this->assertSame(422, $this->call(['action' => 'clicks.list'] + $range + ['size' => 1001])['status']);
+        $this->assertSame(422, $this->call(['action' => 'clicks.list'] + $range + ['size' => 0])['status']);
+        $this->assertSame(422, $this->call(['action' => 'clicks.list'] + $range + [
+            'filters' => ['rules' => [['field' => 'landing', 'operator' => '=', 'value' => 'x']]],
+        ])['status']);
+        $this->assertSame(422, $this->call(['action' => 'clicks.list'] + $range + [
+            'filters' => ['rules' => [['field' => 'country', 'operator' => 'like', 'value' => 'U%']]],
+        ])['status']);
+        $this->assertSame(404, $this->call(['action' => 'clicks.list', 'campaign_id' => 999] + $range)['status']);
+    }
+
+    public function testSystemInfo(): void
+    {
+        $result = $this->call(['action' => 'system.info']);
+        $this->assertSame(200, $result['status']);
+        $data = $result['body']['data'];
+        $this->assertNotSame('', (string)$data['version']);
+        $this->assertSame(PHP_VERSION, $data['php_version']);
+        $this->assertSame('UTC', $data['timezone']);
+        $this->assertFalse($data['debug']);
+        $this->assertArrayHasKey('freeBytes', $data['status']['disk']);
+        $this->assertArrayHasKey('bytes', $data['status']['database']);
+    }
+
+    public function testBodyUpToOneMegabyteIsParsed(): void
+    {
+        $long = $this->call(['action' => 'click.get', 'clickid' => str_repeat('a', 70000)]);
+        $this->assertSame(422, $long['status']);
+        $this->assertSame('clickid is too long.', $long['body']['message']);
+
+        $oversized = $this->call(['action' => 'click.get', 'clickid' => str_repeat('a', 1100000)]);
+        $this->assertSame(400, $oversized['status']);
+        $this->assertSame('Request body is too large.', $oversized['body']['message']);
     }
 
     /**

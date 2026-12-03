@@ -3,7 +3,7 @@
 use PHPUnit\Framework\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 
-require_once __DIR__ . '/../../code/admin/campaignvalidation.php';
+require_once __DIR__ . '/../../code/campaigneditor.php';
 
 final class CampaignUniquenessValidationTest extends TestCase
 {

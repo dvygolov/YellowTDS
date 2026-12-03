@@ -39,6 +39,8 @@ index.php                     — точка входа, роутинг
 code/
 ├── index.php              — главная точка входа
 ├── settings.php           — SettingsManager: defaults + локальная конфигурация, валидация, ревизии и безопасное переименование runtime-путей
+├── campaigneditor.php     — Общий модуль редактора кампании: normalize_* входного JSON, mergeSettingsRecursive, save_campaign_input() — единственный путь сохранения настроек для админки и Management API
+├── managementapi.php     — ManagementApi: скрытый JSON API (api/manage.php): CRUD кампаний, клики, расход, статистика, папки, system.info
 ├── core.php               — FiltrationCore: сбор click_params, матчинг фильтров (GEO, device, OS, ISP, referer, URL params, VPN/proxy)
 ├── tds.php                — Tds: маршрутизация (getAction, getJsAction, processJsCheck, getPhpAction, pick_flow_index)
 ├── main.php               — safe(), black(), jscheck(), traficback() — основные действия

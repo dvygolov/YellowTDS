@@ -1407,10 +1407,9 @@ class Db
 
     public function get_clicks_paginated(string $filter, int $startdate, int $enddate, ?int $campId, int $page, int $size, string $sortField = 'time', string $sortDir = 'desc', array $filters = [], array $paramColumns = [], string $searchTerm = ''): array
     {
-        $allowedSort = ['id','time','ip','country','lang','os','osver','client','clientver','device','brand','model','isp','ua','userid','clickid','flow','variant','path','step','status','payout','reason'];
         // Support sorting by param.* fields via json_extract
         $sortExpr = 'time';
-        if (in_array($sortField, $allowedSort)) {
+        if (in_array($sortField, self::CLICK_SORT_FIELDS, true)) {
             $sortExpr = $sortField;
         } elseif (str_starts_with($sortField, 'param.')) {
             $key = substr($sortField, 6);
@@ -1643,6 +1642,7 @@ class Db
     ];
 
     private const FILTER_OPERATORS = ['=', '!=', 'in', 'not_in', 'is_null', 'is_not_null'];
+    public const CLICK_SORT_FIELDS = ['id','time','ip','country','lang','os','osver','client','clientver','device','brand','model','isp','ua','userid','clickid','flow','variant','path','step','status','payout','reason'];
 
     private static function resolveFilterField(string $field): ?string {
         if (in_array($field, self::FILTERABLE_FIELDS)) {
@@ -3575,6 +3575,8 @@ class Db
             return false;
         }
         $settings['domains'] = [];
+        // The PHP Connect key must stay unique: a clone sharing it would route to the source campaign.
+        $settings['apikey'] = $this->generate_api_key();
         $settingsJson = json_encode($settings, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         if ($settingsJson === false) {
             return false;
