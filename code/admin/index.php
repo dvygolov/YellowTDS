@@ -23,14 +23,7 @@ require_once __DIR__ . '/dates.php';
 $gs = $db->get_common_settings();
 $savedFilters = $gs['statistics']['campaignsFilters'] ?? [];
 $hasActiveFilters = !empty($savedFilters) && !empty($savedFilters['rules']);
-$timeRange = Dates::get_time_range($gs['statistics']['timezone']);
 $calendarDates = Dates::get_calend_dates();
-$dataset = $db->get_campaigns(
-    $timeRange[0],
-    $timeRange[1],
-    array_column($gs['statistics']['table'], 'field'),
-    $savedFilters
-);
 ?>
 <!doctype html>
 <html lang="en">
@@ -70,6 +63,8 @@ $dataset = $db->get_campaigns(
                 </a>
             </div>
             <div class="buttons-right">
+                <button id="refreshCampaigns" title="Refresh data" class="btn btn-info"><i
+                        class="bi bi-arrow-clockwise"></i></button>
                 <button id="resetFilters" title="Reset all filters" class="btn btn-outline-danger" style="<?= $hasActiveFilters ? '' : 'display:none;' ?>"><i
                         class="bi bi-funnel"></i> Reset Filters</button>
                 <button id="columnsSelect" title="Select and order columns" class="btn btn-info"><i
@@ -262,14 +257,13 @@ $dataset = $db->get_campaigns(
 
         resizeDashboard();
 
-        let tableData = <?= json_encode($dataset) ?>;
         let tableColumns = <?= Tabulator::get_campaigns_columns($gs['statistics']['table']) ?>;
         let table = new Tabulator('#campaigns', {
             layout: "fitColumns",
             columns: tableColumns,
             pagination: false,
             height: "100%",
-            data: tableData,
+            data: [],
             columnDefaults: {
                 tooltip: true,
             },
@@ -278,6 +272,30 @@ $dataset = $db->get_campaigns(
                 XLSX:XLSX,
             }
         });
+
+        async function loadCampaignsData() {
+            const response = await fetch(getDateFilteredUrl('campaignsdata.php'), {
+                headers: { 'Accept': 'application/json' },
+                cache: 'no-store',
+            });
+            const payload = await response.json();
+            if (payload.error) throw new Error(payload.error);
+            await table.setData(payload.data);
+        }
+
+        async function refreshCampaignsData() {
+            const button = document.getElementById('refreshCampaigns');
+            button.disabled = true;
+            button.classList.add('is-refreshing');
+            try {
+                await loadCampaignsData();
+            } catch (error) {
+                alert('Error refreshing data: ' + error.message);
+            } finally {
+                button.disabled = false;
+                button.classList.remove('is-refreshing');
+            }
+        }
 
         let dashboardResizeTimer;
         window.addEventListener('resize', function () {
@@ -346,6 +364,8 @@ $dataset = $db->get_campaigns(
     <script>
         document.addEventListener("DOMContentLoaded", function () {
             loadSystemStatus();
+            refreshCampaignsData();
+            document.getElementById("refreshCampaigns").onclick = refreshCampaignsData;
             document.getElementById("newCampaign").onclick = async () => {
                 let campName = prompt("Enter new campaign name:");
                 if (campName)

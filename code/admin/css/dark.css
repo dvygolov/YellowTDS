@@ -793,3 +793,17 @@ span.flatpickr-weekday {
             transform: translate3d(0, 0, 0);
   }
 }
+
+/* Refresh buttons spin while their table reloads data without a page reload. */
+.btn.is-refreshing i {
+  display: inline-block;
+  animation: ytds-refresh-spin 0.8s linear infinite;
+}
+@keyframes ytds-refresh-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}

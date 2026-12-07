@@ -70,6 +70,9 @@ JavaScript-действие хранится на уровне кампании 
 - `admin/campeditor.php`
 - `admin/clmnseditor.php`
 - `admin/clicksdata.php`
+- `admin/campaignsdata.php`
+- `admin/statisticsdata.php`
+- `admin/statsdata.php`
 - `admin/fileeditor.php`
 - `admin/listfolders.php`
 - `admin/zipupload.php`

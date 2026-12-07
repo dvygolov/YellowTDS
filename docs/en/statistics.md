@@ -20,6 +20,16 @@ The table editor follows the configuration workflow: **Group By** first, then **
 
 After **Save**, the page switches straight to the saved table — the new one or the one you just edited — so the result is visible without picking it manually in the **Table** list.
 
+## Refreshing data
+
+The refresh button in the action bar reloads the table data in the background without reloading the page: the selected table (or view in global statistics) and the header date range stay as they are. The icon spins while the request runs.
+
+The first table render uses the same path: the page requests its data first and builds the table afterwards. Refreshes and normal loads therefore return data the same way. Data endpoints:
+
+- `admin/campaignsdata.php` — dashboard campaign list;
+- `admin/statisticsdata.php` — campaign statistics tables;
+- `admin/statsdata.php` — a global statistics view across campaigns.
+
 ## Global statistics across campaigns
 
 The **Statistics** button on the [Dashboard](admin-panel.md#dashboard) opens a separate all-campaign statistics page (`admin/stats.php`). It does not replace the campaign table on the dashboard: the dashboard remains the campaign list with row actions, while **Statistics** is for analytical views.
@@ -29,6 +39,7 @@ The page provides:
 - **+ View** — create a saved view; the view list sits next to the button;
 - **editor** — the same editor as campaign tables: metrics, up to three dimensions, filters, and sorting;
 - **XLSX** — export the current view with its row hierarchy;
+- **refresh** — reload the view data without reloading the page;
 - **Delete** — remove the view.
 
 Differences from campaign statistics:

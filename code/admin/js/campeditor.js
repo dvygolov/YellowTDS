@@ -185,3 +185,12 @@ function getStartDateEndDateParams() {
     }
     return '';
 }
+
+/** Builds a URL for the current page path with the active date range applied. */
+function getDateFilteredUrl(path) {
+    const url = new URL(path, window.location.href);
+    new URLSearchParams(getStartDateEndDateParams().slice(1)).forEach((value, key) => {
+        url.searchParams.set(key, value);
+    });
+    return url;
+}

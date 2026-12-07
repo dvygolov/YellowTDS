@@ -2,57 +2,22 @@
 require_once __DIR__ . '/securitycheck.php';
 require_once __DIR__ . '/../settings.php';
 require_once __DIR__ . '/tablecolumns.php';
-require_once __DIR__ . '/dates.php';
+require_once __DIR__ . '/statshelpers.php';
 
 global $db;
 $gs = $db->get_common_settings();
-$timeRange = Dates::get_time_range($gs['statistics']['timezone']);
 
-$views = $gs['statistics']['views'] ?? [];
-$views = is_array($views) ? array_values(array_filter(
-    $views,
-    static fn($view): bool => is_array($view)
-        && isset($view['id'], $view['name'], $view['columns'], $view['groupby'])
-        && is_array($view['columns'])
-        && $view['columns'] !== []
-        && is_array($view['groupby'])
-        && $view['groupby'] !== []
-)) : [];
-
+$views = statistics_views($gs);
 $curViewId = isset($_GET['view']) ? (int)$_GET['view'] : 0;
-$currentView = null;
-foreach ($views as $view) {
-    if ((int)$view['id'] === $curViewId) {
-        $currentView = $view;
-        break;
-    }
-}
-if ($currentView === null && $views !== []) {
-    $currentView = $views[0];
+$currentView = resolve_statistics_view($views, $curViewId);
+if ($currentView !== null) {
     $curViewId = (int)$currentView['id'];
 }
 
-$dataset = [];
 $tColumns = '[]';
 $tName = '';
 if ($currentView !== null) {
     $tName = (string)$currentView['name'];
-    $tFilters = isset($currentView['filters']) && is_array($currentView['filters'])
-        ? $currentView['filters']
-        : [];
-    $tOrderby = isset($currentView['orderby']) && is_array($currentView['orderby'])
-        ? $currentView['orderby']
-        : [];
-    $dataset = $db->get_statistics(
-        $currentView['columns'],
-        $currentView['groupby'],
-        null,
-        $timeRange[0],
-        $timeRange[1],
-        $gs['statistics']['timezone'],
-        $tFilters,
-        $tOrderby
-    );
     $tColumns = Tabulator::get_stats_columns($currentView['columns'], $tName, $currentView['groupby']);
 }
 
@@ -110,6 +75,8 @@ if ($currentView !== null) {
         </div>
         <?php if ($currentView !== null) { ?>
         <div class="stats-toolbar-actions">
+            <button id="refreshView" title="Refresh data" class="btn btn-info" style="margin-left: 8px;"><i
+                    class="bi bi-arrow-clockwise"></i></button>
             <button id="editView" title="Edit view" class="btn btn-info" style="margin-left: 8px;"><i
                     class="bi bi-layout-three-columns"></i></button>
             <button id="downloadView" title="Download view as XLSX" class="btn btn-success" style="margin-left: 8px;"><i
@@ -199,9 +166,37 @@ if ($currentView !== null) {
         }
 
         <?php if ($currentView !== null) { ?>
-        let statsViewData = <?= json_encode($dataset) ?>;
+        let statsViewData = [];
         let statsViewColumns = <?= $tColumns ?>;
         let statsViewTable = createStatsTable('#statsViewTable', statsViewColumns, statsViewData);
+
+        async function loadStatsView() {
+            const response = await fetch(getDateFilteredUrl('statsdata.php?view=<?=$curViewId?>'), {
+                headers: { 'Accept': 'application/json' },
+                cache: 'no-store',
+            });
+            const payload = await response.json();
+            if (payload.error) throw new Error(payload.error);
+            statsViewData = payload.data;
+            await statsViewTable.setData(statsViewData);
+        }
+
+        async function refreshStatsView() {
+            const button = document.getElementById('refreshView');
+            button.disabled = true;
+            button.classList.add('is-refreshing');
+            try {
+                await loadStatsView();
+            } catch (error) {
+                alert('Error refreshing data: ' + error.message);
+            } finally {
+                button.disabled = false;
+                button.classList.remove('is-refreshing');
+            }
+        }
+
+        refreshStatsView();
+        document.getElementById('refreshView').onclick = refreshStatsView;
 
         statsViewTable.on("columnResized", async function (column) {
             const updatedColumn = { field: column.getField(), width: column.getWidth() };

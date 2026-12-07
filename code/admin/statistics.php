@@ -3,73 +3,13 @@ require_once __DIR__ . '/securitycheck.php';
 require_once __DIR__ . '/../settings.php';
 require_once __DIR__ . '/tablecolumns.php';
 require_once __DIR__ . '/campinit.php';
-require_once __DIR__ . '/dates.php';
+require_once __DIR__ . '/statisticshelpers.php';
 
 global $c, $campId, $db;
-$timeRange = Dates::get_time_range($c->statistics->timezone);
 $curTableIndex = $_GET['table']?? 0;
 
 $ss = $c->statistics;
-$mvtPlacements = [];
-foreach ($c->offerFlows() as $flow) {
-    foreach ($flow->paths as $path) {
-        foreach ($path->steps as $stepIndex => $step) {
-            if (!$step->isFolder() || $step->mvt->tests === []) {
-                continue;
-            }
-            $mvtPlacements[] = [
-                'flow' => $flow->name,
-                'path' => $path->name,
-                'step' => $stepIndex,
-                'landing' => $step->folderName,
-                'tests' => $step->mvt->tests,
-            ];
-        }
-    }
-}
-function normalize_stats_mvt_grouping(array $requested, array $placements): array
-{
-    $requestedTests = is_array($requested['tests'] ?? null)
-        ? $requested['tests']
-        : ((int)($requested['test'] ?? 0) > 0 ? [$requested['test']] : []);
-    $requested = [
-        'flow' => (string)($requested['flow'] ?? ''),
-        'path' => (string)($requested['path'] ?? ''),
-        'step' => isset($requested['step']) ? (int)$requested['step'] : -1,
-        'landing' => (string)($requested['landing'] ?? ''),
-        'tests' => array_values(array_unique(array_filter(array_map(
-            static fn($test): int => (int)$test,
-            $requestedTests
-        ), static fn(int $test): bool => $test > 0))),
-    ];
-    $matches = [];
-    foreach ($placements as $placement) {
-        if (
-            $placement['flow'] === $requested['flow']
-            && $placement['step'] === $requested['step']
-            && $placement['landing'] === $requested['landing']
-            && ($requested['path'] === '' || $placement['path'] === $requested['path'])
-            && array_reduce(
-                $requested['tests'],
-                static fn(bool $valid, int $test): bool => $valid && isset($placement['tests'][$test - 1]),
-                true
-            )
-        ) {
-            $matches[] = $placement;
-        }
-    }
-    if ($matches === []) {
-        return [];
-    }
-    // Legacy tables saved before paths: adopt the path when unambiguous.
-    if ($requested['path'] === '') {
-        if (count($matches) !== 1) {
-            return [];
-        }
-        $requested['path'] = (string)$matches[0]['path'];
-    }
-    return $requested;
-}
+$mvtPlacements = statistics_mvt_placements($c);
 
 $allCampaigns = $db->get_campaigns_list();
 usort($allCampaigns, function ($a, $b) {
@@ -77,21 +17,7 @@ usort($allCampaigns, function ($a, $b) {
 });
 if (count($ss->tables)>0){
     $tSettings = $ss->tables[$curTableIndex];
-    $tFilters = isset($tSettings->filters) ? (array)$tSettings->filters : [];
-    $tOrderby = isset($tSettings->orderby) ? $tSettings->orderby : [];
     $mvtGrouping = normalize_stats_mvt_grouping((array)$tSettings->mvt, $mvtPlacements);
-    $dataset = $db->get_statistics(
-        $tSettings->columns,
-        $tSettings->groupby,
-        $campId,
-        $timeRange[0],
-        $timeRange[1],
-        $ss->timezone,
-        $tFilters,
-        $tOrderby,
-        $mvtGrouping
-    );
-    $dJson = json_encode($dataset);
     $tName = $tSettings->name;
     $tDomId = 'statsTable_' . intval($curTableIndex);
     $tJsVar = 'statsTable' . intval($curTableIndex);
@@ -138,6 +64,8 @@ if (count($ss->tables)>0){
         </div>
         <?php if (count($ss->tables)>0){ ?>
         <div class="stats-toolbar-actions">
+            <button id="refresh<?=$tDomId?>" title="Refresh data" class="btn btn-info" style="margin-left: 8px;"><i
+                    class="bi bi-arrow-clockwise"></i></button>
             <button id="columnsSelect<?=$tDomId?>" title="Edit table" class="btn btn-info" style="margin-left: 8px;"><i
                     class="bi bi-layout-three-columns"></i></button>
             <button id="share<?=$tDomId?>" title="Share table to other campaigns" class="btn btn-primary" style="margin-left: 8px;"><i
@@ -218,9 +146,37 @@ if (count($ss->tables)>0){
     </div>
     <script src="js/statsview.js"></script>
     <script>
-        let <?=$tJsVar?>Data = <?=$dJson?>;
+        let <?=$tJsVar?>Data = [];
         let <?=$tJsVar?>Columns = <?=$tColumns?>;
         let <?=$tJsVar?>Table = createStatsTable('#<?=$tDomId?>', <?=$tJsVar?>Columns, <?=$tJsVar?>Data);
+
+        async function load<?=$tJsVar?>() {
+            const response = await fetch(getDateFilteredUrl('statisticsdata.php?campId=<?=$campId?>&table=<?=intval($curTableIndex)?>'), {
+                headers: { 'Accept': 'application/json' },
+                cache: 'no-store',
+            });
+            const payload = await response.json();
+            if (payload.error) throw new Error(payload.error);
+            <?=$tJsVar?>Data = payload.data;
+            await <?=$tJsVar?>Table.setData(<?=$tJsVar?>Data);
+        }
+
+        async function refresh<?=$tJsVar?>() {
+            const button = document.getElementById('refresh<?=$tDomId?>');
+            button.disabled = true;
+            button.classList.add('is-refreshing');
+            try {
+                await load<?=$tJsVar?>();
+            } catch (error) {
+                alert('Error refreshing data: ' + error.message);
+            } finally {
+                button.disabled = false;
+                button.classList.remove('is-refreshing');
+            }
+        }
+
+        refresh<?=$tJsVar?>();
+        document.getElementById('refresh<?=$tDomId?>').onclick = refresh<?=$tJsVar?>;
 
         <?=$tJsVar?>Table.on("columnResized", async function (column) {
             let updatedColumn = { field: column.getField(), width: column.getWidth() };

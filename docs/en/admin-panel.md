@@ -11,6 +11,7 @@
 ## Main Capabilities
 
 - manage campaigns
+- refresh table data with the refresh button, without reloading the page
 - configure traffic logic
 - inspect statistics
 - inspect click data
