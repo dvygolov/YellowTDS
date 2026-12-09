@@ -266,7 +266,7 @@ class Tabulator
             "width": $nameWidth,
             "editor":false,
             "cellClick": campNameCellClick,
-            "bottomCalc":() => "TOTAL"
+            "bottomCalc":(values, data) => 'TOTAL (' + data.length + ')'
         },
 JSON;
 
