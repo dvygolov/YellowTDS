@@ -37,6 +37,7 @@ class AvailableColumns
         "client",
         "clientver",
         "ua",
+        "referer",
         "params",
         "flow",
         "path",
@@ -62,6 +63,7 @@ class AvailableColumns
         "client",
         "clientver",
         "ua",
+        "referer",
         "params",
         "flow",
         "path",
@@ -114,10 +116,48 @@ class AvailableColumns
         "roi"
     ];
 
+    /**
+     * Filter fields offered by the editor of each table type, with param last.
+     * Every list must stay within the query-layer whitelist: Db::FILTERABLE_FIELDS
+     * for statistics tables, global views and the dashboard; Db::CLICK_FILTER_FIELDS
+     * for click views.
+     */
+    static $statsFilterColumns = [
+        "country", "lang", "os", "osver", "brand", "model", "device", "isp",
+        "client", "clientver", "referer", "flow", "step", "landing", "path", "status", "param",
+    ];
+
+    static $allowedFilterColumns = [
+        "country", "lang", "os", "osver", "brand", "model", "device", "isp",
+        "client", "clientver", "ip", "referer", "flow", "step", "path", "status", "param",
+    ];
+
+    static $blockedFilterColumns = [
+        "country", "lang", "os", "osver", "brand", "model", "device", "isp",
+        "client", "clientver", "ip", "flow", "variant", "reason", "param",
+    ];
+
+    static $campaignsFilterColumns = [
+        "country", "lang", "os", "osver", "brand", "model", "device", "isp",
+        "client", "clientver", "referer", "flow", "step", "path", "status",
+    ];
+
     public static function get_columns_for_type($type)
     {
         $clmnsName = $type . 'Columns';
         return self::$$clmnsName;
+    }
+
+    public static function get_filter_fields_for_type(string $type): array
+    {
+        return match ($type) {
+            'stats' => self::$statsFilterColumns,
+            'globalstats' => array_merge(['campaign'], self::$statsFilterColumns),
+            'allowed', 'leads' => self::$allowedFilterColumns,
+            'blocked' => self::$blockedFilterColumns,
+            'campaigns' => self::$campaignsFilterColumns,
+            default => [],
+        };
     }
 
     public static function get_global_groupby_columns(): array
@@ -301,6 +341,14 @@ class TableColumns
                 "headerFilter" => false,
                 "formatter" => "textarea",
                 "width" => "200"
+            ],
+            "referer" => [
+                "title" => "Referer",
+                "field" => "referer",
+                "headerTooltip" => "HTTP Referer of the click",
+                "editor" => false,
+                "headerFilter" => false,
+                "formatter" => "textarea",
             ],
             "params" => [
                 "title" => "Subs",

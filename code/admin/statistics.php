@@ -40,6 +40,7 @@ if (count($ss->tables)>0){
     <script>
         let availableClmns = <?= json_encode(AvailableColumns::get_stats_columns_for_campaign($c)) ?>;
         let availableDimensions = <?= json_encode(AvailableColumns::get_columns_for_type('groupby')) ?>;
+        let statsFilterFields = <?= json_encode(AvailableColumns::get_filter_fields_for_type('stats')) ?>;
         let campaignConversionStatuses = <?= json_encode($c->conversions->statusNames(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?>;
         let availableMvtPlacements = <?= json_encode($mvtPlacements, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?>;
     </script>
@@ -216,7 +217,8 @@ if (count($ss->tables)>0){
                 existingOrderby,
                 campaignConversionStatuses,
                 availableMvtPlacements,
-                existingMvt
+                existingMvt,
+                { filterFields: statsFilterFields }
             );
 
             $('#statsTableModal').modal({
@@ -294,7 +296,8 @@ if (count($ss->tables)>0){
                 [],
                 campaignConversionStatuses,
                 availableMvtPlacements,
-                {}
+                {},
+                { filterFields: statsFilterFields }
             );
             $('#statsTableModal').modal({
                 modalClass: 'ywbmodal',

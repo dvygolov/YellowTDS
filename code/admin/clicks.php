@@ -206,7 +206,7 @@ $ajaxUrl = 'clicksdata.php?' . http_build_query($ajaxParams);
                 let availableClmns = <?= json_encode(AvailableColumns::get_columns_for_type($view)) ?>;
                 let selectedClmns = <?= json_encode($tableColumns) ?>;
                 let existingFilters = <?= json_encode($savedFilters) ?>;
-                addColumnsToList(selectedClmns, availableClmns, existingFilters, '<?= $view ?>');
+                addColumnsToList(selectedClmns, availableClmns, existingFilters, { filterFields: <?= json_encode(AvailableColumns::get_filter_fields_for_type($view)) ?> });
                 setSaveButtonHandler("clmnseditor.php?action=savecolumns&table=<?= $view ?><?= is_null($campId) ? '' : '&campid=' . $campId ?>");
                 $('#columnModal').modal({
                     modalClass: 'ywbmodal',

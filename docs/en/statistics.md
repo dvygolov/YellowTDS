@@ -20,6 +20,20 @@ The table editor follows the configuration workflow: **Group By** first, then **
 
 After **Save**, the page switches straight to the saved table — the new one or the one you just edited — so the result is visible without picking it manually in the **Table** list.
 
+## Filters
+
+The **Filters** section of the editor adds field — operator — value rules joined with **AND** or **OR**. Operators: `=`, `!=`, `in`, `not in` (comma-separated values), `is null`, `is not null`.
+
+The fields depend on where the editor is opened:
+
+- **campaign statistics table** — Country, Lang, OS, OS version, Brand, Model, Device, ISP, Client, Client version, Referer, Flow, Step, Landing, Path, Status and Param (any click parameter, **+ Param** button);
+- **global statistics view** — the same fields plus Campaign;
+- **dashboard campaign list** — visitor fields, Referer, Flow, Step, Path and Status.
+
+**Step** and **Landing** are the steps a click reached: a click that passed through `landing-a` matches `Landing = landing-a`. Safe clicks have no funnel steps, so these filters leave them out.
+
+A missing Status, Path or Param is shown as the `unknown` group. `is null` selects this group, `is not null` excludes it, while `!=` and `not in` never select it. Safe clicks store no referer, so `Referer is not null` leaves them out as well.
+
 ## Refreshing data
 
 The refresh button in the action bar reloads the table data in the background without reloading the page: the selected table (or view in global statistics) and the header date range stay as they are. The icon spins while the request runs.
@@ -84,6 +98,10 @@ MVT grouping is always scoped to its campaign, flow, step, and landing, so ident
 The **Group By** list includes a **Referer** dimension — the full source URL stored for each click. Use it to see where traffic comes from: each referer forms its own group and can be combined with Date, Country, and other dimensions. Clicks without a referer (direct visits and sources that hide it) fall into the `unknown` group. Clicks recorded before the update carry no referer and also appear as `unknown`.
 
 ![Statistics grouped by Referer](../assets/screenshots/statistics-referer-grouping.png)
+
+**Filters** offers the **Referer** field with the same values. To leave `unknown` out of the report, add the rule `Referer is not null`; `Referer is null`, `=` and `in` select specific sources.
+
+![Statistics filter by Referer](../assets/screenshots/statistics-referer-filter.png)
 
 ## Path Grouping
 

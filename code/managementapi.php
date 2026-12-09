@@ -50,17 +50,10 @@ final class ManagementApi
 
     private const FILTER_FIELDS = [
         'country', 'lang', 'os', 'osver', 'brand', 'model', 'device', 'isp',
-        'client', 'clientver', 'flow', 'step', 'landing', 'path', 'status',
+        'client', 'clientver', 'referer', 'flow', 'step', 'landing', 'path', 'status',
     ];
 
     private const CLICK_VIEWS = ['allowed', 'blocked', 'leads'];
-
-    /** Filter fields per clicks.list view, mirroring Db::get_clicks_paginated(). param.* is allowed everywhere. */
-    private const CLICK_FILTER_FIELDS = [
-        'blocked' => ['country', 'lang', 'os', 'osver', 'brand', 'model', 'device', 'isp', 'client', 'clientver', 'flow', 'variant', 'reason'],
-        'allowed' => ['country', 'lang', 'os', 'osver', 'brand', 'model', 'device', 'isp', 'client', 'clientver', 'flow', 'step', 'path', 'status'],
-        'leads' => ['country', 'lang', 'os', 'osver', 'brand', 'model', 'device', 'isp', 'client', 'clientver', 'flow', 'step', 'path', 'status'],
-    ];
 
     private const FOLDER_TYPES = ['landing' => 'landings', 'white' => 'whites'];
     private const FILTER_OPERATORS = ['=', '!=', 'in', 'not_in', 'is_null', 'is_not_null'];
@@ -990,7 +983,8 @@ final class ManagementApi
             $field = (string)($rule['field'] ?? '');
             $operator = (string)($rule['operator'] ?? '');
             $isParam = preg_match('/^param\.([A-Za-z0-9_]+)$/', $field, $matches) === 1;
-            if ((!$isParam && !in_array($field, self::CLICK_FILTER_FIELDS[$view], true))
+            $clicksTable = $view === 'blocked' ? 'blocked' : 'clicks';
+            if ((!$isParam && !in_array($field, Db::CLICK_FILTER_FIELDS[$clicksTable], true))
                 || !in_array($operator, self::FILTER_OPERATORS, true)) {
                 throw new InvalidArgumentException('Invalid clicks filter.');
             }

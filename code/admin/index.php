@@ -389,7 +389,10 @@ $calendarDates = Dates::get_calend_dates();
                 let availableClmns = <?= json_encode(AvailableColumns::get_columns_for_type('stats')) ?>;
                 let selectedClmns = <?= json_encode($gs['statistics']['table']) ?>;
                 let existingFilters = <?= json_encode($savedFilters) ?>;
-                addColumnsToList(selectedClmns, availableClmns, existingFilters, 'campaigns', {showParamButton: false});
+                addColumnsToList(selectedClmns, availableClmns, existingFilters, {
+                    showParamButton: false,
+                    filterFields: <?= json_encode(AvailableColumns::get_filter_fields_for_type('campaigns')) ?>
+                });
                 setSaveButtonHandler("clmnseditor.php?action=savecolumns&table=campaigns");
                 $('#columnModal').modal({
                     modalClass: 'ywbmodal',

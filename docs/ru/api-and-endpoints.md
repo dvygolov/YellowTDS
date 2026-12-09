@@ -33,11 +33,11 @@
 
 - `click.get` — `{clickid}` или `{subid}`
 - `click.update` — `{clickid, params?, cost?}`. `params` мержатся, `cost` заменяет расход клика. `null` в params удаляет метку.
-- `clicks.list` — `{campaign_id, from, to, view?, page?, size?, sort?, dir?, filters?, search?}`. Постраничный список кликов кампании. `view` — `allowed` (по умолчанию), `blocked` или `leads`; `size` — до 1000; `sort` — любая колонка клика или `param.<имя>`, `dir` — `asc`/`desc`; `search` — подстрока в `userid`/`clickid`. `filters` — `{condition?: "AND"|"OR", rules: [{field, operator, value?}]}` с операторами `=`, `!=`, `in`, `not_in`, `is_null`, `is_not_null`; набор полей зависит от `view` (у `blocked` есть `reason` и `variant`, у остальных — `step`, `path`, `status`), `param.<имя>` доступно везде. Ответ: `{clicks, page, size, last_page, from, to}`; колонки `param.*` из фильтров и сортировки добавляются в строки.
+- `clicks.list` — `{campaign_id, from, to, view?, page?, size?, sort?, dir?, filters?, search?}`. Постраничный список кликов кампании. `view` — `allowed` (по умолчанию), `blocked` или `leads`; `size` — до 1000; `sort` — любая колонка клика или `param.<имя>`, `dir` — `asc`/`desc`; `search` — подстрока в `userid`/`clickid`. `filters` — `{condition?: "AND"|"OR", rules: [{field, operator, value?}]}` с операторами `=`, `!=`, `in`, `not_in`, `is_null`, `is_not_null`; набор полей зависит от `view` (у `blocked` есть `reason` и `variant`, у остальных — `referer`, `step`, `path`, `status`), `ip` и `param.<имя>` доступны везде. Ответ: `{clicks, page, size, last_page, from, to}`; колонки `param.*` из фильтров и сортировки добавляются в строки.
 - `cost.distribute` — `{from, to, amount, campaign_id?, filters?}`. Размазывает сумму поровну по кликам периода. `campaign_id` опционален: без него поиск идёт по всем кампаниям и расход распределяется сразу по всем подходящим кликам; с ним обновляется только эта кампания. `from`/`to` — `YYYY-MM-DD` в timezone кампании (при отсутствии `campaign_id` — в timezone из настроек) или unix timestamp. Фильтр меток: `{"params":{"utm_campaign":"fb"}}`.
 - `tokens.list` — `{campaign_id?, from, to}` → имена URL-параметров кликов, которые можно использовать как метки
 - `tokens.values` — `{campaign_id, field, from, to}` → уникальные значения метки (для PixelLink broadcasting)
-- `stats.get` — `{campaign_id, from, to, columns?, groupby?, filters?}`. Обёртка над статистикой кампании.
+- `stats.get` — `{campaign_id, from, to, columns?, groupby?, filters?}`. Обёртка над статистикой кампании. `filters` — тот же формат, что в `clicks.list`; поля — `country`, `lang`, `os`, `osver`, `brand`, `model`, `device`, `isp`, `client`, `clientver`, `referer`, `flow`, `step`, `landing`, `path`, `status` и `param.<имя>`.
 
 ### Система
 

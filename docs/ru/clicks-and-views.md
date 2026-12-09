@@ -12,6 +12,15 @@
 
 Для Safe clicks представление **Blocked** показывает **Flow** (Safe Flow или `JS Bot Detection`), **Variant** (выбранную папку, URL или HTTP-код) и **Reason**. Сводная метрика **Safe clicks** описана в разделе [Статистика](statistics.md#safe-clicks).
 
+## Колонки и фильтры
+
+Состав колонок настраивается кнопкой с иконкой колонок; там же сохраняются фильтры (`=`, `!=`, `in`, `not in`, `is null`, `is not null`). Набор полей фильтра зависит от представления:
+
+- **Allowed** и **Leads** — Country, Lang, OS, OS version, Brand, Model, Device, ISP, Client, Client version, IP, Referer, Flow, Step, Path, Status и Param;
+- **Blocked** — поля посетителя, IP, Flow, Variant, Reason и Param.
+
+Referer у Safe clicks не сохраняется, поэтому в **Blocked** его нет ни среди колонок, ни среди полей фильтра. `Referer is null` и `is not null` выбирают или исключают клики без referer — ту же группу `unknown`, что показывают группировки в [статистике](statistics.md#группировка-по-referer).
+
 ## Что можно делать
 
 - переключать view

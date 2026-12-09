@@ -1566,6 +1566,94 @@ class StatisticsTest extends TestCase
         $this->assertEquals(2, $result[0]['clicks']);
     }
 
+    // ─── Filter: referer ──────────────────────────────────────
+
+    /** The `unknown` referer group is NULL and '' together, so the null filters select both. */
+    public function testFilterRefererFollowsUnknownGrouping(): void
+    {
+        $this->db->seedClicks([
+            ['clickid' => 'r1', 'referer' => 'https://facebook.com/ads'],
+            ['clickid' => 'r2', 'referer' => 'https://facebook.com/ads'],
+            ['clickid' => 'r3', 'referer' => 'https://google.com/search'],
+            ['clickid' => 'r4'],
+            ['clickid' => 'r5', 'referer' => ''],
+        ]);
+        // Safe clicks never carry a referer
+        $this->db->seedBlocked([['ip' => '5.6.7.8']]);
+
+        $fields = ['clicks', 'safe_clicks'];
+        $isNotNull = $this->db->get_statistics($fields, [], 1, '0', '9999999999', 'UTC',
+            ['condition' => 'AND', 'rules' => [['field' => 'referer', 'operator' => 'is_not_null']]]);
+        $this->assertEquals(3, $isNotNull[0]['clicks']);
+        $this->assertEquals(0, $isNotNull[0]['safe_clicks']);
+
+        $isNull = $this->db->get_statistics($fields, [], 1, '0', '9999999999', 'UTC',
+            ['condition' => 'AND', 'rules' => [['field' => 'referer', 'operator' => 'is_null']]]);
+        $this->assertEquals(2, $isNull[0]['clicks']);
+        $this->assertEquals(1, $isNull[0]['safe_clicks']);
+
+        $equals = $this->db->get_statistics(['clicks'], [], 1, '0', '9999999999', 'UTC',
+            ['condition' => 'AND', 'rules' => [['field' => 'referer', 'operator' => '=', 'value' => 'https://facebook.com/ads']]]);
+        $this->assertEquals(2, $equals[0]['clicks']);
+
+        $notIn = $this->db->get_statistics(['clicks'], [], 1, '0', '9999999999', 'UTC',
+            ['condition' => 'AND', 'rules' => [['field' => 'referer', 'operator' => 'not_in', 'value' => ['https://facebook.com/ads', 'https://google.com/search']]]]);
+        // SQL NOT IN never matches NULL, so excluding the unknown group is what is_not_null is for
+        $this->assertEquals(1, $notIn[0]['clicks']);
+    }
+
+    public function testFilterPathIsNullSelectsTheUnknownGroup(): void
+    {
+        $this->db->seedClicks([
+            ['clickid' => 'p1', 'path' => 'Path A'],
+            ['clickid' => 'p2', 'path' => ''],
+        ]);
+
+        $isNull = $this->db->get_statistics(['clicks'], [], 1, '0', '9999999999', 'UTC',
+            ['condition' => 'AND', 'rules' => [['field' => 'path', 'operator' => 'is_null']]]);
+        $this->assertEquals(1, $isNull[0]['clicks']);
+
+        $isNotNull = $this->db->get_statistics(['clicks'], [], 1, '0', '9999999999', 'UTC',
+            ['condition' => 'AND', 'rules' => [['field' => 'path', 'operator' => 'is_not_null']]]);
+        $this->assertEquals(1, $isNotNull[0]['clicks']);
+    }
+
+    public function testGlobalStatisticsFilterByCampaign(): void
+    {
+        $this->db->seedCampaign(2, 'Second Campaign');
+        $this->db->seedClicks([
+            ['clickid' => 'c1', 'campaign_id' => 1],
+            ['clickid' => 'c2', 'campaign_id' => 2],
+            ['clickid' => 'c3', 'campaign_id' => 2],
+        ]);
+
+        $result = $this->db->get_statistics(['clicks'], ['campaign'], null, '0', '9999999999', 'UTC',
+            ['condition' => 'AND', 'rules' => [['field' => 'campaign', 'operator' => '=', 'value' => 'Second Campaign']]]);
+
+        $this->assertCount(1, $result);
+        $this->assertSame('Second Campaign', $result[0]['group']);
+        $this->assertEquals(2, $result[0]['clicks']);
+    }
+
+    public function testDashboardFiltersByReferer(): void
+    {
+        $this->db->seedClicks([
+            ['clickid' => 'r1', 'referer' => 'https://facebook.com/ads'],
+            ['clickid' => 'r2', 'referer' => ''],
+        ]);
+        $this->db->seedBlocked([['ip' => '5.6.7.8']]);
+
+        $isNotNull = $this->db->get_campaigns('0', '9999999999', ['clicks'],
+            ['condition' => 'AND', 'rules' => [['field' => 'referer', 'operator' => 'is_not_null']]]);
+        $this->assertCount(1, $isNotNull);
+        $this->assertEquals(1, $isNotNull[0]['clicks']);
+
+        $isNull = $this->db->get_campaigns('0', '9999999999', ['clicks', 'safe_clicks'],
+            ['condition' => 'AND', 'rules' => [['field' => 'referer', 'operator' => 'is_null']]]);
+        $this->assertEquals(1, $isNull[0]['clicks']);
+        $this->assertEquals(1, $isNull[0]['safe_clicks']);
+    }
+
     // ─── Filter: combined AND ─────────────────────────────────
 
     public function testFilterCombinedAnd(): void

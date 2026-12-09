@@ -111,8 +111,9 @@ function handleCheckboxChange() {
 
 // ── Shared filter constants & functions ──
 
-const FILTER_FIELDS = ['country','lang','os','osver','brand','model','device','isp','client','clientver','flow','step','path','status','param'];
-let _extraFilterFields = [];
+// Fields offered by the editor that calls initializeFilters(); the lists live in
+// AvailableColumns::get_filter_fields_for_type() so they stay in sync with the query layer.
+let _filterFields = [];
 const FILTER_OPERATORS = [
     { value: '=', label: '=' },
     { value: '!=', label: '!=' },
@@ -122,8 +123,8 @@ const FILTER_OPERATORS = [
     { value: 'is_not_null', label: 'is not null' },
 ];
 
-function initializeFilters(existingFilters, extraFields) {
-    _extraFilterFields = extraFields || [];
+function initializeFilters(existingFilters, fields) {
+    _filterFields = Array.isArray(fields) ? fields : [];
     const rows = document.getElementById('filterRows');
     rows.innerHTML = '';
 
@@ -152,8 +153,7 @@ function addFilterRowToDOM(field, operator, value) {
     const paramKey = isParam ? field.substring(6) : '';
     const selectedField = isParam ? 'param' : field;
 
-    const allFields = [...FILTER_FIELDS.slice(0, -1), ..._extraFilterFields, 'param'];
-    const fieldOptions = allFields
+    const fieldOptions = _filterFields
         .map(f => `<option value="${f}"${f === selectedField ? ' selected' : ''}>${f}</option>`)
         .join('');
 

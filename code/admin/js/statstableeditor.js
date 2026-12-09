@@ -72,7 +72,7 @@ function initializeStatsTableEditor(availableColumns, selectedMetrics, available
 
     for (const pd of paramDimensions) addParamItem('dimensionsColumns', pd.substring(6));
     reorderItemsByFields('dimensionsColumns', selectedDimensions.filter((d) => d !== 'mvt'));
-    initializeFilters(existingFilters);
+    initializeFilters(existingFilters, editorOptions.filterFields || []);
     renderCustomColumnsList();
 
     setupSelectButtons('selectAllMetrics', 'deselectAllMetrics', 'metricsColumns');

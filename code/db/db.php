@@ -1437,10 +1437,7 @@ class Db
                 $bindParams = [$startdate => SQLITE3_INTEGER, $enddate => SQLITE3_INTEGER, $campId => SQLITE3_INTEGER];
                 break;
         }
-        $tableFilterFields = match ($table) {
-            'blocked' => ['country', 'lang', 'os', 'osver', 'brand', 'model', 'device', 'isp', 'client', 'clientver', 'flow', 'variant', 'reason'],
-            default => ['country', 'lang', 'os', 'osver', 'brand', 'model', 'device', 'isp', 'client', 'clientver', 'flow', 'step', 'path', 'status'],
-        };
+        $tableFilterFields = self::CLICK_FILTER_FIELDS[$table];
 
         // Build filter WHERE clauses (positional ? placeholders)
         $filterWhere = '';
@@ -1637,12 +1634,21 @@ class Db
     }
 
     private const FILTERABLE_FIELDS = [
-        'country', 'lang', 'os', 'osver', 'brand', 'model', 'device',
-        'isp', 'client', 'clientver', 'flow', 'step', 'landing', 'path', 'status', 'reason'
+        'campaign', 'country', 'lang', 'os', 'osver', 'brand', 'model', 'device',
+        'isp', 'client', 'clientver', 'referer', 'flow', 'step', 'landing', 'path', 'status', 'reason'
     ];
 
     private const FILTER_OPERATORS = ['=', '!=', 'in', 'not_in', 'is_null', 'is_not_null'];
-    public const CLICK_SORT_FIELDS = ['id','time','ip','country','lang','os','osver','client','clientver','device','brand','model','isp','ua','userid','clickid','flow','variant','path','step','status','payout','reason'];
+
+    /**
+     * Filter fields per clicks table, keyed by the table get_clicks_paginated() queries.
+     * param.* is accepted everywhere. Shared with the Management API.
+     */
+    public const CLICK_FILTER_FIELDS = [
+        'blocked' => ['country', 'lang', 'os', 'osver', 'brand', 'model', 'device', 'isp', 'client', 'clientver', 'ip', 'flow', 'variant', 'reason'],
+        'clicks' => ['country', 'lang', 'os', 'osver', 'brand', 'model', 'device', 'isp', 'client', 'clientver', 'ip', 'referer', 'flow', 'step', 'path', 'status'],
+    ];
+    public const CLICK_SORT_FIELDS = ['id','time','ip','country','lang','os','osver','client','clientver','device','brand','model','isp','ua','referer','userid','clickid','flow','variant','path','step','status','payout','reason'];
 
     private static function resolveFilterField(string $field): ?string {
         if (in_array($field, self::FILTERABLE_FIELDS)) {
@@ -1715,10 +1721,11 @@ class Db
                         : "$sqlField NOT IN (" . implode(',', $placeholders) . ')';
                     break;
                 case 'is_null':
-                    $part = "$sqlField IS NULL";
+                    // Groupings show NULL and '' alike as "unknown", so both must match.
+                    $part = "($sqlField IS NULL OR $sqlField = '')";
                     break;
                 case 'is_not_null':
-                    $part = "$sqlField IS NOT NULL";
+                    $part = "($sqlField IS NOT NULL AND $sqlField != '')";
                     break;
             }
             if ($part === null) {
@@ -3805,7 +3812,7 @@ class Db
         $selectClause = $selectParts === [] ? 'COALESCE(SUM(is_click), 0) AS clicks' : implode(',', $selectParts);
         $query = "WITH stats_source AS (
             SELECT c.campaign_id, c.country, c.lang, c.os, c.osver, c.brand, c.model, c.device,
-                   c.isp, c.client, c.clientver, c.flow, c.step, c.path, c.status, c.params,
+                   c.isp, c.client, c.clientver, c.referer, c.flow, c.step, c.path, c.status, c.params,
                    c.unique_flags, c.clickid, c.time AS stat_time, 1 AS is_click, 0 AS is_safe_click, 0 AS is_conversion,
                    0 AS is_initial, c.cost AS click_cost, 0.0 AS conversion_payout,
                    {$clickCurrentStatus} AS metric_status, 0 AS status_occurrence,
@@ -3813,7 +3820,7 @@ class Db
             FROM clicks c
             UNION ALL
             SELECT c.campaign_id, c.country, c.lang, c.os, c.osver, c.brand, c.model, c.device,
-                   c.isp, c.client, c.clientver, c.flow, c.step, c.path, c.status, c.params,
+                   c.isp, c.client, c.clientver, c.referer, c.flow, c.step, c.path, c.status, c.params,
                    NULL AS unique_flags, c.clickid, {$conversionStatTime} AS stat_time, 0 AS is_click, 0 AS is_safe_click, 1 AS is_conversion,
                    cv.is_initial, 0.0 AS click_cost, cv.payout AS conversion_payout,
                    cv.status AS metric_status, cv.status_occurrence,
@@ -3821,7 +3828,7 @@ class Db
             FROM conversions cv INNER JOIN clicks c ON c.clickid = cv.clickid
             UNION ALL
             SELECT b.campaign_id, b.country, b.lang, b.os, b.osver, b.brand, b.model, b.device,
-                   b.isp, b.client, b.clientver, b.flow, 0 AS step, '' AS path, NULL AS status, b.params,
+                   b.isp, b.client, b.clientver, NULL AS referer, b.flow, 0 AS step, '' AS path, NULL AS status, b.params,
                    NULL AS unique_flags, '' AS clickid, b.time AS stat_time, 0 AS is_click, 1 AS is_safe_click, 0 AS is_conversion,
                    0 AS is_initial, 0.0 AS click_cost, 0.0 AS conversion_payout,
                    NULL AS metric_status, 0 AS status_occurrence, 0 AS current_status_event

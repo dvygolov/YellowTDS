@@ -133,6 +133,38 @@ class TestDb extends Db
         $db->close();
     }
 
+    /** Safe clicks. The blocked table stores no referer, path, step or status. */
+    public function seedBlocked(array $clicks): void
+    {
+        $db = new SQLite3($this->testDbPath, SQLITE3_OPEN_READWRITE);
+        foreach ($clicks as $c) {
+            $stmt = $db->prepare(
+                "INSERT INTO blocked (campaign_id, time, ip, country, lang, os, osver, client, clientver, device, brand, model, isp, ua, params, reason, flow, variant)
+                 VALUES (:campaign_id, :time, :ip, :country, :lang, :os, :osver, :client, :clientver, :device, :brand, :model, :isp, :ua, :params, :reason, :flow, :variant)"
+            );
+            $stmt->bindValue(':campaign_id', $c['campaign_id'] ?? 1, SQLITE3_INTEGER);
+            $stmt->bindValue(':time', $c['time'] ?? 1700000000, SQLITE3_INTEGER);
+            $stmt->bindValue(':ip', $c['ip'] ?? '1.2.3.4', SQLITE3_TEXT);
+            $stmt->bindValue(':country', $c['country'] ?? 'US', SQLITE3_TEXT);
+            $stmt->bindValue(':lang', $c['lang'] ?? 'en', SQLITE3_TEXT);
+            $stmt->bindValue(':os', $c['os'] ?? 'Windows', SQLITE3_TEXT);
+            $stmt->bindValue(':osver', $c['osver'] ?? 10.0, SQLITE3_FLOAT);
+            $stmt->bindValue(':client', $c['client'] ?? 'Chrome', SQLITE3_TEXT);
+            $stmt->bindValue(':clientver', $c['clientver'] ?? 120.0, SQLITE3_FLOAT);
+            $stmt->bindValue(':device', $c['device'] ?? 'desktop', SQLITE3_TEXT);
+            $stmt->bindValue(':brand', $c['brand'] ?? '', SQLITE3_TEXT);
+            $stmt->bindValue(':model', $c['model'] ?? '', SQLITE3_TEXT);
+            $stmt->bindValue(':isp', $c['isp'] ?? 'Comcast', SQLITE3_TEXT);
+            $stmt->bindValue(':ua', $c['ua'] ?? 'Mozilla/5.0', SQLITE3_TEXT);
+            $stmt->bindValue(':params', $c['params'] ?? '{}', SQLITE3_TEXT);
+            $stmt->bindValue(':reason', $c['reason'] ?? 'domain', SQLITE3_TEXT);
+            $stmt->bindValue(':flow', $c['flow'] ?? 'Safe Flow', SQLITE3_TEXT);
+            $stmt->bindValue(':variant', $c['variant'] ?? 'white-a', SQLITE3_TEXT);
+            $stmt->execute();
+        }
+        $db->close();
+    }
+
     public function seedCampaign(int $id = 1, string $name = 'Test', array $settings = []): void
     {
         $db = new SQLite3($this->testDbPath, SQLITE3_OPEN_READWRITE);

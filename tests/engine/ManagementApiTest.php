@@ -38,6 +38,7 @@ final class ManagementApiTest extends TestCase
                 'params' => '{"utm_campaign":"fb","source":"ads"}',
                 'cost' => 0,
                 'country' => 'US',
+                'referer' => 'https://facebook.com/ads',
             ],
             [
                 'clickid' => 'clk-2',
@@ -612,6 +613,11 @@ final class ManagementApiTest extends TestCase
         $this->assertSame(['clk-1'], array_column($filtered['body']['data']['clicks'], 'clickid'));
         $this->assertSame('fb', $filtered['body']['data']['clicks'][0]['param.utm_campaign']);
 
+        $byReferer = $this->call(['action' => 'clicks.list', 'campaign_id' => 1, 'from' => 1700000000, 'to' => 1700007200, 'filters' => ['rules' => [
+            ['field' => 'referer', 'operator' => '=', 'value' => 'https://facebook.com/ads'],
+        ]]]);
+        $this->assertSame(['clk-1'], array_column($byReferer['body']['data']['clicks'], 'clickid'));
+
         $sorted = $this->call([
             'action' => 'clicks.list',
             'campaign_id' => 1,
@@ -643,6 +649,13 @@ final class ManagementApiTest extends TestCase
         $this->assertSame(422, $this->call(['action' => 'clicks.list'] + $range + ['dir' => 'up'])['status']);
         $this->assertSame(422, $this->call(['action' => 'clicks.list'] + $range + ['size' => 1001])['status']);
         $this->assertSame(422, $this->call(['action' => 'clicks.list'] + $range + ['size' => 0])['status']);
+        // referer is not stored for Safe clicks
+        $this->assertSame(422, $this->call(['action' => 'clicks.list'] + $range + [
+            'view' => 'blocked', 'filters' => ['rules' => [['field' => 'referer', 'operator' => 'is_not_null']]],
+        ])['status']);
+        $this->assertSame(200, $this->call(['action' => 'clicks.list'] + $range + [
+            'view' => 'blocked', 'filters' => ['rules' => [['field' => 'ip', 'operator' => '=', 'value' => '1.2.3.4']]],
+        ])['status']);
         $this->assertSame(422, $this->call(['action' => 'clicks.list'] + $range + [
             'filters' => ['rules' => [['field' => 'landing', 'operator' => '=', 'value' => 'x']]],
         ])['status']);

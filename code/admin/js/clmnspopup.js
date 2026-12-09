@@ -1,6 +1,6 @@
 let columnsSortable = null;
 
-function addColumnsToList(selectedClmns, availableClmns, existingFilters, filterType, options) {
+function addColumnsToList(selectedClmns, availableClmns, existingFilters, options) {
     const $list = $('#columnsList');
     $list.empty();
     const showParamButton = options?.showParamButton !== false;
@@ -47,9 +47,8 @@ function addColumnsToList(selectedClmns, availableClmns, existingFilters, filter
     document.removeEventListener('click', handleAddParamColumn);
     document.addEventListener('click', handleAddParamColumn);
 
-    // Initialize filters (pass extra fields like 'reason' for blocked clicks)
-    const extraFields = filterType === 'blocked' ? ['reason'] : [];
-    initializeFilters(existingFilters || {}, extraFields);
+    // Initialize filters with the fields this table can filter by
+    initializeFilters(existingFilters || {}, options?.filterFields || []);
 
     // Initial button state
     updateSaveButtonState();

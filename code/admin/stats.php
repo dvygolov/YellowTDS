@@ -143,6 +143,7 @@ if ($currentView !== null) {
                     nameLabel: 'View Name',
                     entityLabel: 'view',
                     showMvt: false,
+                    filterFields: <?= json_encode(AvailableColumns::get_filter_fields_for_type('globalstats')) ?>,
                 }
             );
 
