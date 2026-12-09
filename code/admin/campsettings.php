@@ -1136,7 +1136,7 @@ $jsGateEnabled = !$isTrafficBack && $c->black->jsBotDetection->enabled;
         </div><!-- .camp-layout -->
     </div><!-- .all-content-wrapper -->
     <!--cloneData-->
-    <script src="js/cloneData.js"></script>
+    <script src="<?= get_admin_asset_url('js/cloneData.js') ?>"></script>
     <script>
         $('#add-backfix-url-item').cloneData({
             mainContainerId: 'backfix_urls_container',

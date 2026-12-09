@@ -97,7 +97,7 @@ if ($currentView !== null) {
     </div>
     <?php } ?>
 
-    <script src="js/statsview.js"></script>
+    <script src="<?= get_admin_asset_url('js/statsview.js') ?>"></script>
     <script>
         const currentView = <?= json_encode($currentViewConfig) ?>;
         let statsCatalogPromise = null;

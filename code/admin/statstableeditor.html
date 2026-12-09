@@ -1,6 +1,7 @@
 <!-- Stats Table Editor Modal -->
-<link rel="stylesheet" href="css/modal-common.css">
-<link rel="stylesheet" href="css/sortable-common.css">
+<?php require_once __DIR__ . '/../paths.php'; ?>
+<link rel="stylesheet" href="<?= get_admin_asset_url('css/modal-common.css') ?>">
+<link rel="stylesheet" href="<?= get_admin_asset_url('css/sortable-common.css') ?>">
 
 <div id="statsTableModal" class="ywbmodal">
         <div class="modal-content">
@@ -220,5 +221,5 @@
     }
 </style>
 
-<script src="js/sortable-common.js"></script>
-<script src="js/statstableeditor.js"></script>
+<script src="<?= get_admin_asset_url('js/sortable-common.js') ?>"></script>
+<script src="<?= get_admin_asset_url('js/statstableeditor.js') ?>"></script>

@@ -145,7 +145,7 @@ if (count($ss->tables)>0){
     <div class="tabulator-scroll-wrapper">
     <div id="<?=$tDomId?>" style="clear: both;"></div>
     </div>
-    <script src="js/statsview.js"></script>
+    <script src="<?= get_admin_asset_url('js/statsview.js') ?>"></script>
     <script>
         let <?=$tJsVar?>Data = [];
         let <?=$tJsVar?>Columns = <?=$tColumns?>;

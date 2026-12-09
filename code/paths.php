@@ -76,6 +76,17 @@ function get_admin_url_path(bool $withSlashEnd = true): string
     return rtrim(get_tds_url_path(), '/') . '/' . get_admin_path_segment() . ($withSlashEnd ? '/' : '');
 }
 
+// URL of an admin asset with a cache buster tied to its modification time. Admin
+// scripts and stylesheets change with install updates, so a browser must not keep
+// serving an older copy after the files are replaced.
+function get_admin_asset_url(string $relativePath): string
+{
+    $relativePath = ltrim(str_replace('\\', '/', $relativePath), '/');
+    $url = get_admin_url_path() . $relativePath;
+    $file = get_admin_dir() . '/' . $relativePath;
+    return is_file($file) ? $url . '?v=' . filemtime($file) : $url;
+}
+
 function is_https(): bool
 {
     if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {

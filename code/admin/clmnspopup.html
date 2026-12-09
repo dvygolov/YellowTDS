@@ -1,6 +1,7 @@
 <!-- Columns Selection Modal -->
-<link rel="stylesheet" href="css/modal-common.css">
-<link rel="stylesheet" href="css/sortable-common.css">
+<?php require_once __DIR__ . '/../paths.php'; ?>
+<link rel="stylesheet" href="<?= get_admin_asset_url('css/modal-common.css') ?>">
+<link rel="stylesheet" href="<?= get_admin_asset_url('css/sortable-common.css') ?>">
 
 <div id="columnModal" class="ywbmodal ywbmodal-narrow">
     <div class="modal-content">
@@ -42,5 +43,5 @@
     </div>
 </div>
 
-<script src="js/sortable-common.js"></script>
-<script src="js/clmnspopup.js"></script>
+<script src="<?= get_admin_asset_url('js/sortable-common.js') ?>"></script>
+<script src="<?= get_admin_asset_url('js/clmnspopup.js') ?>"></script>
