@@ -1570,40 +1570,40 @@ class Db
             }
             switch ($field) {
                 case 'clicks':
-                    $selectParts[] = 'SUM(is_click) AS clicks';
+                    $selectParts[] = 'COALESCE(SUM(is_click), 0) AS clicks';
                     break;
                 case 'safe_clicks':
-                    $selectParts[] = 'SUM(is_safe_click) AS safe_clicks';
+                    $selectParts[] = 'COALESCE(SUM(is_safe_click), 0) AS safe_clicks';
                     break;
                 case 'uniques':
-                    $selectParts[] = "CASE WHEN SUM(is_click) = SUM(CASE WHEN is_click = 1 AND unique_flags IS NOT NULL THEN 1 ELSE 0 END) THEN COALESCE(SUM(CASE WHEN is_click = 1 AND (unique_flags & 2) != 0 THEN 1 ELSE 0 END), 0) ELSE NULL END AS uniques";
+                    $selectParts[] = "CASE WHEN COALESCE(SUM(is_click), 0) = SUM(CASE WHEN is_click = 1 AND unique_flags IS NOT NULL THEN 1 ELSE 0 END) THEN COALESCE(SUM(CASE WHEN is_click = 1 AND (unique_flags & 2) != 0 THEN 1 ELSE 0 END), 0) ELSE NULL END AS uniques";
                     break;
                 case 'flow_uniques':
-                    $selectParts[] = "CASE WHEN SUM(is_click) = SUM(CASE WHEN is_click = 1 AND unique_flags IS NOT NULL THEN 1 ELSE 0 END) THEN COALESCE(SUM(CASE WHEN is_click = 1 AND (unique_flags & 1) != 0 THEN 1 ELSE 0 END), 0) ELSE NULL END AS flow_uniques";
+                    $selectParts[] = "CASE WHEN COALESCE(SUM(is_click), 0) = SUM(CASE WHEN is_click = 1 AND unique_flags IS NOT NULL THEN 1 ELSE 0 END) THEN COALESCE(SUM(CASE WHEN is_click = 1 AND (unique_flags & 1) != 0 THEN 1 ELSE 0 END), 0) ELSE NULL END AS flow_uniques";
                     break;
                 case 'uniques_ratio':
-                    $selectParts[] = "CASE WHEN SUM(is_click) = SUM(CASE WHEN is_click = 1 AND unique_flags IS NOT NULL THEN 1 ELSE 0 END) THEN COALESCE(SUM(CASE WHEN is_click = 1 AND (unique_flags & 2) != 0 THEN 1 ELSE 0 END) * 100.0 / NULLIF(SUM(is_click), 0), 0) ELSE NULL END AS uniques_ratio";
+                    $selectParts[] = "CASE WHEN COALESCE(SUM(is_click), 0) = SUM(CASE WHEN is_click = 1 AND unique_flags IS NOT NULL THEN 1 ELSE 0 END) THEN COALESCE(SUM(CASE WHEN is_click = 1 AND (unique_flags & 2) != 0 THEN 1 ELSE 0 END) * 100.0 / NULLIF(SUM(is_click), 0), 0) ELSE NULL END AS uniques_ratio";
                     break;
                 case '_uniqueness_counted':
                     $selectParts[] = 'SUM(CASE WHEN is_click = 1 AND unique_flags IS NOT NULL THEN 1 ELSE 0 END) AS _uniqueness_counted';
                     break;
                 case '_uniqueness_total':
-                    $selectParts[] = 'SUM(is_click) AS _uniqueness_total';
+                    $selectParts[] = 'COALESCE(SUM(is_click), 0) AS _uniqueness_total';
                     break;
                 case 'conversion':
-                    $selectParts[] = 'SUM(is_initial) AS conversion';
+                    $selectParts[] = 'COALESCE(SUM(is_initial), 0) AS conversion';
                     break;
                 case 'cra':
                     $selectParts[] = 'COALESCE(SUM(is_initial) * 100.0 / NULLIF(SUM(is_click), 0), 0) AS cra';
                     break;
                 case 'revenue':
-                    $selectParts[] = 'SUM(conversion_payout) AS revenue';
+                    $selectParts[] = 'COALESCE(SUM(conversion_payout), 0) AS revenue';
                     break;
                 case 'costs':
-                    $selectParts[] = 'SUM(click_cost) AS costs';
+                    $selectParts[] = 'COALESCE(SUM(click_cost), 0) AS costs';
                     break;
                 case 'profit':
-                    $selectParts[] = '(SUM(conversion_payout) - SUM(click_cost)) AS profit';
+                    $selectParts[] = 'COALESCE(SUM(conversion_payout) - SUM(click_cost), 0) AS profit';
                     break;
                 case 'roi':
                     $selectParts[] = 'COALESCE((SUM(conversion_payout) - SUM(click_cost)) * 100.0 / NULLIF(SUM(click_cost), 0), 0) AS roi';
@@ -1612,13 +1612,13 @@ class Db
                     $selectParts[] = 'COALESCE(SUM(conversion_payout) / NULLIF(SUM(is_click), 0), 0) AS epc';
                     break;
                 case 'uepc':
-                    $selectParts[] = 'CASE WHEN SUM(is_click) = SUM(CASE WHEN is_click = 1 AND unique_flags IS NOT NULL THEN 1 ELSE 0 END) THEN COALESCE(SUM(conversion_payout) / NULLIF(SUM(CASE WHEN is_click = 1 AND (unique_flags & 2) != 0 THEN 1 ELSE 0 END), 0), 0) ELSE NULL END AS uepc';
+                    $selectParts[] = 'CASE WHEN COALESCE(SUM(is_click), 0) = SUM(CASE WHEN is_click = 1 AND unique_flags IS NOT NULL THEN 1 ELSE 0 END) THEN COALESCE(SUM(conversion_payout) / NULLIF(SUM(CASE WHEN is_click = 1 AND (unique_flags & 2) != 0 THEN 1 ELSE 0 END), 0), 0) ELSE NULL END AS uepc';
                     break;
                 case 'cpc':
                     $selectParts[] = 'COALESCE(SUM(click_cost) / NULLIF(SUM(is_click), 0), 0) AS cpc';
                     break;
                 case 'ucpc':
-                    $selectParts[] = 'CASE WHEN SUM(is_click) = SUM(CASE WHEN is_click = 1 AND unique_flags IS NOT NULL THEN 1 ELSE 0 END) THEN COALESCE(SUM(click_cost) / NULLIF(SUM(CASE WHEN is_click = 1 AND (unique_flags & 2) != 0 THEN 1 ELSE 0 END), 0), 0) ELSE NULL END AS ucpc';
+                    $selectParts[] = 'CASE WHEN COALESCE(SUM(is_click), 0) = SUM(CASE WHEN is_click = 1 AND unique_flags IS NOT NULL THEN 1 ELSE 0 END) THEN COALESCE(SUM(click_cost) / NULLIF(SUM(CASE WHEN is_click = 1 AND (unique_flags & 2) != 0 THEN 1 ELSE 0 END), 0), 0) ELSE NULL END AS ucpc';
                     break;
                 case 'ec':
                     $selectParts[] = 'COALESCE(SUM(conversion_payout) / NULLIF(SUM(is_initial), 0), 0) AS ec';

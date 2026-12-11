@@ -67,6 +67,28 @@ class StatisticsTest extends TestCase
         $this->assertEquals(0, $result[0]['revenue']);
     }
 
+    public function testCampaignDashboardReturnsZeroMetricsForCampaignWithoutTraffic(): void
+    {
+        $this->db->seedCampaign(2, 'Empty Campaign');
+        $this->db->seedClicks([[
+            'campaign_id' => 1,
+            'clickid' => 'with-traffic',
+            'unique_flags' => 3,
+            'status' => 'Purchase',
+            'payout' => 30,
+            'cost' => 12.5,
+        ]]);
+
+        $fields = array_merge(['safe_clicks', 'flow_uniques'], $this->allFields());
+        $rows = $this->db->get_campaigns('0', '9999999999', $fields);
+        $empty = array_values(array_filter($rows, fn(array $row): bool => (int)$row['id'] === 2))[0] ?? null;
+
+        $this->assertNotNull($empty);
+        foreach ($fields as $field) {
+            $this->assertEquals(0, $empty[$field], "$field must be zero when the campaign has no traffic");
+        }
+    }
+
     // ─── Basic counts ─────────────────────────────────────────
 
     public function testBasicClickCount(): void
