@@ -159,7 +159,6 @@ final class TrafficBackCampaignTest extends TestCase
     private function ensureTrafficBack(): void
     {
         $method = new ReflectionMethod(Db::class, 'ensure_traffic_back_campaign');
-        $method->setAccessible(true);
         $method->invoke($this->db);
     }
 

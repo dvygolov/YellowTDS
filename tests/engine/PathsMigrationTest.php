@@ -26,7 +26,6 @@ final class PathsMigrationTest extends TestCase
     private function migrate(): void
     {
         $method = new ReflectionMethod(Db::class, 'ensure_paths_migration');
-        $method->setAccessible(true);
         $method->invoke($this->db);
     }
 

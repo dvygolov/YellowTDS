@@ -59,7 +59,6 @@ class AutoUpdaterTest extends TestCase
     {
         $updater = new AutoUpdater();
         $compare = new ReflectionMethod(AutoUpdater::class, 'versionIsNewer');
-        $compare->setAccessible(true);
 
         $this->assertTrue($compare->invoke($updater, '01.12.26.1', '01.12.26'));
         $this->assertTrue($compare->invoke($updater, '01.12.26.2', '01.12.26.1'));

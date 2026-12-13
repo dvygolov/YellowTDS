@@ -510,7 +510,6 @@ final class ManagementApiTest extends TestCase
     public function testTrafficBackCampaignIsReadableButProtected(): void
     {
         $ensure = new ReflectionMethod(Db::class, 'ensure_traffic_back_campaign');
-        $ensure->setAccessible(true);
         $ensure->invoke($this->db);
 
         $got = $this->call(['action' => 'campaigns.get', 'campaign_id' => 0]);

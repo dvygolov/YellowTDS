@@ -20,7 +20,6 @@ final class SafeFlowTest extends TestCase
         $this->db->initSchema();
         $GLOBALS['db'] = $this->db;
         $ensure = new ReflectionMethod(Db::class, 'ensure_traffic_back_campaign');
-        $ensure->setAccessible(true);
         $ensure->invoke($this->db);
     }
 
@@ -101,7 +100,6 @@ final class SafeFlowTest extends TestCase
         ];
         $this->db->seedCampaign(5, 'Legacy', $settings);
         $migration = new ReflectionMethod(Db::class, 'ensure_campaign_flow_migrations');
-        $migration->setAccessible(true);
         $migration->invoke($this->db);
 
         $migrated = $this->db->get_campaign_settings(5);

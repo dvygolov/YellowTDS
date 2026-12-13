@@ -15,7 +15,6 @@ class TestDb extends Db
         // Use reflection to set the private dbPath without calling parent constructor
         $ref = new ReflectionClass(Db::class);
         $prop = $ref->getProperty('dbPath');
-        $prop->setAccessible(true);
         $prop->setValue($this, $dbPath);
     }
 

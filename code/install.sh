@@ -7,7 +7,7 @@ YELLOW='\033[1;33m'
 NC='\033[0m'
 
 PRODUCT_NAME="YellowTDS"
-PHP_VER="8.4"
+PHP_VER="8.5"
 
 fail() {
     echo -e "\n${RED}ERROR: $1${NC}" >&2
