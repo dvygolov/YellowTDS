@@ -1,0 +1,506 @@
+/*
+ * Shared responsive layer of the admin panel.
+ * Loaded last in css.php, so it wins over the page styles without !important.
+ *
+ * Contents:
+ *   1. Toolbar (primary buttons, icon buttons, groups)
+ *   2. System status (inline -> compact -> dropdown, driven by container queries)
+ *   3. Mobile shell (header, content margins, tables, collapsed row metrics)
+ */
+
+/* --------------------------------------------------------------------------
+   1. Toolbar
+   -------------------------------------------------------------------------- */
+
+.toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 15px;
+}
+
+.toolbar-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.toolbar-actions {
+    margin-left: auto;
+}
+
+/* Every toolbar button shares one height, so mixed labels and icons line up. */
+.toolbar .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 38px;
+    margin: 0;
+    padding: 0 16px;
+    font-size: 14px;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.toolbar .btn i {
+    line-height: 1;
+}
+
+.toolbar .btn-icon {
+    width: 38px;
+    padding: 0;
+    font-size: 16px;
+}
+
+/* Filter controls that live inside a toolbar (clicks page and similar). */
+.toolbar-filters {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+}
+
+.toolbar-label {
+    margin: 0;
+    color: #cbd5e1;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.toolbar-select,
+.toolbar-search-input {
+    height: 38px;
+    font-size: 14px;
+}
+
+.toolbar-select {
+    width: 140px;
+}
+
+.toolbar-search {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.toolbar-search-input {
+    width: 240px;
+    max-width: 100%;
+}
+
+.toolbar-select::placeholder,
+.toolbar-search-input::placeholder {
+    color: #64748b;
+}
+
+/* --------------------------------------------------------------------------
+   2. System status
+   -------------------------------------------------------------------------- */
+
+.system-status {
+    position: relative;
+    flex: 1 1 240px;
+    min-width: 0;
+    display: flex;
+    justify-content: center;
+    container-type: inline-size;
+}
+
+.system-status-toggle {
+    display: none;
+    align-items: center;
+    gap: 8px;
+    height: 38px;
+    min-width: 0;
+    padding: 0 12px;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    background: #1b2a47;
+    color: #cbd5e1;
+    font-size: 13px;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.system-status-toggle:hover {
+    border-color: #60a5fa;
+    color: #f1f5f9;
+}
+
+.system-status-toggle i {
+    flex: 0 0 auto;
+    color: #60a5fa;
+    font-size: 15px;
+}
+
+.system-status-summary {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.system-status-caret {
+    flex: 0 0 auto;
+    font-size: 11px;
+    opacity: 0.7;
+    transition: transform 0.15s ease;
+}
+
+.system-status.is-open .system-status-caret {
+    transform: rotate(180deg);
+}
+
+.system-status-dot {
+    flex: 0 0 auto;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #34d399;
+}
+
+.system-status-toggle.status-warning .system-status-dot {
+    background: #f59e0b;
+}
+
+.system-status-toggle.status-critical .system-status-dot,
+.system-status-toggle.status-unavailable .system-status-dot {
+    background: #f87171;
+}
+
+.system-status-panel {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    color: #94a3b8;
+    font-size: 13px;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.system-status-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    color: inherit;
+    text-decoration: none;
+}
+
+.system-status-item i {
+    flex: 0 0 auto;
+    color: #60a5fa;
+    font-size: 15px;
+}
+
+.system-status-label {
+    color: #cbd5e1;
+    font-weight: 500;
+}
+
+.system-status-value {
+    color: #f1f5f9;
+    font-variant-numeric: tabular-nums;
+}
+
+.system-status-separator {
+    flex: 0 0 auto;
+    width: 1px;
+    height: 16px;
+    background: #475569;
+}
+
+a.system-status-item:hover .system-status-label,
+a.system-status-item:hover .system-status-value {
+    color: #93c5fd;
+}
+
+.system-status-item.status-warning i,
+.system-status-item.status-warning .system-status-value {
+    color: #f59e0b;
+}
+
+.system-status-item.status-critical i,
+.system-status-item.status-critical .system-status-value,
+.system-status-item.status-unavailable i,
+.system-status-item.status-unavailable .system-status-value {
+    color: #f87171;
+}
+
+/* Not enough room for the labels: keep icons and values only. */
+@container (max-width: 660px) {
+    .system-status-panel {
+        gap: 12px;
+    }
+
+    .system-status-label,
+    .system-status-separator {
+        display: none;
+    }
+}
+
+/* No room for the values either: collapse into a dropdown. */
+@container (max-width: 430px) {
+    .system-status {
+        justify-content: stretch;
+    }
+
+    .system-status-toggle {
+        display: inline-flex;
+        width: 100%;
+    }
+
+    .system-status-summary {
+        flex: 1 1 auto;
+        text-align: left;
+    }
+
+    .system-status-panel {
+        display: none;
+        position: absolute;
+        top: calc(100% + 6px);
+        left: 0;
+        z-index: 60;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 2px;
+        width: min(300px, 82vw);
+        max-width: none;
+        padding: 8px;
+        border: 1px solid #334155;
+        border-radius: 10px;
+        background: #111d35;
+        box-shadow: 0 14px 30px rgba(0, 0, 0, 0.45);
+        overflow: visible;
+        white-space: normal;
+    }
+
+    .system-status.is-open .system-status-panel {
+        display: flex;
+    }
+
+    .system-status-item {
+        gap: 10px;
+        padding: 9px 10px;
+        border-radius: 8px;
+        font-size: 14px;
+    }
+
+    .system-status-label {
+        display: inline;
+        flex: 1 1 auto;
+    }
+
+    a.system-status-item:hover {
+        background: #1b2a47;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   3. Mobile shell
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 768px) {
+    body {
+        overflow-x: hidden;
+    }
+
+    .header-shell {
+        gap: 10px;
+        padding: 0 12px !important;
+    }
+
+    .logo-container {
+        gap: 10px;
+    }
+
+    .main-logo {
+        width: auto;
+        height: 38px;
+    }
+
+    .header-right-info .nav-link {
+        padding: 8px 9px;
+    }
+
+    .all-content-wrapper {
+        margin: 5px 12px;
+    }
+
+    .toolbar {
+        gap: 8px;
+        margin-bottom: 12px;
+    }
+
+    .toolbar-primary {
+        flex: 1 1 100%;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+    }
+
+    .toolbar-primary .btn {
+        width: 100%;
+        height: 44px;
+    }
+
+    .toolbar-filters {
+        flex: 1 1 0;
+    }
+
+    .toolbar-select {
+        flex: 1 1 auto;
+        width: auto;
+        height: 42px;
+    }
+
+    .toolbar-search {
+        flex: 1 1 100%;
+    }
+
+    .toolbar-search-input {
+        flex: 1 1 auto;
+        width: auto;
+        height: 42px;
+    }
+
+    .toolbar-actions {
+        gap: 6px;
+    }
+
+    /* Status toggle and icon buttons share the second row. */
+    .system-status {
+        flex: 1 1 0;
+    }
+
+    .toolbar-actions .btn,
+    .toolbar-actions .btn-icon {
+        width: 42px;
+        height: 42px;
+    }
+
+    .system-status-toggle {
+        height: 42px;
+    }
+
+    /* Tabulator: taller touch rows, collapsed metrics as cards */
+    .tabulator {
+        font-size: 13px;
+    }
+
+    .tabulator .tabulator-header .tabulator-col {
+        padding: 8px 6px;
+    }
+
+    .tabulator .tabulator-cell {
+        padding: 10px 6px;
+    }
+
+    .tabulator .tabulator-col-resizer {
+        display: none;
+    }
+
+    .tabulator .tabulator-footer {
+        padding: 8px 6px;
+    }
+
+    .tabulator .tabulator-footer .tabulator-footer-contents {
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 6px 12px;
+    }
+
+    .tabulator .tabulator-footer .tabulator-paginator {
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 6px;
+    }
+
+    .tabulator-responsive-collapse {
+        padding: 0 10px 10px;
+        border-top: 1px solid #24344f;
+        border-bottom: 1px solid #24344f;
+        background: #131e35;
+    }
+
+    .tabulator-row .tabulator-cell .tabulator-responsive-collapse-toggle {
+        width: 26px;
+        height: 26px;
+        border: 1px solid #334155;
+        background: #1b2a47;
+        color: #93c5fd;
+    }
+
+    .tabulator-row .tabulator-cell .tabulator-responsive-collapse-toggle svg {
+        stroke: #93c5fd;
+    }
+
+    .tabulator-row .tabulator-cell .tabulator-responsive-collapse-toggle.open {
+        border-color: #3b82f6;
+        background: #1d4ed8;
+    }
+
+    .tabulator-row .tabulator-cell .tabulator-responsive-collapse-toggle.open svg {
+        stroke: #fff;
+    }
+
+    .tabulator-row .tabulator-cell.camp-collapse-cell {
+        padding: 0;
+    }
+
+    /* Hidden columns leave spare room on the right; let the rows use the full width. */
+    #campaigns .tabulator-row,
+    #campaigns .tabulator-header .tabulator-headers {
+        width: 100% !important;
+    }
+
+    .camp-metrics {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+        gap: 6px;
+        padding-top: 10px;
+    }
+
+    .camp-metric {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        padding: 7px 9px;
+        border: 1px solid #24344f;
+        border-radius: 8px;
+        background: #1b2a47;
+    }
+
+    .camp-metric-label {
+        color: #8fa6c9;
+        font-size: 11px;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+    }
+
+    .camp-metric-value {
+        color: #f1f5f9;
+        font-size: 14px;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .camp-name-link {
+        white-space: normal;
+    }
+}
+
+@media (max-width: 420px) {
+    .header-right-info .nav-link {
+        padding: 8px 7px;
+    }
+
+    .main-logo {
+        height: 32px;
+    }
+}

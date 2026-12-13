@@ -26,3 +26,5 @@ $cssPath = get_admin_url_path().'css';
 
     <!--JQuery Modal-->
     <link rel="stylesheet" href="<?=$cssPath?>/jquery.modal.min.css">
+    <!--Responsive layer (toolbar, system status, mobile shell)-->
+    <link rel="stylesheet" href="<?=get_admin_asset_url('css/responsive.css')?>">

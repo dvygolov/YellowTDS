@@ -18,12 +18,25 @@
 - manage folders and files
 - scroll the campaign list within the available dashboard height
 - view free disk space and the SQLite database, cache, and log sizes in the action bar above the table
+- reset active filters with the funnel button, which appears only while filters are applied
 
 ![Campaign dashboard](../assets/screenshots/admin-dashboard-campaigns.png)
+
+Every action-bar button shares the same height, and the buttons on the right (refresh, reset filters, columns, export) are icon-only with a tooltip.
+
+The status indicators adapt to the window width: a wide screen shows labels and values, a narrower one keeps icons and values only, and narrow screens collapse them into a **System** button with a dropdown. That button shows the free disk space and a coloured dot for the worst metric.
 
 The **DB** size includes the main SQLite file and its WAL/SHM sidecar files. Click the indicator to open database maintenance. **Cache** covers the complete configured cache directory, including uploaded landing and safe pages. Values are recalculated at most once per minute so large directories do not slow down the Dashboard. Free disk space is highlighted in yellow below 15% and red below 5%.
 
 The **Settings** button opens [system settings](system-settings.md), plugin controls, and update actions. The **Logs** status item opens the [server log viewer](testing-and-diagnostics.md#server-logs). The GeoBases date in the header is informational.
+
+## Mobile Layout
+
+The admin panel adapts to phones: the action bar wraps into two rows, the status indicators collapse into a dropdown, and campaign table columns that do not fit are moved into an expandable part of the row. The **+** button to the left of a campaign name reveals cards with the remaining metrics.
+
+![Dashboard on a phone](../assets/screenshots/admin-dashboard-mobile.png)
+
+On narrow screens the column selector modal stacks the column list and the filters. The statistics and click pages use the same action bar: buttons stay icon-only and the filter controls wrap onto their own rows.
 
 ## Delete Clicks
 

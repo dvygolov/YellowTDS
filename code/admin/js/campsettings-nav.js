@@ -101,11 +101,39 @@ export function showSection(targetId) {
     document.querySelectorAll('.camp-sidebar a').forEach(function (link) {
         link.classList.toggle('active', link.getAttribute('href') === '#' + targetId);
     });
+    updateMobileTitle(targetId);
 }
 
 // Window export for backward compat
 window.showSection = showSection;
 window.refreshCampaignNavTree = refreshCampaignNavTree;
+
+/* Mobile drawer: the sidebar slides in over the content and closes after a section is picked. */
+var campLayout = document.querySelector('.camp-layout');
+var campNavOpen = document.getElementById('campNavOpen');
+var campNavClose = document.getElementById('campNavClose');
+var campNavBackdrop = document.getElementById('campNavBackdrop');
+var campMobileTitle = document.getElementById('campMobileTitle');
+
+function setNavOpen(open) {
+    if (!campLayout) return;
+    campLayout.classList.toggle('is-nav-open', open);
+    document.body.classList.toggle('camp-nav-locked', open);
+    if (campNavOpen) campNavOpen.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+
+function updateMobileTitle(targetId) {
+    if (!campMobileTitle) return;
+    var link = sidebar.querySelector('a[href="#' + targetId + '"]');
+    campMobileTitle.textContent = link ? link.textContent.trim() : '';
+}
+
+if (campNavOpen) campNavOpen.addEventListener('click', function () { setNavOpen(true); });
+if (campNavClose) campNavClose.addEventListener('click', function () { setNavOpen(false); });
+if (campNavBackdrop) campNavBackdrop.addEventListener('click', function () { setNavOpen(false); });
+document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') setNavOpen(false);
+});
 
 sidebar.addEventListener('click', function (e) {
     var toggle = e.target.closest('.campaign-nav-toggle');
@@ -137,6 +165,7 @@ sidebar.addEventListener('click', function (e) {
     var targetId = link.getAttribute('href').substring(1);
     showSection(targetId);
     history.replaceState(null, '', '#' + targetId);
+    setNavOpen(false);
 });
 
 var hash = location.hash.substring(1);

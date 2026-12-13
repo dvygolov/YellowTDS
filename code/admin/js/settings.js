@@ -548,6 +548,46 @@
         }
     }
 
+    // The confirmation lives in the page: window.confirm() called after an await is dropped by
+    // browsers once the click's transient activation expires, which happens whenever the version
+    // check takes longer than a few seconds. The install button gets a fresh click instead.
+    function renderUpdateOffer(version) {
+        const status = node('#settingsUpdateStatus');
+        if (!status) return;
+        status.className = 'settings-update-status';
+        status.textContent = '';
+
+        const text = document.createElement('span');
+        text.textContent = `Version ${version} is available.`;
+
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn btn-primary btn-sm settings-update-install';
+        button.innerHTML = '<i class="bi bi-cloud-arrow-down" aria-hidden="true"></i> ';
+        button.append(`Update to ${version}`);
+        button.addEventListener('click', () => installUpdate(version));
+
+        status.append(text, button);
+        button.focus();
+    }
+
+    async function installUpdate(version) {
+        setBusy(true);
+        setUpdateStatus(`Installing ${version}…`);
+        const cleanup = startUpdateOverlay('SYSTEM UPDATING...');
+        try {
+            const result = await sendAutoupdateRequest('update');
+            if (!result.success) throw new Error(result.message || 'Update failed');
+            setUpdateStatus(result.message, 'success');
+            window.location.reload();
+        } catch (error) {
+            setUpdateStatus(error.message, 'error');
+        } finally {
+            cleanup();
+            setBusy(false);
+        }
+    }
+
     async function updateTds() {
         setBusy(true);
         setUpdateStatus('Checking for updates…');
@@ -559,15 +599,7 @@
                 setUpdateStatus('The installed version is up to date.', 'success');
                 return;
             }
-            if (!window.confirm(`Update to version ${check.version}?`)) {
-                setUpdateStatus(`Version ${check.version} is available.`);
-                return;
-            }
-            setUpdateStatus(`Installing ${check.version}…`);
-            const result = await sendAutoupdateRequest('update');
-            if (!result.success) throw new Error(result.message || 'Update failed');
-            setUpdateStatus(result.message, 'success');
-            window.location.reload();
+            renderUpdateOffer(check.version);
         } catch (error) {
             setUpdateStatus(error.message, 'error');
         } finally {

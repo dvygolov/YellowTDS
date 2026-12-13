@@ -18,7 +18,8 @@ $jsGateEnabled = !$isTrafficBack && $c->black->jsBotDetection->enabled;
     <?php include __DIR__.'/header.php' ?>
     <div class="all-content-wrapper">
         <div class="camp-layout">
-            <nav class="camp-sidebar" data-campaign-id="<?= (int)$campId ?>">
+            <button type="button" class="camp-nav-backdrop" id="campNavBackdrop" tabindex="-1" aria-hidden="true"></button>
+            <nav class="camp-sidebar" id="campSidebar" data-campaign-id="<?= (int)$campId ?>">
                 <div class="camp-name">
                     <span class="camp-name-text"><?= htmlspecialchars($campName) ?></span>
                     <?php if (!$isTrafficBack) { ?>
@@ -34,6 +35,7 @@ $jsGateEnabled = !$isTrafficBack && $c->black->jsBotDetection->enabled;
                     <?php } else { ?>
                     <i class="bi bi-lock-fill" title="System campaign: name and deletion are locked" aria-label="System campaign"></i>
                     <?php } ?>
+                    <button type="button" class="camp-nav-close" id="campNavClose" aria-label="Close navigation"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
                 </div>
                 <ul>
                     <?php if (!$isTrafficBack) { ?>
@@ -67,6 +69,10 @@ $jsGateEnabled = !$isTrafficBack && $c->black->jsBotDetection->enabled;
                 </ul>
             </nav>
             <div class="camp-content">
+                <div class="camp-mobile-bar">
+                    <button type="button" class="camp-nav-open" id="campNavOpen" aria-label="Open navigation" aria-controls="campSidebar" aria-expanded="false"><i class="bi bi-list" aria-hidden="true"></i></button>
+                    <span class="camp-mobile-title" id="campMobileTitle"></span>
+                </div>
         <form id="campsettings" autocomplete="off">
             <?php if (!$isTrafficBack) { ?>
             <section id="sec-domains" class="camp-section active">

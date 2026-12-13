@@ -347,3 +347,40 @@
 .ywbmodal-narrow .columns-flex-container .columns-section {
     flex: 0 0 260px;
 }
+/* Mobile: stack the columns and filters sections instead of squeezing them side by side. */
+@media (max-width: 768px) {
+    .ywbmodal {
+        max-height: 94vh !important;
+    }
+
+    .modal-header {
+        padding: 10px 12px;
+    }
+
+    .modal-body {
+        padding: 12px;
+    }
+
+    .modal-footer {
+        padding: 10px 12px;
+    }
+
+    .columns-flex-container {
+        flex-direction: column;
+        gap: 14px;
+        margin-top: 12px;
+    }
+
+    .columns-flex-container .columns-section,
+    .columns-flex-container .filters-section,
+    .ywbmodal-narrow .columns-flex-container .columns-section {
+        flex: 1 1 auto;
+        width: 100%;
+    }
+
+    .columns-container,
+    .filters-section .columns-container {
+        height: auto;
+        max-height: 36vh;
+    }
+}

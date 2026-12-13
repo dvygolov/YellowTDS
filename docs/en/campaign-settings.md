@@ -23,6 +23,16 @@ Every primary section starts with a consistent icon, title, and one-line descrip
 
 All editor sections use one full-size treatment for text actions. Icon-only actions use the same height as the step controls, including rows added without reloading the page.
 
+## Mobile Layout
+
+On a phone the sidebar becomes a slide-in drawer. The **☰** button in the sticky top bar opens it, picking a section closes the drawer, and the bar shows the current section name. The campaign name and the close button stay visible while the drawer scrolls.
+
+Content uses the full width, fields and buttons get larger, and **Save settings** sticks to the bottom so it is reachable anywhere on the page. Step and path dialogs keep **Cancel** / **Save** pinned at the bottom as well. Win Probability rows reflow: name and percent on top, bar and volume below.
+
+![Campaign settings on a phone](../assets/screenshots/campaign-settings-mobile.png)
+
+![Section menu on a phone](../assets/screenshots/campaign-settings-mobile-nav.png)
+
 ## Domains
 
 The **Domains list** group contains every campaign domain. Each row shows its check result and keeps the reputation and delete buttons aligned with the domain field.

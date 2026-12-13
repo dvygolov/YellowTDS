@@ -154,7 +154,7 @@ function campNameCellClick(e, cell) {
                 campMenuDropdown.style.top = (btnRect.top - menuH) + 'px';
                 campMenuDropdown.style.bottom = '';
             }
-            campMenuDropdown.style.left = (btnRect.right - campMenuDropdown.offsetWidth) + 'px';
+            campMenuDropdown.style.left = Math.max(8, btnRect.right - campMenuDropdown.offsetWidth) + 'px';
         }
         return;
     }

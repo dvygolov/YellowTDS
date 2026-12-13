@@ -44,47 +44,39 @@ if (count($ss->tables)>0){
         let campaignConversionStatuses = <?= json_encode($c->conversions->statusNames(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?>;
         let availableMvtPlacements = <?= json_encode($mvtPlacements, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?>;
     </script>
-    <div class="buttons-block" style="display: flex; justify-content: space-between; align-items: center;">
-        <div>
+    <div class="toolbar">
+        <div class="toolbar-group toolbar-filters">
             <button id="addNewTable" title="Add new statistics table" class="btn btn-primary"><i
-                    class="bi bi-plus-circle-fill"></i>&nbsp;Table</button>
+                    class="bi bi-plus-circle-fill"></i> Table</button>
             <?php if (count($ss->tables)>0){ ?>
-            <!-- Table selector with improved styling for dark background -->
-            <span style="margin-left: 20px; display: inline-block;">
-                <label for="tableSelector" style="color: white; font-weight: bold;">Table:</label>
-                <select id="tableSelector" class="form-control" style="width: 150px; display: inline-block; margin-left: 10px; background-color: #fff; color: #000; appearance: auto; -webkit-appearance: menulist; padding-right: 24px;">
-                    <?php
-                    for ($i=0; $i<count($c->statistics->tables); $i++) {
-                        $t = $c->statistics->tables[$i];
-                        echo "<option value='" . $i . "'" . ($i == $curTableIndex ? " selected" : "") . ">" . $t->name . "</option>";
-                    }
-                    ?>
-                </select>
-            </span>
+            <label class="toolbar-label" for="tableSelector">Table:</label>
+            <select id="tableSelector" class="form-select toolbar-select">
+                <?php
+                for ($i=0; $i<count($c->statistics->tables); $i++) {
+                    $t = $c->statistics->tables[$i];
+                    echo "<option value='" . $i . "'" . ($i == $curTableIndex ? " selected" : "") . ">" . $t->name . "</option>";
+                }
+                ?>
+            </select>
             <?php } ?>
         </div>
         <?php if (count($ss->tables)>0){ ?>
-        <div class="stats-toolbar-actions">
-            <button id="refresh<?=$tDomId?>" title="Refresh data" class="btn btn-info" style="margin-left: 8px;"><i
+        <div class="toolbar-group toolbar-actions">
+            <button id="refresh<?=$tDomId?>" title="Refresh data" class="btn btn-info btn-icon"><i
                     class="bi bi-arrow-clockwise"></i></button>
-            <button id="columnsSelect<?=$tDomId?>" title="Edit table" class="btn btn-info" style="margin-left: 8px;"><i
+            <button id="columnsSelect<?=$tDomId?>" title="Edit table" class="btn btn-info btn-icon"><i
                     class="bi bi-layout-three-columns"></i></button>
-            <button id="share<?=$tDomId?>" title="Share table to other campaigns" class="btn btn-primary" style="margin-left: 8px;"><i
+            <button id="share<?=$tDomId?>" title="Share table to other campaigns" class="btn btn-primary btn-icon"><i
                     class="bi bi-share-fill"></i></button>
-            <button id="download<?=$tDomId?>" title="Download table as XLSX" class="btn btn-success" style="margin-left: 8px;"><i
+            <button id="download<?=$tDomId?>" title="Download table as XLSX" class="btn btn-success btn-icon"><i
                     class="bi bi-download"></i></button>
-            <button id="delete<?=$tDomId?>" title="Delete table" class="btn btn-danger" style="margin-left: 8px;"><i
+            <button id="delete<?=$tDomId?>" title="Delete table" class="btn btn-danger btn-icon"><i
                     class="bi bi-trash-fill"></i></button>
         </div>
         <?php } ?>
     </div>
     <?php if (count($ss->tables)>0){ ?>
     <style>
-        .stats-toolbar-actions { display:flex; align-items:center; }
-        @media(max-width:760px) {
-            .buttons-block { align-items:flex-start !important; gap:10px; }
-            .stats-toolbar-actions { flex-wrap:wrap; justify-content:flex-end; }
-        }
         #shareStatsModal { max-width: 760px !important; width: min(760px, 94vw) !important; }
         #shareStatsModal .modal-body { padding: 14px 16px; }
         #shareStatsModal .modal-footer { padding: 12px 16px; }

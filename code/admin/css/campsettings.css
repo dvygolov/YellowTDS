@@ -2238,3 +2238,223 @@
     color: #f8fbff;
     caret-color: #f8fbff;
 }
+
+/* --------------------------------------------------------------------------
+   Mobile layout: the sidebar becomes a drawer, the save bar sticks to the bottom
+   -------------------------------------------------------------------------- */
+
+.camp-mobile-bar,
+.camp-nav-close,
+.camp-nav-backdrop {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    .all-content-wrapper {
+        margin: 0;
+    }
+
+    .camp-layout {
+        display: block;
+    }
+
+    /* Drawer */
+    .camp-sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: min(300px, 86vw);
+        min-width: 0;
+        height: auto;
+        max-height: none;
+        padding: 14px 0 28px;
+        transform: translateX(-104%);
+        transition: transform 0.22s ease;
+        z-index: 1200;
+        overscroll-behavior: contain;
+    }
+
+    .camp-layout.is-nav-open .camp-sidebar {
+        transform: none;
+        box-shadow: 0 0 44px rgba(0, 0, 0, 0.6);
+    }
+
+    .camp-name {
+        position: sticky;
+        top: -14px;
+        z-index: 2;
+        padding-right: 12px;
+        background: #152036;
+    }
+
+    .camp-sidebar ul li a {
+        padding-top: 12px;
+        padding-bottom: 12px;
+        font-size: 15px;
+    }
+
+    .camp-nav-close {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 auto;
+        margin-left: auto;
+        width: 36px;
+        height: 36px;
+        border: 0;
+        border-radius: 8px;
+        background: transparent;
+        color: #9cb5db;
+        font-size: 16px;
+        line-height: 1;
+    }
+
+    .camp-nav-backdrop {
+        display: none;
+        position: fixed;
+        inset: 0;
+        z-index: 1100;
+        width: 100%;
+        height: 100%;
+        padding: 0;
+        border: 0;
+        background: rgba(6, 12, 24, 0.62);
+    }
+
+    .camp-layout.is-nav-open .camp-nav-backdrop {
+        display: block;
+    }
+
+    body.camp-nav-locked {
+        overflow: hidden;
+    }
+
+    /* Sticky bar with the drawer button and the current section */
+    .camp-mobile-bar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        position: sticky;
+        top: 0;
+        z-index: 900;
+        margin: 0 -14px 14px;
+        padding: 8px 12px;
+        background: #152036;
+        border-bottom: 1px solid #2a3f6a;
+    }
+
+    .camp-nav-open {
+        flex: 0 0 auto;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 40px;
+        height: 40px;
+        border: 1px solid #334155;
+        border-radius: 8px;
+        background: #1b2a47;
+        color: #cbd5e1;
+        font-size: 20px;
+        line-height: 1;
+    }
+
+    .camp-mobile-title {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: #f4f7fc;
+        font-size: 16px;
+        font-weight: 600;
+    }
+
+    .camp-content {
+        padding: 0 14px 16px;
+    }
+
+    .campaign-section-heading h3 {
+        font-size: 20px;
+    }
+
+    /* Comfortable touch targets; 15px text keeps iOS from zooming on focus */
+    .camp-content input.form-control,
+    .camp-content select.form-control,
+    .camp-content textarea.form-control {
+        min-height: 40px;
+        font-size: 15px;
+    }
+
+    .camp-content .btn {
+        min-height: 40px;
+    }
+
+    /* Save bar always reachable */
+    .camp-save-bar {
+        position: sticky;
+        bottom: 0;
+        z-index: 850;
+        margin: 0 -14px;
+        padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px));
+        background: linear-gradient(to top, #1D2A48 78%, rgba(29, 42, 72, 0));
+        justify-content: stretch;
+    }
+
+    .camp-save-bar .btn {
+        width: 100%;
+    }
+
+    /* Step and path dialogs: full width with reachable actions */
+    .step-modal-box,
+    .step-modal-box-narrow {
+        width: 96vw;
+        max-height: 92vh;
+        padding: 14px;
+    }
+
+    .step-modal-buttons {
+        position: sticky;
+        bottom: -14px;
+        z-index: 5;
+        gap: 8px;
+        margin: 14px -14px -14px;
+        padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px));
+        background: #0d1830;
+        border-top: 1px solid #2a3f6a;
+    }
+
+    .step-modal-buttons .btn {
+        flex: 1 1 0;
+        min-height: 44px;
+    }
+
+    /* Win probability rows are too wide for a phone: name and percent on top, bar and volume below */
+    .winprob-row {
+        flex-wrap: wrap;
+        gap: 4px 8px;
+        margin-bottom: 10px;
+    }
+
+    .winprob-name {
+        flex: 1 1 auto;
+        min-width: 0;
+        max-width: none;
+    }
+
+    .winprob-pct {
+        min-width: 0;
+    }
+
+    .winprob-bar-wrap {
+        flex: 1 1 100%;
+        order: 3;
+        height: 10px;
+    }
+
+    .winprob-vol {
+        flex: 1 1 100%;
+        order: 4;
+        min-width: 0;
+        text-align: left;
+    }
+}

@@ -63,18 +63,16 @@ $ajaxUrl = 'clicksdata.php?' . http_build_query($ajaxParams);
 <body>
     <?php include "header.php" ?>
     <div class="all-content-wrapper">
-        <div class="buttons-block" style="display: flex; justify-content: space-between; align-items: center;">
-            <div style="display:flex; align-items:flex-end; gap: 12px;">
-                <span style="display: inline-block;">
-                    <label for="viewSelector" style="color: white; font-weight: bold;">View:</label>
-                    <select id="viewSelector" class="form-select" style="width: 140px; display: inline-block; margin-left: 10px;">
-                        <option value="allowed"<?= $view == 'allowed' ? ' selected' : '' ?>>Allowed</option>
-                        <option value="blocked"<?= $view == 'blocked' ? ' selected' : '' ?>>Blocked</option>
-                        <option value="leads"<?= $view == 'leads' ? ' selected' : '' ?>>Leads</option>
-                    </select>
-                </span>
+        <div class="toolbar">
+            <div class="toolbar-group toolbar-filters">
+                <label class="toolbar-label" for="viewSelector">View:</label>
+                <select id="viewSelector" class="form-select toolbar-select">
+                    <option value="allowed"<?= $view == 'allowed' ? ' selected' : '' ?>>Allowed</option>
+                    <option value="blocked"<?= $view == 'blocked' ? ' selected' : '' ?>>Blocked</option>
+                    <option value="leads"<?= $view == 'leads' ? ' selected' : '' ?>>Leads</option>
+                </select>
             <?php if ($showIdSearch): ?>
-                <form id="idSearchForm" method="get" action="clicks.php" style="display:inline-flex; align-items:flex-end; gap:8px; margin-left: 8px;">
+                <form id="idSearchForm" method="get" action="clicks.php" class="toolbar-search">
                     <?php if ($campId !== null): ?>
                         <input type="hidden" name="campId" value="<?= (int)$campId ?>">
                     <?php endif; ?>
@@ -85,26 +83,23 @@ $ajaxUrl = 'clicksdata.php?' . http_build_query($ajaxParams);
                     <?php if (isset($_GET['enddate'])): ?>
                         <input type="hidden" name="enddate" value="<?= htmlspecialchars((string)$_GET['enddate'], ENT_QUOTES) ?>">
                     <?php endif; ?>
-                    <span style="display:inline-flex; align-items:center; gap:6px;">
-                        <label for="idSearchInput" style="color: white; font-weight: bold; margin-bottom:0;">Search:</label>
-                        <input
-                            id="idSearchInput"
-                            name="search"
-                            type="text"
-                            class="form-control"
-                            value="<?= htmlspecialchars($searchTerm, ENT_QUOTES) ?>"
-                            placeholder="User ID / Click ID"
-                            style="width: 240px;">
-                    </span>
+                    <label class="toolbar-label" for="idSearchInput">Search:</label>
+                    <input
+                        id="idSearchInput"
+                        name="search"
+                        type="text"
+                        class="form-control toolbar-search-input"
+                        value="<?= htmlspecialchars($searchTerm, ENT_QUOTES) ?>"
+                        placeholder="User ID / Click ID">
                 </form>
             <?php endif; ?>
             </div>
-            <div>
-                <button id="resetFilters" title="Reset all filters" class="btn btn-outline-danger" style="margin-left: 8px;<?= $hasActiveFilters ? '' : ' display:none;' ?>"><i
-                        class="bi bi-funnel"></i> Reset Filters</button>
-                <button id="columnsSelect" title="Select and order columns" class="btn btn-info" style="margin-left: 8px;"><i
+            <div class="toolbar-group toolbar-actions">
+                <button id="resetFilters" title="Reset all filters" class="btn btn-outline-danger btn-icon" style="<?= $hasActiveFilters ? '' : 'display:none;' ?>"><i
+                        class="bi bi-funnel"></i></button>
+                <button id="columnsSelect" title="Select and order columns" class="btn btn-info btn-icon"><i
                         class="bi bi-layout-three-columns"></i></button>
-                <button id="downloadCsv" title="Download table as XLSX" class="btn btn-success" style="margin-left: 8px;"><i
+                <button id="downloadCsv" title="Download table as XLSX" class="btn btn-success btn-icon"><i
                         class="bi bi-download"></i></button>
             </div>
         </div>

@@ -422,11 +422,19 @@
 
 .settings-plugin-errors,
 .settings-update-status {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 12px;
     margin-top: 18px;
     padding: 11px 13px;
     border-radius: 7px;
     background: #3b1c2a;
     color: #fecaca;
+}
+
+.settings-update-install {
+    margin-left: auto;
 }
 
 .settings-update-card {
@@ -625,6 +633,11 @@
 
     .settings-backup-actions .btn { flex: 1; }
     .settings-backup-actions .settings-backup-delete { flex: 0 0 42px; }
+
+    .settings-update-install {
+        width: 100%;
+        margin-left: 0;
+    }
 }
 
 .logo-link {

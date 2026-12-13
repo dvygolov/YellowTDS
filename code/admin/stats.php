@@ -58,30 +58,28 @@ if ($currentView !== null) {
         }
     </style>
 
-    <div class="buttons-block" style="display: flex; justify-content: space-between; align-items: center;">
-        <div>
+    <div class="toolbar">
+        <div class="toolbar-group toolbar-filters">
             <button id="addNewView" title="Add new statistics view" class="btn btn-primary"><i
-                    class="bi bi-plus-circle-fill"></i>&nbsp;View</button>
+                    class="bi bi-plus-circle-fill"></i> View</button>
             <?php if ($views !== []) { ?>
-            <span style="margin-left: 20px; display: inline-block;">
-                <label for="viewSelector" style="color: white; font-weight: bold;">View:</label>
-                <select id="viewSelector" class="form-control" style="width: 180px; display: inline-block; margin-left: 10px; background-color: #fff; color: #000; appearance: auto; -webkit-appearance: menulist; padding-right: 24px;">
-                    <?php foreach ($views as $view) { ?>
-                    <option value="<?=(int)$view['id']?>"<?=(int)$view['id'] === $curViewId ? ' selected' : ''?>><?=htmlspecialchars((string)$view['name'])?></option>
-                    <?php } ?>
-                </select>
-            </span>
+            <label class="toolbar-label" for="viewSelector">View:</label>
+            <select id="viewSelector" class="form-select toolbar-select">
+                <?php foreach ($views as $view) { ?>
+                <option value="<?=(int)$view['id']?>"<?=(int)$view['id'] === $curViewId ? ' selected' : ''?>><?=htmlspecialchars((string)$view['name'])?></option>
+                <?php } ?>
+            </select>
             <?php } ?>
         </div>
         <?php if ($currentView !== null) { ?>
-        <div class="stats-toolbar-actions">
-            <button id="refreshView" title="Refresh data" class="btn btn-info" style="margin-left: 8px;"><i
+        <div class="toolbar-group toolbar-actions">
+            <button id="refreshView" title="Refresh data" class="btn btn-info btn-icon"><i
                     class="bi bi-arrow-clockwise"></i></button>
-            <button id="editView" title="Edit view" class="btn btn-info" style="margin-left: 8px;"><i
+            <button id="editView" title="Edit view" class="btn btn-info btn-icon"><i
                     class="bi bi-layout-three-columns"></i></button>
-            <button id="downloadView" title="Download view as XLSX" class="btn btn-success" style="margin-left: 8px;"><i
+            <button id="downloadView" title="Download view as XLSX" class="btn btn-success btn-icon"><i
                     class="bi bi-download"></i></button>
-            <button id="deleteView" title="Delete view" class="btn btn-danger" style="margin-left: 8px;"><i
+            <button id="deleteView" title="Delete view" class="btn btn-danger btn-icon"><i
                     class="bi bi-trash-fill"></i></button>
         </div>
         <?php } ?>

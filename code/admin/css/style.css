@@ -5018,3 +5018,55 @@ th.fc-day-header.fc-widget-header {
     border-color: #152036;
     color: #fff;
 }
+
+/* Campaign row actions menu, created by js/campeditor.js on every admin page */
+.camp-menu-dropdown {
+    display: none;
+    position: fixed;
+    z-index: 99999;
+    min-width: 150px;
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    padding: 4px 0;
+    white-space: nowrap;
+}
+
+.camp-menu-dropdown.show {
+    display: block;
+}
+
+.camp-menu-item {
+    padding: 6px 12px;
+    cursor: pointer;
+    color: #cbd5e1;
+    font-size: 13px;
+    transition: background 0.1s;
+}
+
+.camp-menu-item:hover {
+    background: #334155;
+    color: #f1f5f9;
+}
+
+.camp-menu-item i {
+    margin-right: 6px;
+    width: 16px;
+    text-align: center;
+}
+
+.camp-menu-danger {
+    color: #f87171;
+}
+
+.camp-menu-danger:hover {
+    background: #7f1d1d;
+    color: #fca5a5;
+}
+
+.camp-menu-divider {
+    height: 1px;
+    background: #334155;
+    margin: 4px 0;
+}
