@@ -1,0 +1,126 @@
+name: Release
+
+on:
+  push:
+    branches: [multipleconfigs]
+    paths:
+      - 'code/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (full history)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Fetch tags
+        run: git fetch --tags --prune --prune-tags origin
+
+      - name: Read version
+        id: version
+        run: |
+          version="$(tr -d '[:space:]' < code/admin/version.txt)"
+          if ! printf '%s' "$version" | grep -Eq '^[0-9]{2}\.[0-9]{2}\.[0-9]{2}(\.[0-9]+)?$'; then
+            echo "::error::Invalid version in code/admin/version.txt: '${version}'"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Check whether this version is already released
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if git rev-parse -q --verify "refs/tags/${VERSION}^{commit}" >/dev/null 2>&1 \
+             && gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::warning::Version ${VERSION} already has a tag and a release; nothing to do. If code/ changed, bump code/admin/version.txt — the release and the admin auto-update share the same version string."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Resolve release commit
+        id: commit
+        if: steps.check.outputs.skip != 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if commit="$(git rev-parse -q --verify "refs/tags/${VERSION}^{commit}")"; then
+            echo "tag_new=false" >> "$GITHUB_OUTPUT"
+          else
+            commit="$(git rev-parse HEAD)"
+            echo "tag_new=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "commit=${commit}" >> "$GITHUB_OUTPUT"
+
+      - name: Build release notes
+        if: steps.check.outputs.skip != 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          RELEASE_COMMIT: ${{ steps.commit.outputs.commit }}
+        run: |
+          prev="$(git describe --tags --abbrev=0 "${RELEASE_COMMIT}^" 2>/dev/null || true)"
+          {
+            echo "YellowTDS ${VERSION}"
+            echo
+            echo "**Shared hosting:** распакуйте \`yellowtds-${VERSION}.zip\` и загрузите содержимое папки \`yellowtds-${VERSION}/\` в каталог сайта."
+            echo
+            echo "**VPS (Debian/Ubuntu):**"
+            echo
+            echo '```bash'
+            echo 'curl -fsSL https://raw.githubusercontent.com/dvygolov/YellowTDS/multipleconfigs/code/install.sh | sudo bash'
+            echo '```'
+            echo
+            if [ -n "$prev" ]; then
+              echo "## Изменения с ${prev}"
+              echo
+              git log --no-merges --format='- %s' "${prev}..${RELEASE_COMMIT}"
+              echo
+              echo "[Полный diff](https://github.com/dvygolov/YellowTDS/compare/${prev}...${VERSION})"
+            else
+              echo "## Изменения"
+              echo
+              echo "Первый автоматический релиз YellowTDS. Последние коммиты:"
+              echo
+              git log --no-merges --format='- %s' -n 30 "${RELEASE_COMMIT}"
+              echo
+              total="$(git rev-list --count "${RELEASE_COMMIT}")"
+              echo "Всего ${total} коммитов, полная история: [commits/multipleconfigs](https://github.com/dvygolov/YellowTDS/commits/multipleconfigs)"
+            fi
+          } > notes.md
+
+      - name: Push tag
+        if: steps.check.outputs.skip != 'true' && steps.commit.outputs.tag_new == 'true'
+        run: |
+          git tag "${{ steps.version.outputs.version }}" "${{ steps.commit.outputs.commit }}"
+          git push origin "refs/tags/${{ steps.version.outputs.version }}"
+
+      - name: Build distribution ZIP
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          git archive --format=zip --prefix="yellowtds-${{ steps.version.outputs.version }}/" "${{ steps.commit.outputs.commit }}:code" -o "yellowtds-${{ steps.version.outputs.version }}.zip"
+          python3 -m zipfile -t "yellowtds-${{ steps.version.outputs.version }}.zip" >/dev/null
+          ls -la "yellowtds-${{ steps.version.outputs.version }}.zip"
+
+      - name: Create GitHub release
+        if: steps.check.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.version.outputs.version }}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "YellowTDS ${{ steps.version.outputs.version }}" \
+            --notes-file notes.md \
+            "yellowtds-${{ steps.version.outputs.version }}.zip#YellowTDS ${{ steps.version.outputs.version }} (shared hosting)"

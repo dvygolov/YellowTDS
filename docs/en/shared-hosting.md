@@ -15,13 +15,15 @@ The `curl`, `mbstring`, `xml`, `zip`, and `maxminddb` extensions are recommended
 
 ## Installation
 
-1. Download and extract the `multipleconfigs` branch ZIP:
+1. Download and extract the latest release ZIP:
 
    ```text
-   https://github.com/dvygolov/YellowTDS/archive/refs/heads/multipleconfigs.zip
+   https://github.com/dvygolov/YellowTDS/releases/latest
    ```
 
-2. Upload only the contents of the `code/` directory to the website directory. `code/` is already the complete distribution.
+   The asset is named `yellowtds-<version>.zip`, for example `yellowtds-03.12.26.1.zip`. Releases are built automatically whenever `code/` changes; each release description lists the changes since the previous release. The `multipleconfigs` branch ZIP also works — it contains the same distribution in the `code/` directory.
+
+2. Upload the contents of the `yellowtds-<version>/` folder to the website directory. It is the complete distribution.
 3. Enable PHP 8.2+, SQLite, and HTTPS in the hosting control panel.
 4. Open the admin panel and finish the configuration:
 

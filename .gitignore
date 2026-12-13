@@ -2,7 +2,6 @@
 /.playwright-cli/
 /vendor/
 /temp/*
-!/temp/.gitkeep
 /code/backups
 /code/settings.local.php
 /code/temp_update
