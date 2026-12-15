@@ -22,6 +22,8 @@ Key:
 
 Authentication stores a logged-in session and uses rate limiting for repeated failed attempts. The admin session cookie lasts 24 hours and is automatically extended for another 24 hours on every admin request.
 
+If the session expires, admin pages and background AJAX requests redirect to `login.php` instead of showing errors such as `Forbidden` or `Error refreshing data`.
+
 ## Domain Restriction
 
 You can restrict admin access to a single host with:

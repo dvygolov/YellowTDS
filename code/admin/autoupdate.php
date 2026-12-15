@@ -4,6 +4,7 @@ require_once __DIR__ . '/../backupmanager.php';
 require_once __DIR__ . '/../paths.php';
 require_once __DIR__ . '/../requestfunc.php';
 require_once __DIR__ . '/password.php';
+require_once __DIR__ . '/accesscontrol.php';
 
 class AutoUpdater {
     private const GITHUB_REPO = 'dvygolov/YellowTDS';
@@ -337,7 +338,7 @@ class AutoUpdater {
 function autoupdate_handle_request(): void {
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         if (!check_password(false)){
-            $response = ['success' => false, 'message' => 'Incorrect password'];
+            send_admin_unauthorized();
         } else {
             $updater = new AutoUpdater();
             $response = ['success' => false, 'message' => ''];

@@ -3,6 +3,7 @@
 require_once __DIR__ . "/../debug.php";
 require_once __DIR__ . "/../paths.php";
 require_once get_admin_dir() . "/password.php";
+require_once get_admin_dir() . "/accesscontrol.php";
 require_once __DIR__ . "/../logging.php";
 require_once __DIR__ . "/../requestfunc.php";
 
@@ -83,8 +84,7 @@ function send_update_result($msg, $error = false): void
 
 $passOk = check_password(false);
 if (!$passOk) {
-    send_update_result("Password check not passed!", true);
-    exit;
+    send_admin_unauthorized();
 }
 
 try {

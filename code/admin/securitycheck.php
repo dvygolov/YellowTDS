@@ -26,6 +26,9 @@ if ($accessError !== null) {
 if (!check_password(false)) {
     $loginPath = get_admin_url_path() . "login.php";
     if (!str_contains($loginPath, $_SERVER['PHP_SELF'])) {
+        if (is_admin_ajax_request($_SERVER)) {
+            send_admin_unauthorized();
+        }
         redirect($loginPath);
         exit();
     }

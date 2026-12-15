@@ -1,12 +1,13 @@
 <?php
 require_once __DIR__ . '/password.php';
+require_once __DIR__ . '/accesscontrol.php';
 require_once __DIR__ . '/../settings.php';
 require_once __DIR__ . '/../db/db.php';
 require_once __DIR__ . '/../logging.php';
 
 $passOk = check_password(false);
 if (!$passOk) {
-    return send_common_result('Error: password check not passed!', true);
+    send_admin_unauthorized();
 }
 
 $action = $_REQUEST['action'] ?? '';

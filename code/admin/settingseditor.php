@@ -24,8 +24,7 @@ function settingseditor_plugin_settings_catalog(array $catalog): array
 function settingseditor_handle_request(): void
 {
     if (!check_password(false)) {
-        settingseditor_send(['error' => 'Forbidden'], 403);
-        return;
+        send_admin_unauthorized();
     }
 
     $manager = new SettingsManager(dirname(__DIR__));

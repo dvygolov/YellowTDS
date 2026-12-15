@@ -4,6 +4,7 @@ $jsFsPath = __DIR__ . '/js';
 $jsPath = get_admin_url_path() . 'js';
 $sortableTime = filemtime($jsFsPath . '/sortable.min.js');
 ?>
+<script src="<?=$jsPath?>/auth-guard.js?v=<?= filemtime($jsFsPath . '/auth-guard.js') ?>"></script>
 <script src="<?=$jsPath?>/jquery.js"></script>
 <script src="<?=$jsPath?>/jquery.modal.min.js"></script>
 <script src="<?=$jsPath?>/query-builder.standalone.min.js"></script>

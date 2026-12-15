@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../bases/ipcountry.php';
+require_once __DIR__ . '/../paths.php';
 
 function get_admin_request_domain(array $server): string
 {
@@ -108,4 +109,40 @@ function get_admin_access_denial_response(string $accessError, bool $debug): arr
         'status' => 404,
         'body' => 'Not Found',
     ];
+}
+
+function is_admin_ajax_request(array $server): bool
+{
+    $requestedWith = strtolower(trim((string)($server['HTTP_X_REQUESTED_WITH'] ?? '')));
+    if ($requestedWith === 'xmlhttprequest') {
+        return true;
+    }
+
+    $accept = strtolower((string)($server['HTTP_ACCEPT'] ?? ''));
+    return str_contains($accept, 'application/json');
+}
+
+/** @return array{status: int, body: string} */
+function get_admin_unauthorized_response(): array
+{
+    return [
+        'status' => 401,
+        'body' => (string)json_encode(['error' => 'Unauthorized']),
+    ];
+}
+
+function send_admin_unauthorized(): void
+{
+    if (!is_admin_ajax_request($_SERVER)) {
+        header('X-Robots-Tag: noindex, nofollow');
+        header('Referrer-Policy: no-referrer');
+        header('Location: ' . get_admin_url_path() . 'login.php', true, 302);
+        exit();
+    }
+
+    $response = get_admin_unauthorized_response();
+    http_response_code($response['status']);
+    header('Content-Type: application/json; charset=utf-8');
+    echo $response['body'];
+    exit();
 }

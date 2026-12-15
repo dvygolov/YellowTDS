@@ -74,4 +74,20 @@ class AdminAccessControlTest extends TestCase
             get_admin_access_denial_response($error, true)
         );
     }
+
+    public function testAjaxDetectionUsesRequestedWithOrJsonAcceptHeader(): void
+    {
+        $this->assertTrue(is_admin_ajax_request(['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest']));
+        $this->assertTrue(is_admin_ajax_request(['HTTP_ACCEPT' => 'application/json']));
+        $this->assertFalse(is_admin_ajax_request(['HTTP_ACCEPT' => 'text/html']));
+        $this->assertFalse(is_admin_ajax_request([]));
+    }
+
+    public function testUnauthorizedResponseIsJson401(): void
+    {
+        $response = get_admin_unauthorized_response();
+
+        $this->assertSame(401, $response['status']);
+        $this->assertSame(['error' => 'Unauthorized'], json_decode($response['body'], true));
+    }
 }

@@ -55,8 +55,7 @@ function backups_execute_action(
 function backups_handle_request(): void
 {
     if (!check_password(false)) {
-        backups_send(['error' => 'Forbidden'], 403);
-        return;
+        send_admin_unauthorized();
     }
     if (session_status() === PHP_SESSION_ACTIVE) {
         session_write_close();
