@@ -20,6 +20,7 @@ $hTime = filemtime($jsFsPath . '/header.js');
 $sTime = filemtime($jsFsPath . '/settings.js');
 ?>
 <script src="<?=$jsPath?>/tabulator.js?v=<?=$tTime?>"></script>
+<script src="<?= get_admin_asset_url('js/tabulator-sort-layout.js') ?>"></script>
 <script src="<?=$jsPath?>/campeditor.js?v=<?=$cTime?>"></script>
 <script src="<?=$jsPath?>/matrix-rain.js?v=<?= filemtime($jsFsPath . '/matrix-rain.js') ?>"></script>
 <script src="<?=$jsPath?>/header.js?v=<?=$hTime?>"></script>

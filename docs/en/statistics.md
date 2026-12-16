@@ -12,6 +12,8 @@ Campaign statistics let you:
 - configure MVT grouping
 - export tables to XLSX
 
+Sortable column headers are clickable. When the column is wide enough, the sort direction arrow sits to the right of the title; when space is tight, it moves above the title at the top edge of the header so narrow headers do not lose space to the icon.
+
 ![Statistics table example](../assets/screenshots/statistics-table-overview.png)
 
 ![Statistics table editor modal](../assets/screenshots/statistics-table-editor-modal.png)

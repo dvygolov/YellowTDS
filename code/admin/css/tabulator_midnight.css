@@ -1507,4 +1507,101 @@ body.tabulator-print-fullscreen-hide > *:not(.tabulator-print-fullscreen) {
   color: #333;
 }
 
+/* Keep the header compact; the sort arrow moves above the title only when the column is too narrow. */
+.tabulator .tabulator-header .tabulator-col .tabulator-col-content {
+  padding: 6px 4px;
+}
+
+.tabulator
+  .tabulator-header
+  .tabulator-col.tabulator-sortable
+  .tabulator-col-content
+  .tabulator-col-title {
+  padding-right: 16px;
+}
+
+.tabulator
+  .tabulator-header
+  .tabulator-col.sort-arrow-top.tabulator-sortable
+  .tabulator-col-content
+  .tabulator-col-title {
+  padding-right: 0;
+}
+
+.tabulator
+  .tabulator-header
+  .tabulator-col.sort-arrow-top
+  .tabulator-col-content
+  .tabulator-col-sorter {
+  top: -5px;
+  right: 0;
+  bottom: auto;
+  left: 0;
+  box-sizing: border-box;
+  height: 4px;
+  padding-left: 0;
+  justify-content: center;
+}
+
+/* Smaller sort indicator: 8x4 px triangle instead of 12x6. */
+.tabulator
+  .tabulator-header
+  .tabulator-col
+  .tabulator-col-content
+  .tabulator-col-sorter
+  .tabulator-arrow {
+  border-left-width: 4px;
+  border-right-width: 4px;
+}
+
+.tabulator
+  .tabulator-header
+  .tabulator-col.tabulator-sortable[aria-sort="none"]
+  .tabulator-col-content
+  .tabulator-col-sorter
+  .tabulator-arrow,
+.tabulator
+  .tabulator-header
+  .tabulator-col.tabulator-sortable[aria-sort="ascending"]
+  .tabulator-col-content
+  .tabulator-col-sorter
+  .tabulator-arrow {
+  border-bottom-width: 4px;
+}
+
+.tabulator
+  .tabulator-header
+  .tabulator-col.tabulator-sortable[aria-sort="descending"]
+  .tabulator-col-content
+  .tabulator-col-sorter
+  .tabulator-arrow {
+  border-top-width: 4px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tabulator
+    .tabulator-header
+    .tabulator-col.tabulator-sortable[aria-sort="none"]
+    .tabulator-col-content
+    .tabulator-col-sorter.tabulator-col-sorter-element
+    .tabulator-arrow:hover,
+  .tabulator
+    .tabulator-header
+    .tabulator-col.tabulator-sortable[aria-sort="ascending"]
+    .tabulator-col-content
+    .tabulator-col-sorter.tabulator-col-sorter-element
+    .tabulator-arrow:hover {
+    border-bottom-width: 4px;
+  }
+
+  .tabulator
+    .tabulator-header
+    .tabulator-col.tabulator-sortable[aria-sort="descending"]
+    .tabulator-col-content
+    .tabulator-col-sorter.tabulator-col-sorter-element
+    .tabulator-arrow:hover {
+    border-top-width: 4px;
+  }
+}
+
 /*# sourceMappingURL=tabulator_midnight.css.map */
