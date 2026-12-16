@@ -24,7 +24,7 @@ After **Save**, the page switches straight to the saved table — the new one or
 
 ## Filters
 
-The **Filters** section of the editor adds field — operator — value rules joined with **AND** or **OR**. Operators: `=`, `!=`, `in`, `not in` (comma-separated values), `is null`, `is not null`.
+The **Filters** section of the editor adds field — operator — value rules joined with **AND** or **OR**. Operators: `=`, `!=`, `in`, `not in` (comma-separated values), `contains`, `not contains`, `is null`, `is not null`. `contains` and `not contains` match a single case-insensitive substring; `%` and `_` are treated literally.
 
 The fields depend on where the editor is opened:
 
@@ -34,7 +34,7 @@ The fields depend on where the editor is opened:
 
 **Step** and **Landing** are the steps a click reached: a click that passed through `landing-a` matches `Landing = landing-a`. Safe clicks have no funnel steps, so these filters leave them out.
 
-A missing Status, Path or Param is shown as the `unknown` group. `is null` selects this group, `is not null` excludes it, while `!=` and `not in` never select it. Safe clicks store no referer, so `Referer is not null` leaves them out as well.
+A missing Status, Path or Param is shown as the `unknown` group. `is null` selects this group, `is not null` excludes it, while `!=` and `not in` never select it. `contains` also never selects empty values, while `not contains` includes them because an empty value has no matching substring. Safe clicks store no referer, so `Referer is not null` leaves them out as well.
 
 ## Refreshing data
 
@@ -101,7 +101,7 @@ The **Group By** list includes a **Referer** dimension — the full source URL s
 
 ![Statistics grouped by Referer](../assets/screenshots/statistics-referer-grouping.png)
 
-**Filters** offers the **Referer** field with the same values. To leave `unknown` out of the report, add the rule `Referer is not null`; `Referer is null`, `=` and `in` select specific sources.
+**Filters** offers the **Referer** field with the same values. To leave `unknown` out of the report, add the rule `Referer is not null`; `Referer is null`, `=`, `in` and `contains` select specific sources or fragments. `Referer not contains facebook` excludes sources containing that substring but keeps `unknown`.
 
 ![Statistics filter by Referer](../assets/screenshots/statistics-referer-filter.png)
 

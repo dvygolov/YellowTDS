@@ -128,7 +128,7 @@
 }
 
 .filter-row-main .filter-op {
-    flex: 0 0 90px;
+    flex: 0 0 140px;
 }
 
 .filter-row-main .filter-value {
@@ -165,7 +165,7 @@
 }
 
 .filter-row-param .filter-op-param {
-    flex: 0 0 90px;
+    flex: 0 0 140px;
 }
 
 .filter-row-param .filter-value-param {
@@ -337,11 +337,11 @@
 
 /* Narrower modal for clicks column editor (no GroupBy section) */
 .ywbmodal-narrow {
-    max-width: 680px !important;
+    max-width: 760px !important;
 }
 
 .jquery-modal .modal.ywbmodal-narrow {
-    max-width: 680px !important;
+    max-width: 760px !important;
 }
 
 .ywbmodal-narrow .columns-flex-container .columns-section {

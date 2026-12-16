@@ -259,6 +259,44 @@ final class ManagementApiTest extends TestCase
         $this->assertSame(200, $result['status']);
         $this->assertNotEmpty($result['body']['data']['rows']);
         $this->assertGreaterThanOrEqual(1, (int)$result['body']['data']['rows'][0]['clicks']);
+
+        $contains = $this->call([
+            'action' => 'stats.get',
+            'campaign_id' => 1,
+            'from' => '2023-11-14',
+            'to' => '2023-11-15',
+            'columns' => ['clicks'],
+            'groupby' => ['country'],
+            'filters' => ['rules' => [
+                ['field' => 'referer', 'operator' => 'contains', 'value' => 'facebook'],
+            ]],
+        ]);
+        $this->assertSame(200, $contains['status']);
+        $this->assertSame(1, (int)$contains['body']['data']['rows'][0]['clicks']);
+
+        $notContains = $this->call([
+            'action' => 'stats.get',
+            'campaign_id' => 1,
+            'from' => '2023-11-14',
+            'to' => '2023-11-15',
+            'columns' => ['clicks'],
+            'filters' => ['rules' => [
+                ['field' => 'referer', 'operator' => 'not_contains', 'value' => 'facebook'],
+            ]],
+        ]);
+        $this->assertSame(200, $notContains['status']);
+        $this->assertSame(2, (int)$notContains['body']['data']['rows'][0]['clicks']);
+
+        $invalidValue = $this->call([
+            'action' => 'stats.get',
+            'campaign_id' => 1,
+            'from' => '2023-11-14',
+            'to' => '2023-11-15',
+            'filters' => ['rules' => [
+                ['field' => 'referer', 'operator' => 'contains', 'value' => ['facebook']],
+            ]],
+        ]);
+        $this->assertSame(422, $invalidValue['status']);
     }
 
     public function testBearerKeyAndJsonKeyAreAccepted(): void
@@ -617,6 +655,16 @@ final class ManagementApiTest extends TestCase
         ]]]);
         $this->assertSame(['clk-1'], array_column($byReferer['body']['data']['clicks'], 'clickid'));
 
+        $refererContains = $this->call(['action' => 'clicks.list', 'campaign_id' => 1, 'from' => 1700000000, 'to' => 1700007200, 'filters' => ['rules' => [
+            ['field' => 'referer', 'operator' => 'contains', 'value' => 'FACEBOOK'],
+        ]]]);
+        $this->assertSame(['clk-1'], array_column($refererContains['body']['data']['clicks'], 'clickid'));
+
+        $refererNotContains = $this->call(['action' => 'clicks.list', 'campaign_id' => 1, 'from' => 1700000000, 'to' => 1700007200, 'filters' => ['rules' => [
+            ['field' => 'referer', 'operator' => 'not_contains', 'value' => 'facebook'],
+        ]]]);
+        $this->assertSame(['clk-3', 'clk-2'], array_column($refererNotContains['body']['data']['clicks'], 'clickid'));
+
         $sorted = $this->call([
             'action' => 'clicks.list',
             'campaign_id' => 1,
@@ -660,6 +708,9 @@ final class ManagementApiTest extends TestCase
         ])['status']);
         $this->assertSame(422, $this->call(['action' => 'clicks.list'] + $range + [
             'filters' => ['rules' => [['field' => 'country', 'operator' => 'like', 'value' => 'U%']]],
+        ])['status']);
+        $this->assertSame(422, $this->call(['action' => 'clicks.list'] + $range + [
+            'filters' => ['rules' => [['field' => 'referer', 'operator' => 'contains', 'value' => ['facebook']]]],
         ])['status']);
         $this->assertSame(404, $this->call(['action' => 'clicks.list', 'campaign_id' => 999] + $range)['status']);
     }

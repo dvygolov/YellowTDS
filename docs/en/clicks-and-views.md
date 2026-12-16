@@ -14,12 +14,12 @@ For Safe clicks, the **Blocked** view shows **Flow** (the Safe Flow or `JS Bot D
 
 ## Columns and filters
 
-The columns button opens the column setup; filters (`=`, `!=`, `in`, `not in`, `is null`, `is not null`) are saved there as well. The filter fields depend on the view:
+The columns button opens the column setup; filters (`=`, `!=`, `in`, `not in`, `contains`, `not contains`, `is null`, `is not null`) are saved there as well. `contains` and `not contains` match a case-insensitive substring. The filter fields depend on the view:
 
 - **Allowed** and **Leads** — Country, Lang, OS, OS version, Brand, Model, Device, ISP, Client, Client version, IP, Referer, Flow, Step, Path, Status and Param;
 - **Blocked** — visitor fields, IP, Flow, Variant, Reason and Param.
 
-Safe clicks store no referer, so **Blocked** offers it neither as a column nor as a filter field. `Referer is null` and `is not null` select or exclude clicks without a referer — the same `unknown` group that the [statistics](statistics.md#referer-grouping) groupings show.
+Safe clicks store no referer, so **Blocked** offers it neither as a column nor as a filter field. `Referer is null` and `is not null` select or exclude clicks without a referer — the same `unknown` group that the [statistics](statistics.md#referer-grouping) groupings show. `Referer contains facebook` keeps only clicks with that substring, while `not contains` excludes them but keeps clicks without a referer.
 
 ![Allowed clicks view](../assets/screenshots/clicks-allowed-view.png)
 

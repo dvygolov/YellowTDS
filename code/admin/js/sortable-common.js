@@ -119,6 +119,8 @@ const FILTER_OPERATORS = [
     { value: '!=', label: '!=' },
     { value: 'in', label: 'in' },
     { value: 'not_in', label: 'not in' },
+    { value: 'contains', label: 'contains' },
+    { value: 'not_contains', label: "doesn't contain" },
     { value: 'is_null', label: 'is null' },
     { value: 'is_not_null', label: 'is not null' },
 ];

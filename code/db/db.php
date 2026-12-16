@@ -1485,6 +1485,12 @@ class Db
                     case 'is_not_null':
                         $filterParts[] = "($sqlField IS NOT NULL AND $sqlField != '')";
                         break;
+                    case 'contains':
+                    case 'not_contains':
+                        $not = $op === 'not_contains' ? 'NOT ' : '';
+                        $filterParts[] = "(COALESCE($sqlField, '') {$not}LIKE ? ESCAPE '\\')";
+                        $bindList[] = [self::containsLikePattern($value), SQLITE3_TEXT];
+                        break;
                 }
             }
             $condition = ($filters['condition'] ?? 'AND') === 'OR' ? ' OR ' : ' AND ';
@@ -1638,7 +1644,13 @@ class Db
         'isp', 'client', 'clientver', 'referer', 'flow', 'step', 'landing', 'path', 'status', 'reason'
     ];
 
-    private const FILTER_OPERATORS = ['=', '!=', 'in', 'not_in', 'is_null', 'is_not_null'];
+    private const FILTER_OPERATORS = ['=', '!=', 'in', 'not_in', 'is_null', 'is_not_null', 'contains', 'not_contains'];
+
+    private static function containsLikePattern(mixed $value): string
+    {
+        $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], (string)$value);
+        return '%' . $escaped . '%';
+    }
 
     /**
      * Filter fields per clicks table, keyed by the table get_clicks_paginated() queries.
@@ -1726,6 +1738,12 @@ class Db
                     break;
                 case 'is_not_null':
                     $part = "($sqlField IS NOT NULL AND $sqlField != '')";
+                    break;
+                case 'contains':
+                case 'not_contains':
+                    $not = $op === 'not_contains' ? 'NOT ' : '';
+                    $part = "(COALESCE($sqlField, '') {$not}LIKE $paramName ESCAPE '\\')";
+                    $filterBinds[$paramName] = self::containsLikePattern($value);
                     break;
             }
             if ($part === null) {
@@ -3792,6 +3810,12 @@ class Db
                         break;
                     case 'is_not_null':
                         $filterParts[] = "($sqlField IS NOT NULL AND $sqlField != '')";
+                        break;
+                    case 'contains':
+                    case 'not_contains':
+                        $not = $op === 'not_contains' ? 'NOT ' : '';
+                        $filterParts[] = "(COALESCE($sqlField, '') {$not}LIKE ? ESCAPE '\\')";
+                        $bindList[] = [self::containsLikePattern($value), SQLITE3_TEXT];
                         break;
                 }
             }

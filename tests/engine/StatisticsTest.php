@@ -1622,6 +1622,40 @@ class StatisticsTest extends TestCase
             ['condition' => 'AND', 'rules' => [['field' => 'referer', 'operator' => 'not_in', 'value' => ['https://facebook.com/ads', 'https://google.com/search']]]]);
         // SQL NOT IN never matches NULL, so excluding the unknown group is what is_not_null is for
         $this->assertEquals(1, $notIn[0]['clicks']);
+
+        $contains = $this->db->get_statistics($fields, [], 1, '0', '9999999999', 'UTC',
+            ['condition' => 'AND', 'rules' => [['field' => 'referer', 'operator' => 'contains', 'value' => 'FACEBOOK']]]);
+        // LIKE is case-insensitive; NULL and '' never match contains.
+        $this->assertEquals(2, $contains[0]['clicks']);
+        $this->assertEquals(0, $contains[0]['safe_clicks']);
+
+        $notContains = $this->db->get_statistics($fields, [], 1, '0', '9999999999', 'UTC',
+            ['condition' => 'AND', 'rules' => [['field' => 'referer', 'operator' => 'not_contains', 'value' => 'facebook']]]);
+        // Missing and empty referer contain no forbidden substring, safe clicks included.
+        $this->assertEquals(3, $notContains[0]['clicks']);
+        $this->assertEquals(1, $notContains[0]['safe_clicks']);
+    }
+
+    public function testFilterContainsEscapesLikeWildcards(): void
+    {
+        $this->db->seedClicks([
+            ['clickid' => 'w1', 'referer' => 'https://x.test/100%_off'],
+            ['clickid' => 'w2', 'referer' => 'https://x.test/1000off'],
+            ['clickid' => 'w3', 'referer' => 'https://x.test/a_b'],
+            ['clickid' => 'w4', 'referer' => 'https://x.test/axb'],
+        ]);
+
+        $percent = $this->db->get_statistics(['clicks'], [], 1, '0', '9999999999', 'UTC',
+            ['condition' => 'AND', 'rules' => [['field' => 'referer', 'operator' => 'contains', 'value' => '100%_']]]);
+        $this->assertEquals(1, $percent[0]['clicks']);
+
+        $underscore = $this->db->get_statistics(['clicks'], [], 1, '0', '9999999999', 'UTC',
+            ['condition' => 'AND', 'rules' => [['field' => 'referer', 'operator' => 'contains', 'value' => 'a_b']]]);
+        $this->assertEquals(1, $underscore[0]['clicks']);
+
+        $notContains = $this->db->get_statistics(['clicks'], [], 1, '0', '9999999999', 'UTC',
+            ['condition' => 'AND', 'rules' => [['field' => 'referer', 'operator' => 'not_contains', 'value' => '100%_']]]);
+        $this->assertEquals(3, $notContains[0]['clicks']);
     }
 
     public function testFilterPathIsNullSelectsTheUnknownGroup(): void
@@ -1674,6 +1708,15 @@ class StatisticsTest extends TestCase
             ['condition' => 'AND', 'rules' => [['field' => 'referer', 'operator' => 'is_null']]]);
         $this->assertEquals(1, $isNull[0]['clicks']);
         $this->assertEquals(1, $isNull[0]['safe_clicks']);
+
+        $contains = $this->db->get_campaigns('0', '9999999999', ['clicks'],
+            ['condition' => 'AND', 'rules' => [['field' => 'referer', 'operator' => 'contains', 'value' => 'facebook']]]);
+        $this->assertEquals(1, $contains[0]['clicks']);
+
+        $notContains = $this->db->get_campaigns('0', '9999999999', ['clicks', 'safe_clicks'],
+            ['condition' => 'AND', 'rules' => [['field' => 'referer', 'operator' => 'not_contains', 'value' => 'facebook']]]);
+        $this->assertEquals(1, $notContains[0]['clicks']);
+        $this->assertEquals(1, $notContains[0]['safe_clicks']);
     }
 
     // ─── Filter: combined AND ─────────────────────────────────

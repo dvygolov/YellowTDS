@@ -56,7 +56,7 @@ final class ManagementApi
     private const CLICK_VIEWS = ['allowed', 'blocked', 'leads'];
 
     private const FOLDER_TYPES = ['landing' => 'landings', 'white' => 'whites'];
-    private const FILTER_OPERATORS = ['=', '!=', 'in', 'not_in', 'is_null', 'is_not_null'];
+    private const FILTER_OPERATORS = ['=', '!=', 'in', 'not_in', 'is_null', 'is_not_null', 'contains', 'not_contains'];
     private const DEFAULT_STAT_COLUMNS = ['clicks', 'costs', 'revenue', 'profit', 'conversion'];
     private const MAX_BODY_BYTES = 1048576;
     private const MAX_CLICKID_LENGTH = 255;
@@ -899,6 +899,9 @@ final class ManagementApi
                 if ((!$isParam && !in_array($field, self::FILTER_FIELDS, true)) || !in_array($operator, self::FILTER_OPERATORS, true)) {
                     throw new InvalidArgumentException('Invalid statistics filter.');
                 }
+                if (in_array($operator, ['contains', 'not_contains'], true) && !is_scalar($rule['value'] ?? null)) {
+                    throw new InvalidArgumentException('Invalid statistics filter value.');
+                }
             }
             $condition = strtoupper((string)($filters['condition'] ?? 'AND'));
             return [
@@ -990,7 +993,7 @@ final class ManagementApi
             }
             $value = $rule['value'] ?? null;
             $normalized = ['field' => $field, 'operator' => $operator];
-            if (in_array($operator, ['=', '!='], true) && !is_scalar($value)) {
+            if (in_array($operator, ['=', '!=', 'contains', 'not_contains'], true) && !is_scalar($value)) {
                 throw new InvalidArgumentException('Invalid clicks filter value.');
             }
             if (in_array($operator, ['in', 'not_in'], true)) {
