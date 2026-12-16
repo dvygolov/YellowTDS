@@ -50,10 +50,13 @@ if (isset($c) && isset($c->statistics) && isset($c->statistics->timezone)) {
     $headerTimezone = $gs['statistics']['timezone'];
 }
 
+$headerTimezoneLabel = get_timezone_option_label($headerTimezone);
 $headerDateConfig = [
     'enabled' => !$hideDateControl,
+    'startDate' => $calDs[0],
+    'endDate' => $calDs[1],
+    'today' => get_timezone_today($headerTimezone),
     'timezone' => $headerTimezone,
-    'timezoneShort' => get_timezone_short_label($headerTimezone),
     'scope' => $headerTimezoneScope,
     'campId' => $headerCampId,
     'options' => get_timezone_options(),
@@ -88,11 +91,11 @@ $headerDateConfig = [
                         <ul class="nav navbar-nav mai-top-nav header-right-menu">
                             <li class="nav-item">
                                 <?php if (!$hideDateControl): ?>
-                                <a class="nav-link" id='litepicker'>
-                                    <i class="bi bi-calendar"></i>
-                                    <span>
-                                        Date:&nbsp;&nbsp;<?= $cdStr ?> · <?= htmlspecialchars(get_timezone_short_label($headerTimezone)) ?>
-                                    </span>
+                                <a class="nav-link header-date-link" id="litepicker"
+                                   data-tooltip="Timezone: <?= htmlspecialchars($headerTimezoneLabel, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"
+                                   aria-label="Date range: <?= htmlspecialchars($cdStr, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>; timezone: <?= htmlspecialchars($headerTimezoneLabel, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
+                                    <i class="bi bi-calendar" aria-hidden="true"></i>
+                                    <span><?= htmlspecialchars($cdStr, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></span>
                                 </a>
                                 <?php endif; ?>
                                 <a class="nav-link" href="#" id="openSettings">

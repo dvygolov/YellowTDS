@@ -44,6 +44,15 @@ final class TimezoneOptionsTest extends TestCase
         );
     }
 
+    public function testTodayLabelUsesTheRequestedTimezoneDate(): void
+    {
+        $at = new DateTimeImmutable('2026-12-16T22:30:00+00:00');
+
+        $this->assertSame('17.12.26', get_timezone_today('Europe/Moscow', $at));
+        $this->assertSame('16.12.26', get_timezone_today('UTC', $at));
+        $this->assertSame('16.12.26', get_timezone_today('Invalid/Timezone', $at));
+    }
+
     public function testTimezoneOptionValueRemainsTheIanaIdentifier(): void
     {
         $samara = array_values(array_filter(

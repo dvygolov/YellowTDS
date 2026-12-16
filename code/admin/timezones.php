@@ -65,3 +65,14 @@ function get_timezone_short_label(string $timezone): string
         return $timezone;
     }
 }
+
+function get_timezone_today(string $timezone, ?DateTimeImmutable $at = null): string
+{
+    $moment = $at ?? new DateTimeImmutable('now');
+
+    try {
+        return $moment->setTimezone(new DateTimeZone($timezone))->format('d.m.y');
+    } catch (Exception) {
+        return $moment->format('d.m.y');
+    }
+}

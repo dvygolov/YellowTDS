@@ -712,6 +712,71 @@
     opacity: 1;
 }
 
+.header-date-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+}
+
+.header-date-link::after {
+    content: attr(data-tooltip);
+    display: none;
+    position: absolute;
+    top: calc(100% + 10px);
+    right: 0;
+    z-index: 1200;
+    padding: 7px 10px;
+    border: 1px solid #34507c;
+    border-radius: 7px;
+    background: #0d1830;
+    color: #dbe6ff;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.4;
+    white-space: nowrap;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .3);
+    pointer-events: none;
+}
+
+.header-date-link:hover::after,
+.header-date-link:focus-visible::after {
+    display: block;
+}
+
+.flatpickr-months {
+    position: relative;
+}
+
+.flatpickr-reset-btn {
+    position: absolute;
+    top: 5px;
+    right: 36px;
+    z-index: 4;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 1px solid rgba(229, 62, 62, .7);
+    border-radius: 6px;
+    background: rgba(21, 33, 58, .7);
+    color: #e53e3e;
+    font-size: 13px;
+    line-height: 1;
+    transition: background .15s ease, color .15s ease;
+}
+
+.flatpickr-reset-btn:hover {
+    background: #e53e3e;
+    color: #fff;
+}
+
+.flatpickr-reset-btn.is-hidden {
+    display: none;
+}
+
 .flatpickr-tz-footer {
     display: flex;
     flex-direction: column;

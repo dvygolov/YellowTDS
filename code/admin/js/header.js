@@ -55,6 +55,90 @@ function getHeaderDateConfig() {
     }
 }
 
+function parseHeaderDate(value) {
+    const match = /^(\d{2})\.(\d{2})\.(\d{2})$/.exec(value || '');
+    if (!match) return null;
+
+    const day = Number(match[1]);
+    const month = Number(match[2]);
+    const year = 2000 + Number(match[3]);
+    const date = new Date(year, month - 1, day);
+    if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
+        return null;
+    }
+    return date;
+}
+
+function getHeaderToday(config) {
+    const today = parseHeaderDate(config?.today);
+    if (today) return today;
+
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+}
+
+function isSameCalendarDay(a, b) {
+    return a instanceof Date && b instanceof Date
+        && a.getFullYear() === b.getFullYear()
+        && a.getMonth() === b.getMonth()
+        && a.getDate() === b.getDate();
+}
+
+function getInitialHeaderRange(config) {
+    const start = parseHeaderDate(config?.startDate);
+    if (!start) return null;
+
+    const end = parseHeaderDate(config?.endDate) || start;
+    return [start, end];
+}
+
+function matchesInitialHeaderRange(selectedDates, config) {
+    if (selectedDates.length !== 2) return false;
+
+    const initialRange = getInitialHeaderRange(config);
+    return !!initialRange
+        && isSameCalendarDay(selectedDates[0], initialRange[0])
+        && isSameCalendarDay(selectedDates[1], initialRange[1]);
+}
+
+function updateCalendarResetButton(instance, config) {
+    const button = instance.calendarContainer?.querySelector('.flatpickr-reset-btn');
+    if (!button) return;
+
+    const today = getHeaderToday(config);
+    const selectedDates = instance.selectedDates || [];
+    const isToday = selectedDates.length === 2
+        && isSameCalendarDay(selectedDates[0], today)
+        && isSameCalendarDay(selectedDates[1], today);
+    button.classList.toggle('is-hidden', isToday);
+}
+
+function buildCalendarResetButton(instance, config) {
+    if (!instance || !instance.calendarContainer || !config || !config.enabled) return;
+
+    const months = instance.calendarContainer.querySelector('.flatpickr-months');
+    if (!months) return;
+
+    let button = months.querySelector('.flatpickr-reset-btn');
+    if (!button) {
+        button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'flatpickr-reset-btn';
+        button.title = 'Reset to today';
+        button.setAttribute('aria-label', 'Reset date range to today');
+        button.innerHTML = '<i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>';
+        button.addEventListener('click', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            const today = getHeaderToday(config);
+            update_datepicker_dates([today, today]);
+        });
+        months.appendChild(button);
+    }
+
+    updateCalendarResetButton(instance, config);
+}
+
 function buildTimezoneFooter(instance, config) {
     if (!instance || !instance.calendarContainer || !config || !config.enabled) return;
 
@@ -144,27 +228,43 @@ async function saveTimezoneSetting(timezone, config, select) {
 document.addEventListener('DOMContentLoaded', function() {
     const headerDateConfig = getHeaderDateConfig();
     if (headerDateConfig?.enabled && document.getElementById('litepicker')) {
-        flatpickr('#litepicker', {
-            dateFomat: 'DD.MM.YY',
+        const initialRange = getInitialHeaderRange(headerDateConfig);
+        const flatpickrOptions = {
+            dateFormat: 'd.m.y',
             mode: 'range',
             onReady: function(selectedDates, dateStr, instance) {
                 buildTimezoneFooter(instance, headerDateConfig);
+                buildCalendarResetButton(instance, headerDateConfig);
+                const endDate = selectedDates[selectedDates.length - 1];
+                if (endDate) instance.jumpToDate(endDate);
             },
             onOpen: function(selectedDates, dateStr, instance) {
                 buildTimezoneFooter(instance, headerDateConfig);
+                buildCalendarResetButton(instance, headerDateConfig);
+                const endDate = selectedDates[selectedDates.length - 1] || getHeaderToday(headerDateConfig);
+                instance.jumpToDate(endDate);
+            },
+            onChange: function(selectedDates, dateStr, instance) {
+                buildCalendarResetButton(instance, headerDateConfig);
             },
             onMonthChange: function(selectedDates, dateStr, instance) {
                 buildTimezoneFooter(instance, headerDateConfig);
+                buildCalendarResetButton(instance, headerDateConfig);
             },
             onYearChange: function(selectedDates, dateStr, instance) {
                 buildTimezoneFooter(instance, headerDateConfig);
+                buildCalendarResetButton(instance, headerDateConfig);
             },
             onClose: function(selectedDates, dateStr, instance) {
                 buildTimezoneFooter(instance, headerDateConfig);
+                buildCalendarResetButton(instance, headerDateConfig);
                 if (selectedDates.length < 2) return;
+                if (matchesInitialHeaderRange(selectedDates, headerDateConfig)) return;
                 update_datepicker_dates(selectedDates);
             }
-        });
+        };
+        if (initialRange) flatpickrOptions.defaultDate = initialRange;
+        flatpickr('#litepicker', flatpickrOptions);
     }
 
     const updateBasesLink = document.getElementById('updateBases');
