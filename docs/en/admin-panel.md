@@ -30,7 +30,7 @@ The **DB** size includes the main SQLite file and its WAL/SHM sidecar files. Cli
 
 The **Settings** button opens [system settings](system-settings.md), plugin controls, and update actions. The **Logs** status item opens the [server log viewer](testing-and-diagnostics.md#server-logs). The GeoBases date in the header is informational.
 
-The header shows the selected date range next to a calendar icon; hovering over it reveals the reporting timezone. The calendar opens on the month of the range's last date and highlights the interval. The arrow-icon button in the calendar header resets the range to today and is hidden while today is selected.
+The header shows the selected date range next to a calendar icon; hovering over it reveals the reporting timezone. The calendar opens on the month of the range's last date and highlights the interval. Scrolling the mouse wheel over the calendar moves between months. The arrow-icon button in the calendar header resets the range to today and is hidden while today is selected.
 
 ## Mobile Layout
 

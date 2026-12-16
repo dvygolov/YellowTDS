@@ -139,6 +139,44 @@ function buildCalendarResetButton(instance, config) {
     updateCalendarResetButton(instance, config);
 }
 
+function bindCalendarMonthWheel(instance, config) {
+    if (!instance || !instance.calendarContainer || !config || !config.enabled) return;
+
+    const container = instance.calendarContainer;
+    if (container.dataset.monthWheelBound === 'true') return;
+    container.dataset.monthWheelBound = 'true';
+
+    let accumulatedDelta = 0;
+    let resetTimer = null;
+
+    container.addEventListener('wheel', (event) => {
+        if (event.ctrlKey || !instance.isOpen) return;
+
+        event.preventDefault();
+        event.stopPropagation();
+
+        const primaryDelta = Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
+        const scale = event.deltaMode === 1 ? 16 : (event.deltaMode === 2 ? container.clientHeight : 1);
+        const delta = primaryDelta * scale;
+
+        if (accumulatedDelta !== 0 && Math.sign(accumulatedDelta) !== Math.sign(delta)) {
+            accumulatedDelta = 0;
+        }
+        accumulatedDelta += delta;
+
+        clearTimeout(resetTimer);
+        resetTimer = setTimeout(() => {
+            accumulatedDelta = 0;
+        }, 160);
+
+        if (Math.abs(accumulatedDelta) < 50) return;
+
+        const direction = accumulatedDelta > 0 ? 1 : -1;
+        accumulatedDelta = 0;
+        instance.changeMonth(direction, true);
+    }, { passive: false });
+}
+
 function buildTimezoneFooter(instance, config) {
     if (!instance || !instance.calendarContainer || !config || !config.enabled) return;
 
@@ -235,12 +273,14 @@ document.addEventListener('DOMContentLoaded', function() {
             onReady: function(selectedDates, dateStr, instance) {
                 buildTimezoneFooter(instance, headerDateConfig);
                 buildCalendarResetButton(instance, headerDateConfig);
+                bindCalendarMonthWheel(instance, headerDateConfig);
                 const endDate = selectedDates[selectedDates.length - 1];
                 if (endDate) instance.jumpToDate(endDate);
             },
             onOpen: function(selectedDates, dateStr, instance) {
                 buildTimezoneFooter(instance, headerDateConfig);
                 buildCalendarResetButton(instance, headerDateConfig);
+                bindCalendarMonthWheel(instance, headerDateConfig);
                 const endDate = selectedDates[selectedDates.length - 1] || getHeaderToday(headerDateConfig);
                 instance.jumpToDate(endDate);
             },
