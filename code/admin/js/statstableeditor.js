@@ -68,10 +68,9 @@ function initializeStatsTableEditor(availableColumns, selectedMetrics, available
 
     addColumnsToList('metricsColumns', selectedMetricObjects, getMetricColumnsForList(), existingOrderby);
     addColumnsToList('dimensionsColumns', regularDimensions, availableDimensions);
-    reorderItemsByFields('metricsColumns', selectedMetricObjects);
+    arrangeColumnItems('metricsColumns', selectedMetricObjects);
 
     for (const pd of paramDimensions) addParamItem('dimensionsColumns', pd.substring(6));
-    reorderItemsByFields('dimensionsColumns', selectedDimensions.filter((d) => d !== 'mvt'));
     initializeFilters(existingFilters, editorOptions.filterFields || []);
     renderCustomColumnsList();
 
@@ -121,6 +120,7 @@ function initializeStatsTableEditor(availableColumns, selectedMetrics, available
     populateEventMetricOptions();
     renderConfiguredEventColumns();
     initializeMvtGrouping(availableMvtPlacements, existingMvt);
+    arrangeColumnItems('dimensionsColumns', selectedDimensions);
     enforceDimensionLimit(MAX_GROUPBY_SELECTIONS);
 
     tableNameInput.addEventListener('input', () => updateSaveButtonState());
@@ -750,6 +750,7 @@ function handleConfiguredEventColumnClick(event) {
 
 function rebuildMetricColumns(selectedFields) {
     const orderby = collectOrderby();
+    const previousOrder = qsa('#metricsColumns .column-item').map((el) => el.dataset.field);
     const selected = selectedFields.map((field) => statusColumnsState.get(field) || customColumnsState.get(field) || eventColumnsState.get(field) || field);
     addColumnsToList(
         'metricsColumns',
@@ -757,7 +758,18 @@ function rebuildMetricColumns(selectedFields) {
         getMetricColumnsForList(),
         orderby
     );
-    reorderItemsByFields('metricsColumns', selectedFields);
+    // The list was re-rendered: put every row back where it was and place the
+    // new column right after the last checked row.
+    const checkedFields = new Set(qsa('#metricsColumns .column-item')
+        .filter((el) => el.querySelector('input[type="checkbox"]').checked)
+        .map((el) => el.dataset.field));
+    const lastChecked = previousOrder.reduce((last, field, index) => (checkedFields.has(field) ? index : last), -1);
+    const newFields = selectedFields.filter((field) => !previousOrder.includes(field));
+    orderColumnItems('metricsColumns', [
+        ...previousOrder.slice(0, lastChecked + 1),
+        ...newFields,
+        ...previousOrder.slice(lastChecked + 1),
+    ]);
     updateSortToggleAvailability();
 }
 
@@ -1218,13 +1230,36 @@ function initializeSortable(containerId, group) {
     new Sortable(document.getElementById(containerId), { animation: 150, group, handle: '.drag-handle' });
 }
 
-function reorderItemsByFields(containerId, orderedFields) {
+// Checked items come first, in the order given by orderedFields (the saved order);
+// unchecked ones follow in their current order.
+function arrangeColumnItems(containerId, orderedFields = []) {
     const container = document.getElementById(containerId);
-    if (!container || !Array.isArray(orderedFields) || orderedFields.length === 0) return;
-    const byField = new Map();
-    qsa(`#${containerId} .column-item`).forEach((el) => byField.set(el.dataset.field, el));
+    if (!container) return;
+    const rank = new Map();
+    (Array.isArray(orderedFields) ? orderedFields : []).forEach((field, index) => {
+        const key = typeof field === 'string' ? field : field?.field;
+        if (key !== undefined && !rank.has(key)) rank.set(key, index);
+    });
+    const items = qsa(`#${containerId} .column-item`).map((el, index) => ({
+        el,
+        index,
+        checked: Boolean(el.querySelector('input[type="checkbox"]')?.checked),
+        rank: rank.get(el.dataset.field) ?? Number.MAX_SAFE_INTEGER,
+    }));
+    items.sort((a, b) => {
+        if (a.checked !== b.checked) return a.checked ? -1 : 1;
+        if (a.checked && a.rank !== b.rank) return a.rank - b.rank;
+        return a.index - b.index;
+    });
+    items.forEach(({ el }) => container.appendChild(el));
+}
+
+function orderColumnItems(containerId, orderedFields) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+    const byField = new Map(qsa(`#${containerId} .column-item`).map((el) => [el.dataset.field, el]));
     orderedFields.forEach((field) => {
-        const el = byField.get(typeof field === 'string' ? field : field.field);
+        const el = byField.get(field);
         if (el) container.appendChild(el);
     });
 }

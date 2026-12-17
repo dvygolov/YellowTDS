@@ -20,6 +20,8 @@ Sortable column headers are clickable. When the column is wide enough, the sort 
 
 The table editor follows the configuration workflow: **Group By** first, then **Columns**, then **Filters**.
 
+When the editor opens, selected dimensions and columns are listed at the top of **Group By** and **Columns**, in the order they appear in the report; the remaining available fields follow below. While you work, rows stay where they are: checking and unchecking does not reorder anything, and only dragging changes the order. A new column added with **+ Status**, **+ Formula**, or **+ Event** appears after the selected ones.
+
 After **Save**, the page switches straight to the saved table — the new one or the one you just edited — so the result is visible without picking it manually in the **Table** list.
 
 ## Filters
