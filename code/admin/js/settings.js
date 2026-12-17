@@ -77,6 +77,7 @@
         field('adminPassword').value = '';
         field('useUTP').checked = !!settings.useUTP;
         field('debug').checked = !!settings.debug;
+        field('geoBasesAutoUpdate').checked = !!settings.geoBasesAutoUpdate;
         field('timezone').value = settings.timezone || 'Europe/Moscow';
         field('conversionAttribution').value = settings.conversionAttribution || 'click_time';
         field('logRetentionDays').value = settings.logRetentionDays ?? 30;
@@ -199,6 +200,7 @@
             .forEach((name) => { if (field(name)) settings[name] = field(name).value.trim(); });
         settings.useUTP = field('useUTP').checked;
         settings.debug = field('debug').checked;
+        settings.geoBasesAutoUpdate = field('geoBasesAutoUpdate').checked;
         settings.timezone = field('timezone').value;
         settings.conversionAttribution = field('conversionAttribution').value;
         settings.logRetentionDays = Number.parseInt(field('logRetentionDays').value, 10);
@@ -616,6 +618,10 @@
 
     document.addEventListener('DOMContentLoaded', () => {
         node('#openSettings')?.addEventListener('click', openSettings);
+        node('#openSettingsUpdates')?.addEventListener('click', (event) => {
+            openSettings(event);
+            activateTab('updates');
+        });
         node('#saveSettings')?.addEventListener('click', saveSettings);
         node('#updateGeoBases')?.addEventListener('click', updateGeoBases);
         node('#updateTds')?.addEventListener('click', updateTds);

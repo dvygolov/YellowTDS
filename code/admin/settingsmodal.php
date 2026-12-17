@@ -170,7 +170,20 @@
                     </div>
                     <div class="settings-update-card">
                         <div><h6>GeoBases</h6><div id="geoBasesVersion" class="settings-update-meta"></div></div>
-                        <button type="button" class="btn btn-primary settings-update-action" id="updateGeoBases"><i class="bi bi-globe2"></i> Update GeoBases</button>
+                        <div class="settings-update-controls">
+                            <label class="settings-inline-field settings-update-auto">
+                                <i
+                                    class="bi bi-info-circle settings-help-icon settings-update-auto-help"
+                                    tabindex="0"
+                                    role="img"
+                                    aria-label="A daily cron job runs cron/refresh_geo_bases.php and updates the bases while this is on. The VPS installer creates the cron job; on shared hosting add a daily cron job for that script in your hosting panel."
+                                    data-tooltip="A daily cron job runs cron/refresh_geo_bases.php and updates the bases while this is on. The VPS installer creates the cron job; on shared hosting add a daily cron job for that script in your hosting panel."
+                                ></i>
+                                <input type="checkbox" name="geoBasesAutoUpdate">
+                                <span>Auto-update daily</span>
+                            </label>
+                            <button type="button" class="btn btn-primary settings-update-action" id="updateGeoBases"><i class="bi bi-globe2"></i> Update GeoBases</button>
+                        </div>
                     </div>
                     <div id="settingsUpdateStatus" class="settings-update-status" aria-live="polite"></div>
                 </section>

@@ -42,6 +42,7 @@ final class SettingsModalFieldsTest extends TestCase
             'id="pluginErrors"',
             'name="useUTP"',
             'name="debug"',
+            'name="geoBasesAutoUpdate"',
             'name="timezone"',
             'name="conversionAttribution"',
             'name="logRetentionDays"',

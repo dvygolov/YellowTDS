@@ -33,6 +33,18 @@ The `curl`, `mbstring`, `xml`, `zip`, and `maxminddb` extensions are recommended
 
 YellowTDS can be placed at the website root or in a subdirectory. For a subdirectory installation, include it in the admin URL, for example `https://example.com/tds/admin/`.
 
+## Updating GeoBases
+
+GeoIP databases are not included in the ZIP. After the first login, open **Settings → Updates** and click **Update GeoBases**: the button downloads `country.mmdb` and `asn.mmdb` into `bases/` and records the update date.
+
+To keep the bases fresh automatically, add a daily cron job in your hosting panel:
+
+```text
+php /path/to/site/cron/refresh_geo_bases.php
+```
+
+Check the hosting panel for the PHP path and command format. The script updates the bases only while **Auto-update daily** is on in **Settings → Updates**. On a VPS, `install.sh` creates this cron job.
+
 ## Security note
 
 The admin panel opens directly and does not require `.htaccess`. Before sending production traffic, however, the web server must block direct access to the SQLite database, settings, and logs. Direct Load also requires its service URLs to be routed to `index.php`.

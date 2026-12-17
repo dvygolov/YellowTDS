@@ -38,6 +38,7 @@ In every completed test, the local `install.sh` correctly detected the panel, ex
 7. Verify that PHP can write to the document root and to `db/`, `logs/`, `ycclogs/`, `tmp/`, `caching/`, and `bases/`. Document-root write access is needed for `settings.local.php` and the built-in updater. Code files can remain `0644`, normal directories `0755`, and runtime directories `0775` when ownership is correct.
 8. Add rewrite and private-file rules through the panel's persistent mechanism, not by editing a generated vhost file.
 9. Issue the certificate through the panel.
+10. To keep GeoBases fresh, add a daily cron job `php <document root>/cron/refresh_geo_bases.php` in the panel. The script updates the bases while **Auto-update daily** is on in **Settings → Updates**.
 
 ## Required Web-Server Rules
 

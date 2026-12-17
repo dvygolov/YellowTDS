@@ -21,6 +21,7 @@ The full installation path has been verified on clean Ubuntu 22.04 and 24.04 sys
 - installs `libmaxminddb` and the PECL `maxminddb` extension;
 - enables `maxminddb` for PHP CLI and FPM and verifies the extension is loaded;
 - downloads `country.mmdb` and `asn.mmdb` from `sapics/ip-location-db` GitHub Releases into `bases/`;
+- creates the daily cron job `/etc/cron.d/yellowtds-geobases`, which runs `cron/refresh_geo_bases.php` and updates GeoBases while **Auto-update daily** is on in **Settings → Updates**;
 - configures writable permissions for `db/`, `logs/`, `ycclogs/`, `tmp/`, `caching/`, and `bases/`;
 - creates the nginx config and issues an HTTPS certificate with certbot.
 
@@ -83,3 +84,5 @@ The installer nginx config denies direct access to:
 Public entrypoints, admin assets, JS assets, landing and safe-page static assets, thank-you assets, and direct-load routing remain available.
 
 The installer creates `settings.local.php` next to `settings.php`. No separate nginx deny rule is added for it: it is a PHP script that returns an array and emits no output when requested directly. Further system configuration is managed through **Settings** in the admin panel.
+
+If the VPS was installed before daily GeoBases updates existed, add the job manually: create `/etc/cron.d/yellowtds-geobases` with the same content that `setup_geobases_cron` writes in `install.sh`.

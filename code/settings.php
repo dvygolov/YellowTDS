@@ -39,6 +39,7 @@ final class SettingsManager
             'backupDir' => 'backups',
             'useUTP' => false,
             'debug' => true,
+            'geoBasesAutoUpdate' => true,
             'timezone' => 'Europe/Moscow',
             'conversionAttribution' => 'click_time',
             'logRetentionDays' => 30,
@@ -288,7 +289,7 @@ final class SettingsManager
             $errors['cachingDir'] = 'Use a directory name without slashes';
         }
 
-        foreach (['useUTP', 'debug'] as $field) {
+        foreach (['useUTP', 'debug', 'geoBasesAutoUpdate'] as $field) {
             if (!is_bool($next[$field] ?? null)) {
                 $errors[$field] = 'Must be true or false';
             }

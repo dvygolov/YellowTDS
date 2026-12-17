@@ -21,6 +21,7 @@ curl -fsSL https://raw.githubusercontent.com/dvygolov/YellowTDS/multipleconfigs/
 - ставит `libmaxminddb` и PECL-расширение `maxminddb`;
 - включает `maxminddb` для PHP CLI и FPM и проверяет загрузку расширения;
 - скачивает `country.mmdb` и `asn.mmdb` из `sapics/ip-location-db` GitHub Releases в `bases/`;
+- создаёт ежедневный cron `/etc/cron.d/yellowtds-geobases`, который запускает `cron/refresh_geo_bases.php` и обновляет GeoBases, пока включён чекбокс **Auto-update daily** в **Settings → Updates**;
 - настраивает права на `db/`, `logs/`, `ycclogs/`, `tmp/`, `caching/`, `bases/`;
 - создаёт nginx-конфиг и выпускает HTTPS-сертификат через certbot.
 
@@ -83,3 +84,5 @@ nginx-конфиг автоустановщика запрещает прямо�
 Публичные entrypoints, админские assets, JS assets, лендинги/вайты, thank-you assets и direct-load routing остаются доступными.
 
 Установщик создаёт `settings.local.php` рядом с `settings.php`. Отдельное nginx-правило для него не добавляется: файл является PHP-скриптом, возвращает массив и не выводит содержимое при прямом запросе. Системные настройки далее меняются через кнопку **Settings** в админке.
+
+Если VPS был установлен до появления ежедневного обновления GeoBases, добавьте задачу вручную: файл `/etc/cron.d/yellowtds-geobases` с тем же содержимым, что создаёт `setup_geobases_cron` в `install.sh`.

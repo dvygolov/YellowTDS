@@ -71,15 +71,24 @@ $headerDateConfig = [
                             <a href="index.php?startdate=<?=$calDs[0]?>&enddate=<?=$calDs[1]?>" class="logo-link">
                                 <img class="main-logo" src="<?=get_admin_url_path()?>img/logo.png" alt="" />
                             </a>
+                            <?php
+                                $basesVersion = get_bases_version();
+                                $basesClass = str_starts_with($basesVersion, 'Missing:') || str_ends_with($basesVersion, 'NOT FOUND') ? 'text-danger' : '';
+                                $basesEncoded = htmlspecialchars($basesVersion, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+                                $tdsVersionEncoded = htmlspecialchars(trim((string)@file_get_contents(__DIR__ . '/version.txt')), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+                            ?>
                             <div class="geo-version">
-                                <?php 
-                                    $basesVersion = get_bases_version(); 
-                                    $basesClass = str_starts_with($basesVersion, 'Missing:') || str_ends_with($basesVersion, 'NOT FOUND') ? 'text-danger' : '';
-                                    $basesEncoded = htmlspecialchars($basesVersion, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-                                ?>
-                                GeoBases: <span class="<?=$basesClass?>"><?=$basesEncoded?></span>
+                                <button type="button" class="header-version-button" id="openSettingsUpdates"
+                                        title="YellowTDS <?=$tdsVersionEncoded?> · GeoBases: <?=$basesEncoded?> — open Settings → Updates">
+                                    <span class="tds-version"><?=$tdsVersionEncoded?></span>
+                                    <span class="geo-version-separator" aria-hidden="true">|</span>
+                                    <span class="geo-bases">
+                                        <i class="bi bi-globe2" aria-hidden="true"></i>
+                                        <span class="<?=$basesClass?>"><?=$basesEncoded?></span>
+                                    </span>
+                                </button>
                                 <?php if (DebugMethods::on()): ?>
-                                <span style="color: red; margin-left: 10px;">Debug Mode</span>
+                                <span class="header-debug-mode">Debug Mode</span>
                                 <?php endif; ?>
                             </div>
                         </div>

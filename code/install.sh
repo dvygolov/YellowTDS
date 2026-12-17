@@ -624,6 +624,23 @@ EOF
     chmod 0644 "$cron_file"
 }
 
+setup_geobases_cron() {
+    local app_dir="$1"
+    local php_bin
+    local cron_file="/etc/cron.d/yellowtds-geobases"
+
+    php_bin="$(command -v php${PHP_VER} || command -v php)"
+    [ -n "$php_bin" ] || fail "PHP CLI binary not found for GeoBases cron"
+
+    cat > "$cron_file" <<EOF
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+15 4 * * * www-data cd ${app_dir} && ${php_bin} ${app_dir}/cron/refresh_geo_bases.php >> ${app_dir}/logs/geobases-cron.log 2>&1
+EOF
+
+    chmod 0644 "$cron_file"
+}
+
 write_nginx_config() {
     local domain="$1"
     local app_dir="$2"
@@ -743,6 +760,7 @@ run_full_install() {
     initialize_database "$app_dir"
     download_geo_databases "$app_dir"
     setup_currency_cron "$app_dir"
+    setup_geobases_cron "$app_dir"
     set_permissions "$app_dir"
 
     configure_domain "$domain" "$app_dir" "$public_ip" "$ADMIN_PATH"

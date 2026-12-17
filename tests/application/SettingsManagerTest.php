@@ -43,6 +43,7 @@ class SettingsManagerTest extends TestCase
         $this->assertSame(30, $settings['logRetentionDays']);
         $this->assertSame('Europe/Moscow', $settings['timezone']);
         $this->assertSame('click_time', $settings['conversionAttribution']);
+        $this->assertTrue($settings['geoBasesAutoUpdate']);
         $this->assertSame(0, $this->manager->revision());
         $this->assertFileDoesNotExist($this->root . '/settings.local.php');
     }
@@ -135,6 +136,23 @@ class SettingsManagerTest extends TestCase
         } catch (SettingsValidationException $e) {
             $this->assertArrayHasKey('logRetentionDays', $e->errors);
         }
+    }
+
+    public function testGeoBasesAutoUpdateIsBooleanAndDefaultsToOn(): void
+    {
+        $settings = $this->manager->load();
+        $settings['geoBasesAutoUpdate'] = 'yes';
+        try {
+            $this->manager->save($settings, 0, $this->catalog);
+            $this->fail('Expected validation exception');
+        } catch (SettingsValidationException $e) {
+            $this->assertArrayHasKey('geoBasesAutoUpdate', $e->errors);
+        }
+
+        $settings['geoBasesAutoUpdate'] = false;
+        $saved = $this->manager->save($settings, 0, $this->catalog);
+        $this->assertFalse($saved['settings']['geoBasesAutoUpdate']);
+        $this->assertFalse($this->manager->load()['geoBasesAutoUpdate']);
     }
 
     public function testConversionAttributionAndTimezoneAreValidated(): void

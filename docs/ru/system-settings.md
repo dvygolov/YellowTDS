@@ -12,7 +12,9 @@
 - **Backups** — создание Full-снимков с SQLite и быстрых Quick-снимков без SQLite, а также их просмотр, восстановление и удаление.
 - **Plugins** — включение валютных источников и VPN/proxy-детекторов, предпочтительные валюты и режим решения VPN/proxy. **Any positive** считает посетителя VPN/proxy, если хотя бы один включённый детектор вернул положительный результат. **Majority** требует положительных результатов от более чем половины детекторов, вернувших корректный ответ. При одном ответившем детекторе режимы равнозначны; если не ответил ни один, YellowTDS считает посетителя VPN/proxy.
 - **Integrations** — ключи внешних сервисов для проверки репутации доменов из раздела **Domains** кампании: **VirusTotal API key** (Public API, 4 запроса в минуту и 500 в сутки) и **Google Safe Browsing API key** (Lookup API v4). Пустое поле отключает соответствующую проверку.
-- **Updates** — проверка и установка обновления YellowTDS и обновление GeoBases.
+- **Updates** — проверка и установка обновления YellowTDS и обновление GeoBases. Чекбокс **Auto-update daily** рядом с **Update GeoBases** включает ежедневное обновление баз: крон запускает `cron/refresh_geo_bases.php`, который скачивает `country.mmdb` и `asn.mmdb`, пока галочка включена. На VPS крон создаёт `install.sh`; на shared hosting добавьте ежедневний крон для этого скрипта в панели хостинга. Галочка применяется после **Save settings**.
+
+![Вкладка Updates](../assets/screenshots/settings-modal-updates.png)
 
 ![Вкладка Integrations](../assets/screenshots/settings-modal-integrations.png)
 

@@ -12,7 +12,9 @@ The **Settings** button in the header opens instance-wide YellowTDS settings. Th
 - **Backups** — create Full snapshots with SQLite or faster Quick snapshots without SQLite, then view, restore, or delete them.
 - **Plugins** — currency sources and VPN/proxy detectors, preferred currencies, and the VPN/proxy decision mode. **Any positive** treats a visitor as VPN/proxy when any enabled detector returns a positive result. **Majority** requires positive results from more than half of the detectors that returned a valid response. With one responding detector the modes are equivalent; when every detector fails, YellowTDS treats the visitor as VPN/proxy.
 - **Integrations** — keys for the external domain reputation services used in the campaign **Domains** section: **VirusTotal API key** (Public API, 4 requests per minute and 500 per day) and **Google Safe Browsing API key** (Lookup API v4). An empty field disables that check.
-- **Updates** — check and install a YellowTDS update or refresh GeoBases.
+- **Updates** — check and install a YellowTDS update or refresh GeoBases. The **Auto-update daily** checkbox next to **Update GeoBases** turns on daily base updates: a cron job runs `cron/refresh_geo_bases.php`, which downloads `country.mmdb` and `asn.mmdb` while the checkbox is on. `install.sh` creates the cron job on a VPS; on shared hosting add a daily cron job for that script in your hosting panel. The checkbox applies after **Save settings**.
+
+![Updates tab](../assets/screenshots/settings-modal-updates.png)
 
 ![Integrations tab](../assets/screenshots/settings-modal-integrations.png)
 

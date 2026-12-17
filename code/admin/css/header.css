@@ -1,7 +1,8 @@
 .logo-container {
     display: flex;
-    align-items: center;
-    gap: 20px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
 }
 
 .header-shell {
@@ -572,6 +573,24 @@
 }
 
 .settings-update-card + .settings-update-card { margin-top: 14px; }
+
+.settings-update-controls {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.settings-update-auto {
+    font-size: 14px;
+}
+
+.settings-update-auto input { accent-color: #0d8cff; }
+
+/* The control sits at the right edge of the modal, so its tooltip opens towards the left. */
+.settings-update-auto-help::after {
+    left: auto;
+    right: 0;
+}
 .settings-update-status:empty { display: none; }
 .settings-update-status.success { background: #14372b; color: #a7f3d0; }
 .settings-update-status.warning { background: #3b3217; color: #fde68a; }
@@ -593,7 +612,7 @@
 
 @media (max-width: 850px) {
     .header-shell { padding: 0 16px !important; }
-    .geo-version { display: none; }
+    .logo-container .geo-version { display: none; }
     .header-right-info .nav-link span { display: none; }
     .settings-grid { grid-template-columns: 1fr; }
     .settings-plugin-row { grid-template-columns: 1fr; }
@@ -609,6 +628,11 @@
     .settings-update-action {
         flex-basis: auto;
         width: 100%;
+    }
+
+    .settings-update-controls {
+        align-items: stretch;
+        flex-direction: column;
     }
 
     .settings-storage-heading,
@@ -644,19 +668,63 @@
     flex-shrink: 0;
 }
 
+/* Version line sits under the "Yellow TDS" text of the 200x60 logo: 53px is the left edge of the yellow title. */
 .geo-version {
-    font-size: 14px;
-    color: #666;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: -9px 0 0 53px;
+    font-size: 12px;
+    line-height: 14px;
+    color: #8ea2c6;
     white-space: nowrap;
 }
 
-.geo-version a {
-    color: #337ab7;
-    text-decoration: none;
+.header-version-button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: inherit;
+    white-space: nowrap;
+    cursor: pointer;
 }
 
-.geo-version a:hover {
-    text-decoration: underline;
+.header-version-button:hover {
+    color: #dbe6ff;
+}
+
+.header-version-button:focus-visible {
+    outline: 1px solid #6f83a8;
+    outline-offset: 3px;
+    border-radius: 3px;
+}
+
+.header-version-button .tds-version {
+    color: #f5e600;
+    font-weight: 600;
+}
+
+.header-version-button .geo-version-separator {
+    color: #3f5480;
+}
+
+.header-version-button .geo-bases {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.header-version-button .geo-bases i {
+    font-size: 11px;
+    color: #6f83a8;
+}
+
+.header-debug-mode {
+    color: red;
 }
 
 .overlay {

@@ -28,7 +28,7 @@ The status indicators adapt to the window width: a wide screen shows labels and 
 
 The **DB** size includes the main SQLite file and its WAL/SHM sidecar files. Click the indicator to open database maintenance. **Cache** covers the complete configured cache directory, including uploaded landing and safe pages. Values are recalculated at most once per minute so large directories do not slow down the Dashboard. Free disk space is highlighted in yellow below 15% and red below 5%.
 
-The **Settings** button opens [system settings](system-settings.md), plugin controls, and update actions. The **Logs** status item opens the [server log viewer](testing-and-diagnostics.md#server-logs). The GeoBases date in the header is informational.
+The **Settings** button opens [system settings](system-settings.md), plugin controls, and update actions. The **Logs** status item opens the [server log viewer](testing-and-diagnostics.md#server-logs). The line under the Yellow TDS title in the header shows the YellowTDS version and the GeoBases date; clicking it opens **Settings → Updates**.
 
 The header shows the selected date range next to a calendar icon; hovering over it reveals the reporting timezone. The calendar opens on the month of the range's last date and highlights the interval. Scrolling the mouse wheel over the calendar moves between months. The arrow-icon button in the calendar header resets the range to today and is hidden while today is selected.
 

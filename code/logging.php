@@ -295,7 +295,7 @@ function ytds_log_caller_source(): string
 {
     $map = [
         'db' => 'database', 'password' => 'auth', 'securitycheck' => 'auth',
-        'update' => 'geobases', 'ipcountry' => 'geobases', 'campeditor' => 'admin',
+        'update' => 'geobases', 'geobases' => 'geobases', 'ipcountry' => 'geobases', 'campeditor' => 'admin',
         'clmnseditor' => 'admin', 'main' => 'routing', 'abtest' => 'routing',
         'deepl' => 'thankyou', 'libretranslate' => 'thankyou',
     ];

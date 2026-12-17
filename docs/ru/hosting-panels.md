@@ -39,6 +39,8 @@ YellowTDS работает с панелями, но простого копир
 
 Если обновление из админки не удалось из-за сетевых ограничений хостинга, скачайте файлы вручную из [sapics/ip-location-db](https://github.com/sapics/ip-location-db/releases/latest): `geolite2-country.mmdb` сохраните как `bases/country.mmdb`, а `origin-asn.mmdb` — как `bases/asn.mmdb`.
 
+Чтобы базы обновлялись автоматически, добавьте в панели ежедневний крон `php <document root>/cron/refresh_geo_bases.php`. Скрипт обновляет базы, пока включён чекбокс **Auto-update daily** в **Settings → Updates**.
+
 ## Обязательные правила веб-сервера
 
 Для nginx отсутствующие файлы должны попадать в YellowTDS:

@@ -229,4 +229,12 @@ class InstallerScriptTest extends TestCase
         $this->assertStringContainsString('cron/refresh_currency_rates.php', $this->script);
         $this->assertStringContainsString('setup_currency_cron "$app_dir"', $this->script);
     }
+
+    public function testInstallerSetsDailyGeoBasesCron(): void
+    {
+        $this->assertStringContainsString('/etc/cron.d/yellowtds-geobases', $this->script);
+        $this->assertStringContainsString('cron/refresh_geo_bases.php', $this->script);
+        $this->assertStringContainsString('setup_geobases_cron "$app_dir"', $this->script);
+        $this->assertMatchesRegularExpression('/^\d+ \d+ \* \* \* www-data .*refresh_geo_bases\.php/m', $this->script);
+    }
 }
